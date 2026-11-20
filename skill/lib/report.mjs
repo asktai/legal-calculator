@@ -38954,8 +38954,8 @@ function getCalculator(id) {
 }
 
 // src/core/version.ts
-var VERSION = "1.5.1";
-var RELEASE_DATE = "2026-10-20";
+var VERSION = "1.6.0";
+var RELEASE_DATE = "2026-11-20";
 var RELEASE_CHANNEL = "Stable";
 var LICENSE = "\u4E13\u6709\u8BB8\u53EF";
 var PRODUCT_NAME = "\u6CD5\u5F8B\u8BA1\u7B97\u5668\u5927\u5168";

@@ -14,6 +14,7 @@
  */
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import * as zlib from 'node:zlib';
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import type { CalcValues } from '../../src/core/types';
@@ -39,6 +40,8 @@ const {
   searchCalculators,
 } = CORE;
 const { VERSION_LINE } = VERSION_MOD;
+/* 诉讼成本测算单模板（一页 A4）：与报告同走「先包内 lib、再开发侧 src」 */
+const COST = loadFirst<typeof import('../../src/core/costSheet')>(CORE_CANDIDATES('costSheet'));
 const {
   resolveReport,
   exportBaseName,
@@ -69,6 +72,21 @@ function printHelp(): void {
       items[].parties[] 支持 short 简称字段用于命名，重名自动追加 -2 / -3。
       Excel 导出需 xlsx 依赖（技能目录 npm i xlsx）；缺省时其它格式照常导出。
       PNG 导出为整页长图（需本机 Chromium；找不到浏览器时降级为同名 .shot.html）。
+  cost-sheet                      一页 A4 诉讼成本测算单（一审二审分列 + 成本占比图表 + 法律依据；--case-type 案件类型 / --jurisdiction 管辖地）
+      --amount=元                 必填：涉案标的金额
+      --title --plaintiff --defendant --owner --agent --case-no
+                                  标题、原告、被告、项目负责人、代理人、案号（可空）
+      --principal --interest      本金 / 利息拆分（可空，空则以「—」示）
+      --court-fee --preservation-fee --insurance-fee --lawyer-fee
+                                  一审费用手填；不填则按标的自动测算；=none 显式置空
+      --announcement-fee --notarization-fee --travel-fee --other-fee
+                                  一审公告 / 公证 / 差旅 / 其他（可空）
+      --si-court-fee --si-lawyer-fee --si-other-fee
+                                  二审费用手填；受理费不填则按一审同标准预估（第十七条）
+      --notes 备注                备注文字
+      --format md|html|png        紧凑可复制 MD + 一页 A4 PNG（上文字下图表，法律依据在底部）
+      --out <文件或目录>
+      示例：cost-sheet --amount=55821 --plaintiff=甲公司 --defendant=乙公司 --case-type=合同纠纷--货款催收 --jurisdiction=广东中山市 --format md,png
   --help                       显示本帮助
 
 示例：
@@ -89,6 +107,149 @@ function pad(s: string, n: number): string {
   // 中文按两个字符宽度计算
   const width = [...s].reduce((w, ch) => w + (ch.charCodeAt(0) > 127 ? 2 : 1), 0);
   return s + ' '.repeat(Math.max(0, n - width));
+}
+
+/* ── PNG 截图管线（模块级：runReport 与 runCostSheet 共用） ── */
+
+/** PNG 校验：读 IHDR 宽高挡「半张图」，高度门槛 600px（任何报告/测算单都不可能低于此） */
+function pngCheck(buf: Buffer, size: string, items: string): { ok: boolean; check: string } {
+  const sig = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+  if (buf.length < 33 || !sig.every((b, i) => buf[i] === b)) return { ok: false, check: `不是合法的 PNG（文件头不符，${size}）` };
+  const w = buf.readUInt32BE(16);
+  const h = buf.readUInt32BE(20);
+  if (!w || !h || w < 200) return { ok: false, check: `PNG 尺寸异常（${w}×${h}）` };
+  if (h < 600) return { ok: false, check: `图片过矮（${w}×${h}），疑似只渲染了局部` };
+  return { ok: true, check: `PNG 长图 ${w}×${h}px，${size}，${items}` };
+}
+
+/**
+ * 纯 Node 裁剪 PNG 高度（保留顶部 targetH 行，去掉底部空白）。
+ * 原理：解压 IDAT → 按行裁剪（行内含 filter byte，原样保留不影响解码）→ 重压缩 →
+ *       改写 IHDR 高度并重算 CRC。仅支持 Chromium 输出的 8-bit 非交错 RGB/RGBA。
+ * 返回 null 表示裁剪失败（调用方回落整图）。
+ */
+function cropPngHeight(src: Buffer, targetH: number): Buffer | null {
+  const crcTable = (() => {
+    const t = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) {
+      let c = n;
+      for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+      t[n] = c >>> 0;
+    }
+    return t;
+  })();
+  const crc32 = (buf: Buffer): number => {
+    let c = 0xffffffff;
+    for (let i = 0; i < buf.length; i++) c = crcTable[(c ^ buf[i]) & 0xff] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  };
+  try {
+    let pos = 8;
+    const ihdrPos = { pos: 0 };
+    const idatParts: Buffer[] = [];
+    while (pos + 8 <= src.length) {
+      const len = src.readUInt32BE(pos);
+      const type = src.toString('latin1', pos + 4, pos + 8);
+      if (type === 'IHDR') ihdrPos.pos = pos;
+      else if (type === 'IDAT') idatParts.push(src.subarray(pos + 8, pos + 8 + len));
+      pos += 12 + len;
+    }
+    if (!ihdrPos.pos || !idatParts.length) return null;
+    const ihdr = src.subarray(ihdrPos.pos + 8, ihdrPos.pos + 8 + 13);
+    const width = ihdr.readUInt32BE(0);
+    const height = ihdr.readUInt32BE(4);
+    if (targetH >= height) return null;
+    if (ihdr[8] !== 8 || ihdr[12] !== 0 || ![2, 6].includes(ihdr[9])) return null;
+    const stride = width * (ihdr[9] === 6 ? 4 : 3);
+    const raw = zlib.inflateSync(Buffer.concat(idatParts));
+    if (raw.length < targetH * (stride + 1)) return null;
+    const idat2 = zlib.deflateSync(raw.subarray(0, targetH * (stride + 1)), { level: 6 });
+    const ihdr2 = Buffer.from(ihdr);
+    ihdr2.writeUInt32BE(targetH, 4);
+    const out: Buffer[] = [src.subarray(0, 8)];
+    for (const [type, data] of [
+      ['IHDR', ihdr2],
+      ['IDAT', idat2],
+      ['IEND', Buffer.alloc(0)],
+    ] as Array<[string, Buffer]>) {
+      const head = Buffer.alloc(8);
+      head.writeUInt32BE(data.length, 0);
+      head.write(type, 4, 'latin1');
+      out.push(head, data);
+      const crcBuf = Buffer.concat([Buffer.from(type, 'latin1'), data]);
+      const crc = Buffer.alloc(4);
+      crc.writeUInt32BE(crc32(crcBuf), 0);
+      out.push(crc);
+    }
+    return Buffer.concat(out);
+  } catch {
+    return null;
+  }
+}
+
+/** Chromium 无头截图（三步法：探针量高 → 宽窗口截全 → 裁剪到目标高度）。
+ *  为什么不直接按内容高开窗：Chromium 无头在「窗口与内容高差值过小」时，
+ *  视口底部一块内容不会被合成（实测窗口 1273 / 内容 1241 时法律依据尾部 ~30px
+ *  丢失；窗口加宽到内容 +160 即完整）。因此先宽松开窗截全，再用纯 Node 裁掉
+ *  底部空白，PNG 尺寸仍精确等于目标高度（如一页 A4 的 1273×2）。
+ *  返回 contentHeight = 探针实测内容高度，供「一页 A4」校验。 */
+function shotToPng(htmlPath: string, pngPath: string, opts: { minHeight?: number } = {}): { ok: boolean; fallback?: string; browser?: string; height?: number; contentHeight?: number } {
+  const candidates = ['chromium', 'chromium-browser', 'google-chrome', 'google-chrome-stable'];
+  const PROBE =
+    '<script>(function(){function put(){var r=document.getElementById("report-root");' +
+    'if(r)document.title="RCHEIGHT:"+Math.ceil(Math.max(r.getBoundingClientRect().height,r.scrollHeight));}' +
+    'setTimeout(put,400);})();</script></body>';
+
+  for (const c of candidates) {
+    if (spawnSync(c, ['--version'], { timeout: 15000 }).status !== 0) continue;
+
+    /* ① 量高：探针写 title → dump-dom → 正则读回 */
+    const html = fs.readFileSync(htmlPath, 'utf-8');
+    if (!/<\/body>/i.test(html)) return { ok: false, fallback: htmlPath };
+    const probePath = htmlPath.replace(/\.html$/i, '.probe.html');
+    fs.writeFileSync(probePath, html.replace(/<\/body>/i, PROBE));
+    const dump = spawnSync(
+      c,
+      ['--headless', '--disable-gpu', '--no-sandbox', '--virtual-time-budget=6000', '--dump-dom', `file://${probePath}`],
+      { timeout: 60000, maxBuffer: 64 * 1024 * 1024 },
+    );
+    fs.unlinkSync(probePath);
+    const m = /RCHEIGHT:(\d+)/.exec(dump.stdout.toString());
+    if (dump.status !== 0 || !m) return { ok: false, fallback: htmlPath };
+    const contentH = parseInt(m[1], 10);
+    /* 宽窗口：内容 + 160px 余量（兜住合成怪癖），且不低于 minHeight 下限 */
+    const wideH = Math.max(800, contentH + 160, opts.minHeight ?? 0);
+    /* 裁剪目标：内容 ≤ minHeight（如一页 A4）→ 裁到 minHeight 保持精确比例；否则裁到内容高+8 */
+    const limit = opts.minHeight ?? Infinity;
+    const cropH = contentH + 8 <= limit ? Math.max(limit, contentH + 8) : contentH + 8;
+
+    /* ② 宽窗口截全（临时文件） */
+    const shotPath = htmlPath.replace(/\.html$/i, '.shot.html');
+    const tmpPng = pngPath.replace(/(\.png)?$/i, '.tmp.png');
+    fs.writeFileSync(shotPath, html.replace(/<\/body>/i, '<div style="height:160px" aria-hidden="true"></div></body>'));
+    const r = spawnSync(
+      c,
+      [
+        '--headless', '--disable-gpu', '--no-sandbox', '--hide-scrollbars',
+        '--force-device-scale-factor=2',
+        `--window-size=900,${wideH}`,
+        `--screenshot=${tmpPng}`,
+        `file://${shotPath}`,
+      ],
+      { timeout: 120000 },
+    );
+    try { fs.unlinkSync(shotPath); } catch { /* 清理失败不阻断 */ }
+    if (r.status !== 0 || !fs.existsSync(tmpPng)) return { ok: false, fallback: htmlPath };
+
+    /* ③ 裁剪到目标高度；失败则整图回落 */
+    const buf = fs.readFileSync(tmpPng);
+    if (buf.length < 33 || buf[0] !== 0x89 || buf[1] !== 0x50) return { ok: false, fallback: htmlPath };
+    const cropped = cropPngHeight(buf, Math.round(cropH * 2));
+    fs.writeFileSync(pngPath, cropped ?? buf);
+    try { fs.unlinkSync(tmpPng); } catch { /* 清理失败不阻断 */ }
+    return { ok: true, browser: c, height: cropH, contentHeight: contentH };
+  }
+  return { ok: false, fallback: htmlPath };
 }
 
 function listAll(): void {
@@ -308,78 +469,9 @@ async function runReport(jsonPath: string, formatSpec: string, out?: string): Pr
   }
 
   /**
-   * PNG 校验：光看「文件非空」不够——半张图、纯白底也都是合法 PNG。
-   * 这里读 IHDR 里的宽高判断是否是**长图**（高度明显大于浏览器窗口），
-   * 再扫一遍 IDAT 长度，挡住「只画了个头就收工」的情况。
+   * PNG：Chromium 无头「截图」路线已提为模块级 shotToPng()——runReport 与
+   * cost-sheet 子命令共用同一条管线（探针量高 + 精确截图），见文件前部。
    */
-  function pngCheck(buf: Buffer, size: string, items: string): { ok: boolean; check: string } {
-    const sig = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-    if (buf.length < 33 || !sig.every((b, i) => buf[i] === b)) return { ok: false, check: `不是合法的 PNG（文件头不符，${size}）` };
-    const w = buf.readUInt32BE(16);
-    const h = buf.readUInt32BE(20);
-    if (!w || !h || w < 200) return { ok: false, check: `PNG 尺寸异常（${w}×${h}）` };
-    /* 报告至少含封面 + 汇总 + 总览表 + 页脚，900 宽下高度几乎不可能低于 600 */
-    if (h < 600) return { ok: false, check: `图片过矮（${w}×${h}），疑似只渲染了局部` };
-    return { ok: true, check: `PNG 长图 ${w}×${h}px，${size}，${items}` };
-  }
-
-  /**
-   * PNG：Chromium 无头「截图」路线，两步走：
-   *
-   * ① 量高：往 HTML 尾部注入一段探针脚本，把 #report-root 的真实排版高度写进
-   *    <title>，用 --dump-dom 读回精确值。
-   *    为什么不猜：猜小了截断内容、猜大了图里全是空白——上一版按字数估算高度的
-   *    实测出过 60000px 高、九成空白的图，教训就是必须真量。
-   * ② 截图：--screenshot 按量得的高度开窗，一次截全。
-   *
-   * 和网页端共用同一份 reportToPngHtml，出图版式一致；--force-device-scale-factor=2
-   * 出 2 倍图，微信里不糊。Node 里没有 DOM + canvas，跑不了网页端的 composePng，
-   * 让浏览器自己排版自己截，是 CLI 侧最省依赖的同效做法。
-   */
-  function shotToPng(htmlPath: string, pngPath: string): { ok: boolean; fallback?: string; browser?: string } {
-    const candidates = ['chromium', 'chromium-browser', 'google-chrome', 'google-chrome-stable'];
-    const PROBE =
-      '<script>(function(){function put(){var r=document.getElementById("report-root");' +
-      'if(r)document.title="RCHEIGHT:"+Math.ceil(r.getBoundingClientRect().height);}' +
-      'setTimeout(put,400);})();</script></body>';
-
-    for (const c of candidates) {
-      if (spawnSync(c, ['--version'], { timeout: 15000 }).status !== 0) continue;
-
-      /* ① 量高：探针写 title → dump-dom → 正则读回 */
-      const html = fs.readFileSync(htmlPath, 'utf-8');
-      if (!/<\/body>/i.test(html)) return { ok: false, fallback: htmlPath };
-      const probePath = htmlPath.replace(/\.html$/i, '.probe.html');
-      fs.writeFileSync(probePath, html.replace(/<\/body>/i, PROBE));
-      const dump = spawnSync(
-        c,
-        ['--headless', '--disable-gpu', '--no-sandbox', '--virtual-time-budget=6000', '--dump-dom', `file://${probePath}`],
-        { timeout: 60000, maxBuffer: 64 * 1024 * 1024 },
-      );
-      fs.unlinkSync(probePath);
-      const m = /RCHEIGHT:(\d+)/.exec(dump.stdout.toString());
-      if (dump.status !== 0 || !m) return { ok: false, fallback: htmlPath };
-      const height = Math.max(800, parseInt(m[1], 10) + 8); // +8 兜住取整误差，避免底部削掉 1px
-
-      /* ② 截图：窗口高度=内容高度，一次截全（window-size 高度上限约 32767，报告一般不至于超） */
-      const r = spawnSync(
-        c,
-        [
-          '--headless', '--disable-gpu', '--no-sandbox', '--hide-scrollbars',
-          '--force-device-scale-factor=2',
-          `--window-size=900,${height}`,
-          `--screenshot=${pngPath}`,
-          `file://${htmlPath}`,
-        ],
-        { timeout: 120000 },
-      );
-      if (r.status !== 0 || !fs.existsSync(pngPath)) return { ok: false, fallback: htmlPath };
-      const buf = fs.readFileSync(pngPath);
-      if (buf.length < 33 || buf[0] !== 0x89 || buf[1] !== 0x50) return { ok: false, fallback: htmlPath };
-      return { ok: true, browser: c };
-    }
-    return { ok: false, fallback: htmlPath };
-  }
 
   /** 导出校验机制（CLI 落地）：写盘后读回核对结构特征，机器判定不靠人眼 */
   function verifyFile(format: ExportFormat, file: string): { ok: boolean; check: string } {
@@ -517,6 +609,73 @@ async function runReport(jsonPath: string, formatSpec: string, out?: string): Pr
   if (okCount !== results.length) process.exit(1);
 }
 
+/* ── cost-sheet 子命令：一页 A4 诉讼成本测算单（上文字 + 下图表 + 法律依据） ── */
+function runCostSheet(flags: Record<string, string>, formatSpec: string, out?: string): void {
+  const fmts = (formatSpec || 'md,png')
+    .split(',')
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+  if (fmts.some((f) => !['md', 'html', 'png'].includes(f))) {
+    console.error('cost-sheet 支持 md | html | png（可逗号分隔多选），如 --format md,png');
+    process.exit(1);
+  }
+
+  const sheet = COST.buildCostSheet(flags, localToday());
+  const { total, ratio } = COST.costRatio(sheet);
+  const fmt = (n: number | null): string => (n === null ? '—' : Number(n).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+
+  /* 文件名：标题_原告_时间（去掉文件系统非法字符与空白） */
+  const safe = (s: string) => s.replace(/[\\/:*?"<>|\s]+/g, '');
+  const stamp = sheet.date.replace(/-/g, '') + '-' + new Date().toTimeString().slice(0, 5).replace(':', '');
+  const base = safe(`${sheet.title}_${sheet.plaintiff}_${stamp}`).slice(0, 100) || `cost-sheet_${stamp}`;
+
+  const results: Array<{ f: string; file: string; ok: boolean; note: string }> = [];
+  const dir = fmts.length > 1 ? (out ?? '.') : path.dirname(out ?? `${base}.md`);
+  if (fmts.length > 1 && !fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+
+  for (const f of fmts) {
+    try {
+      if (f === 'md') {
+        const target = fmts.length > 1 ? path.join(dir, `${base}.md`) : out ?? `${base}.md`;
+        const md = COST.costSheetMd(sheet);
+        fs.writeFileSync(path.resolve(target), md);
+        results.push({ f, file: target, ok: md.length > 120 && /【.+】/.test(md), note: `紧凑可复制版（${md.length} 字符）` });
+      } else if (f === 'html') {
+        const target = fmts.length > 1 ? path.join(dir, `${base}.html`) : out ?? `${base}.html`;
+        const html = COST.costSheetHtml(sheet);
+        fs.writeFileSync(path.resolve(target), html);
+        results.push({ f, file: target, ok: /<\/html>/i.test(html), note: '一页 A4 版式 HTML（浏览器打开可另存为 PDF）' });
+      } else if (f === 'png') {
+        const target = fmts.length > 1 ? path.join(dir, `${base}.png`) : out ?? `${base}.png`;
+        const shotHtml = String(target).replace(/\.png$/i, '.shot.html');
+        fs.writeFileSync(path.resolve(shotHtml), COST.costSheetHtml(sheet));
+        const r = shotToPng(path.resolve(shotHtml), path.resolve(target), { minHeight: COST.A4_HEIGHT });
+        if (r.ok) {
+          fs.unlinkSync(path.resolve(shotHtml));
+          const h = r.contentHeight ?? 0;
+          const a4ok = h > 0 && h <= COST.A4_HEIGHT;
+          results.push({ f, file: target, ok: true, note: `1800×${(r.height ?? h) * 2}px · ${a4ok ? `一页 A4 ✓（${h}/${COST.A4_HEIGHT} CSS px）` : `超出 A4 一页（${h} / ${COST.A4_HEIGHT} CSS px），请精简缺项或备注`}` });
+        } else {
+          results.push({ f, file: r.fallback ?? target, ok: false, note: '未找到 Chromium/Chrome，已降级输出同名 .shot.html' });
+        }
+      }
+    } catch (e) {
+      results.push({ f, file: '', ok: false, note: String(e) });
+    }
+  }
+
+  console.log(`\n【${sheet.title}】`);
+  console.log(`  原告（我方）：${sheet.plaintiff}　被告（对方）：${sheet.defendant}`);
+  console.log(`  负责人：${sheet.owner || '—'}　代理人：${sheet.agent || '—'}　案号：${sheet.caseNo || '—'}`);
+  console.log(`  涉案标的：${fmt(sheet.amount)} 元（本金 ${fmt(sheet.principal)}；利息 ${fmt(sheet.interest)}）`);
+  console.log(`  费用总计：${fmt(total)} 元　诉讼成本占比：${(ratio * 100).toFixed(2)}%`);
+  console.log(`\n导出 ${fmts.length} 种格式：`);
+  for (const r of results) {
+    console.log(`  ${r.ok ? '✓' : '✗'} ${r.f.toUpperCase().padEnd(6)} ${path.basename(r.file).padEnd(36)} ${r.note}`);
+  }
+  if (results.some((r) => !r.ok)) process.exit(1);
+}
+
 async function main(): Promise<void> {
   if (!arg.length || arg.includes('--help') || arg.includes('-h')) {
     printHelp();
@@ -543,6 +702,22 @@ async function main(): Promise<void> {
     const fi = arg.indexOf('--format');
     const oi = arg.indexOf('--out');
     await runReport(jsonPath, fi >= 0 ? arg[fi + 1] : 'md', oi >= 0 ? arg[oi + 1] : undefined);
+    return;
+  }
+
+  /* cost-sheet 子命令：一页 A4 诉讼成本测算单（费用缺项可空） */
+  if (arg[0] === 'cost-sheet') {
+    const fi = arg.indexOf('--format');
+    const oi = arg.indexOf('--out');
+    const flags: Record<string, string> = {};
+    for (const a of arg.slice(1)) {
+      if (!a.startsWith('--') || a === '--format' || a === '--out') continue;
+      const body = a.slice(2);
+      const eq = body.indexOf('=');
+      if (eq < 0) flags[body] = 'true';
+      else flags[body.slice(0, eq)] = body.slice(eq + 1);
+    }
+    runCostSheet(flags, fi >= 0 ? arg[fi + 1] : 'md,png', oi >= 0 ? arg[oi + 1] : undefined);
     return;
   }
 

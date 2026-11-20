@@ -1,6 +1,6 @@
 // 自动生成（build-skill-bundles.mjs）——勿手改；改版本请改 SKILL.md 并重出包
-export const VERSION = "1.5.1";
-export const RELEASE_DATE = "2026-11-04";
+export const VERSION = "1.6.0";
+export const RELEASE_DATE = "2026-11-20";
 export const RELEASE_CHANNEL = 'Stable';
 export const MIN_RUNTIME = '1.0.0';
 export const LICENSE = "专有许可（非开源，个人自用授权，商业使用须书面授权）";

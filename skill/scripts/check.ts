@@ -191,7 +191,9 @@ function checkAnchors(): void {
     ),
   );
   for (const m of read('skill/SKILL.md').matchAll(/cli\.ts\s+([a-z][a-z0-9-]+)\s/g)) {
-    if (!ids.has(m[1])) fail('skill/SKILL.md', `示例引用了不存在的计算器 id「${m[1]}」`);
+    /* cost-sheet 等是 CLI 子命令而非计算器 id，白名单放行 */
+    const SUBCOMMANDS = new Set(['cost-sheet']);
+    if (!ids.has(m[1]) && !SUBCOMMANDS.has(m[1])) fail('skill/SKILL.md', `示例引用了不存在的计算器 id「${m[1]}」`);
   }
 }
 

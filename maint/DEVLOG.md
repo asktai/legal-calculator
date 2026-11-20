@@ -937,3 +937,136 @@ smoke 45/45、audit 70/70、`check.ts` FAIL 0；`--check` 比对包自身返「�
 - 体积终态：.skill 877 KB / .html 853 KB / .zip 3.67 MB。
 
 **终态**：v1.5.1（20261104）三件套为当前有效发布，17/17 通过，无需重出。
+
+**GitHub 发布（2026-11-19）｜ 仓库 + Release v1.5.1 上线**
+
+使用者指令「上传到 github 上发布」。本会话无预置 GitHub 连接器（内部授权网关 404、gh 未登录、
+凭据助手无缓存），改用 **GitHub Device Flow**：环境内置 `IDE_EDITOR_SERVER_GITHUB_CLIENT_ID`
+→ `POST /login/device/code` 拿 user_code → 使用者浏览器授权 → 轮询 `/login/oauth/access_token`
+拿 token（写 /tmp、chmod 600、全程不打印、不落 .git/config）。账号 `asktai`。
+
+- **仓库**：`asktai/legal-calculator`（public，含 issues），初始化 git（77 文件、ee21e85），
+  用 `git -c credential.helper= push https://oauth2:$TOKEN@github.com/... main` 一次性推送，
+  远端 93 节点、关键文件齐全。新增 `.gitignore`（排除 node_modules/dist/dist-single/
+  tsbuildinfo/scratch/release-archive）。
+- **Release**：`v1.5.1 · 数据换季版`（https://github.com/asktai/legal-calculator/releases/tag/v1.5.1），
+  上传三件套 + 校验单 4 个资产。
+- **踩坑**：GitHub 上传时**清洗中文资产名**（`法律计算器大全_...skill` → `_v1.5.1_20261104_.legal-calculator.skill`），
+  PATCH 中文名会被服务端再次规范化回去。解法：把资产 PATCH 成干净 ASCII 名
+  （`legal-calculator_v1.5.1.{skill,html,zip}`），按实际资产名重生成 `SHA256SUMS.txt`，
+  删旧校验单资产重传，并同步改 Release 正文资产表。包内文档仍保留中文全名，仅资产名 ASCII 化。
+- **校验**：从 GitHub 下载资产实测 `sha256sum -c` —— skill OK、html OK、zip OK（首次因 90s 超时截断至
+  1.5MB 误报 FAILED，重下完整 3.67MB 后 OK）；远端 README 可达。
+
+
+**v1.6.0 诉讼成本测算单模板（2026-11-19）｜ cost-sheet 子命令，先以惠州案实跑验证**
+
+使用者需求：呈批场景要「简单明了」的成本单——标题/原被告/负责人/代理人齐备，一审二审分列，
+标的（本金+利息）与法院诉讼费、保全费、保全保险费、律师费、公告费、公证费、差旅费逐项列示，
+总计与诉讼成本占比（总费用÷标的额）、各细项占比；**缺项可空，不影响合计**；一张一页 A4 图
+（上部文字、下部图表、法律依据贴底）+ 一版紧凑可复制 MD；固化为技能模板。
+
+**实现**：新增 `src/core/costSheet.ts`（数据模型 / buildCostSheet 参数解析 / costSheetHtml 一页版式 /
+costSheetMd 紧凑版），CLI 加 `cost-sheet` 子命令，PNG 复用 shotToPng 管线。费用自动测算映射：
+受理费←civil-fee、保全←preservation-fee、保险←preservation-guarantee-fee、律师←lawyer-fee；
+二审受理费按《办法》第十七条同标准预估（可 --si-court-fee 覆盖）；其余项缺省置空（null 不参与合计）。
+
+**三个踩坑**：
+1. `calcFee` 必须先 `defaultValues(def)` 再覆盖 amount——直接 `{amount}` 会算出 lawyer-fee=0、
+   保全保险=44.66（漏掉计费方式与最低保费兜底）；
+2. `format.ts` 的 `percent()` 不乘 100 不带 %，占比一律传 `(v/amount)*100` 并补 `%`；
+3. **headless 截图怪癖**：flex 容器 + min-height，窗口高度 ≈ 内容高度时尾部块（法律依据）整体丢失——
+   同一 HTML 窗口 1281 消失、1400 正常，探针量高再按此开窗必然踩中。修法双管：
+   探针改读 `max(rect.height, scrollHeight)`（min-height 容器溢出量不到）；
+   shotToPng 加 `minHeight` 下限，cost-sheet 固定传 A4_HEIGHT=1273 给足余量。
+   并实证 flex-grow 在该路径不可靠——版式最终放弃 flex 拉伸，用纯文档流精调间距（内容 1224/1273，96% 填充）。
+
+**惠州案实例结果**：标的 55,821（本金同、利息空）→ 一审 7,273.74（受理 1,195.53 + 保全 578.21 +
+保险 500 + 律师 5,000）+ 二审 1,195.53（预估）= **总计 8,469.27，成本占比 15.17%**；
+PNG 1800×2546（精确 A4），MD 661 字符。
+
+**遗留**：v1.6.0 三件套未重出（本轮先验证模板，发版另行指令）；浏览器端暂未接入 cost-sheet（CLI 已全量）。
+
+**补记（同日）｜ 打包清单漏 costSheet.mjs**
+
+包内验证 `cost-sheet` 报「lib/costSheet.mjs 都不存在」——`build-skill-bundles.mjs` 的打包清单是
+写死的三件（calculators / report / version），新增核心模块必须同步登记。已把 costSheet 加入
+打包与产物自检清单（`costSheet.mjs` 371.9 KB，因 getCalculator/defaultValues 依赖随包自足）。
+教训：**加 src/core 模块 = 改 bundle 清单 + 改产物自检数组，两处一起动**。
+
+包内复验：cost-sheet 出图同参同值（总计 8,469.27 / 15.17% / 1800×2546 一页 A4），
+smoke 45/45、包内 check FAIL 0。开发侧 check.ts 顺带补了 CLI 子命令白名单（cost-sheet 非
+计算器 id，示例校验放行）。
+
+**补记（同日）｜ cost-sheet 二审律师费默认预估 + 案件类型/管辖地 + 法律依据精简 + 截图怪癖真根因**
+
+用户四点需求：其一，二审律师费也计算出来——默认同一审标准预估（可 --si-lawyer-fee 覆盖），
+惠州案总计因此从 8,469.27 变为 **13,469.27（受理 1,195.53 + 律师 5,000）/ 占比 24.13%**；
+其二，信息区加案件类型（--case-type）与诉讼管辖地（--jurisdiction），meta 从 3 列 6 项改 4 列 8 项；
+其三，法律依据只列诉讼费与律师费两类——诉讼费按全国《诉讼费用交纳办法》第 13/14/17 条，
+律师费全国《律师服务收费管理办法》第十条 + 2021 三部门《关于进一步规范律师服务收费的意见》，
+管辖地含「广东」时加《广东省定价目录（2022 年版）》市场调节价口径（查证：广东自 2022 版定价目录
+起律师服务收费不再纳入政府定价范围）；
+其四，全图显示作者署名（标题栏副标题 + 法律依据尾行）。
+
+**截图怪癖真根因（推翻前一轮结论）**：前记「窗口≈内容高时尾部块丢失」的表述不准——实测窗口与
+内容差值小于约 60px 时，**视口底部一块内容不被合成**，与文档总高无关（注入 500px spacer 拉开
+文档与视口无效）；把窗口拉到内容 +160 即完整；但「两步法：宽窗截全 → 嵌 img 精确窗口重截」
+在第二步仍踩同一坑（img 跨视口底边同样丢）。**终解三步法**：探针量高 → 内容 +160px 宽窗截全
+（临时 PNG）→ 纯 Node 裁剪 PNG（zlib 解压 IDAT 按行裁 + 重写 IHDR/CRC，约 60 行，无新依赖），
+裁到 minHeight（A4 1273）保持精确比例；裁剪失败回落整图。report 长图管线同享此修（宽窗
+contentH+160 → 裁回 (contentH+8)×2，尺寸与旧版一致）。
+
+**间距精调**：二审律师费进表 + 信息区加行 + 法律依据加地方标准段后内容涨到 1314/1273 超页，
+精调根 padding/标题栏/表格行距/图表行距后回到 **1241/1273（97% 填充）**。
+
+回归：tsc 0 错、smoke 45/45、audit 70/70、check FAIL 0（仅 v1.6.0 未发版 WARN）、
+惠州案 PNG 1800×2546 底部法律依据/地方标准/作者署名逐项目验完整。
+
+**补记（同日）｜ MD 紧凑版去强语法改纯文本**
+
+用户反馈粘贴后「加粗加黑加大」排版难看：`#` 一级标题被渲染成超大字且标题折行、`**整行粗体**`
+被部分编辑器放大、二审长括注（第十七条说明）折行难看。终解：costSheetMd 全文去 Markdown 强语法
+（不用 # 与 **），标题改「【诉讼成本测算单】」，分级改「◆」前缀，全部纯文本字号统一；
+二审 hint 精简为「预估，可手填」（第十七条依据已由法律依据块承载）。cli.ts 的 MD 落地校验
+同步由 `/^#\s/m` 改为 `/【.+】/`（纯文本版无一级标题）。
+
+**补记（同日）｜ 一审合计费用醒目化（琥珀橙）**
+
+用户指出多数案件只走到一审，一审小计应最醒目。PNG：一审表小计行改琥珀橙色块
+（底 #fef3c7 / 文字 #b45309 / 上边框 #f59e0b，与底部蓝色总计带区分），label 改
+「一审合计费用」，字号 13/15/12.5px 加粗（其余行 11.5px）；二审小计保持原灰黑样式。
+MD：该行改「★ 一审合计费用：**金额，占比**（多数案件到一审即结，此项为主要支出）」，
+仅金额与占比局部粗体——避免上一轮修掉的整行粗体放大问题。内容 1252/1273（98% 填充）。
+
+**补记（同日）｜ 图表加标的额基准条**
+
+用户指出有人只看图表，但图中没有标的金额。ratioChart 改造：比例尺由「以最大费用为满宽」
+改为「满宽 520px = 涉案标的额（100%）」，图表首行加灰色满宽基准条「涉案标的额 55,821.00 元
+（100%）」，费用条按真实占比缩放（min 2px 兜底）——只看图也能读出费用相对标的的量级，
+精确数值与占比仍在条右侧。高度补偿：条间距 9→7、图表区 marginTop 4、标题 marginBottom 4，
+回到 1269/1273（99.7% 填充）。
+
+**v1.6.0 定稿发布（2026-11-20）｜ 三件套重出**
+
+用户定稿指令「以这一版为模板，定稿，发布技能包」。RELEASE_DATE 2026-10-20 → 2026-11-20，
+SKILL.md `updated` 同步；SKILL.md／VERSION.md 的 v1.6.0 沿革条目改写为定稿版（含定稿前的
+全部六轮迭代：二审律师费预估、案件类型/管辖地、法律依据精简＋广东地方标准、作者署名、
+MD 纯文本化、一审合计琥珀橙醒目、图表标的额基准条、截图三步法）。
+
+发布前全检：tsc 0 错、smoke 45/45、audit 70/70、check **FAIL 0 + WARN 0（发布后双清零）**、
+check-dev-rules 全过。双构建（vite 常规 + SINGLE=1 单文件 785 KB）。
+
+**发布小坑**：其一，skill/ 目录混入一处 report PNG 冒烟残留（`PNG管线裁剪回归_…png`），
+首次打包时被打进 .skill（955 KB→包内多 78 KB 垃圾）——解包验目录时抓到，删净重打包；
+教训：**打包前 `skill/` 顶层只允许 7 目录 3 文件（assets/CARD/lib/LICENSE/references/scripts/SKILL/VERSION）**，
+建议下轮把该清单检查写进 check.ts 的 --package 分支。其二，shell 传输中文偶发被破坏
+（PRODUCT 赋值变空、中文 glob 失配），改用 ASCII 通配 + `grep -oP` 从 version.ts 读产品名绕开。
+
+**终态**：v1.6.0（20261120）三件套为当前有效发布，v1.5.1 已归档至 `release/archive/`
+（SHA256SUMS 改名 SHA256SUMS-v1.5.1.txt 留档）：
+- `.skill` 955,241 B（顶层 legal-calculator/，含 lib 四 bundle）
+- `.zip` 3,760,755 B（完整工程，排除 node_modules/release/.git）
+- `.html` 853,246 B（自包含单文件，外链脚本 0，Chromium 渲染 7 大类齐全）
+- `SHA256SUMS.txt` 3/3 OK；unzip -t 2/2；包内安装形态 check FAIL 0 / smoke 45/45 / audit 70/70；
+  包内 cost-sheet 惠州案同参同值（★ 一审合计 7,273.74 / 13.03%，总计 13,469.27 / 24.13%）。

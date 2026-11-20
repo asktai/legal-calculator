@@ -18,6 +18,7 @@
  *   skill/lib/calculators.mjs   计算器注册表（CLI / 回归审计 / 冒烟共用）
  *   skill/lib/report.mjs        报告模型与多格式导出
  *   skill/lib/version.mjs       版本常量（自 SKILL.md 生成）
+ *   skill/lib/costSheet.mjs     一页 A4 诉讼成本测算单模板
  * 退出码：0 成功；非 0 失败（出包链应据此中止）。
  */
 import { createRequire } from 'node:module';
@@ -156,8 +157,14 @@ async function main() {
   await bundle(esbuild, repEntry, path.join(OUT, 'report.mjs'), stubPath);
   fs.rmSync(repEntry);
 
+  /* costSheet：一页 A4 诉讼成本测算单模板（CLI cost-sheet 子命令） */
+  const csEntry = path.join(OUT, '.costSheet.entry.ts');
+  fs.writeFileSync(csEntry, `export * from ${JSON.stringify(path.join(CORE, 'costSheet.ts'))};\n`, 'utf-8');
+  await bundle(esbuild, csEntry, path.join(OUT, 'costSheet.mjs'), stubPath);
+  fs.rmSync(csEntry);
+
   /* 产物自检：不得残留开发侧相对路径，否则装到别处又哑一次 */
-  for (const f of ['calculators.mjs', 'report.mjs']) {
+  for (const f of ['calculators.mjs', 'report.mjs', 'costSheet.mjs']) {
     const t = fs.readFileSync(path.join(OUT, f), 'utf-8');
     if (t.includes('../../src/core')) throw new Error(`${f} 仍残留 ../../src/core 引用，打包未自足`);
     const kb = (fs.statSync(path.join(OUT, f)).size / 1024).toFixed(1);
