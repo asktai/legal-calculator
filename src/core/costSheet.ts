@@ -141,7 +141,7 @@ export function buildCostSheet(flags: Record<string, string>, date: string): Cos
     first,
     second,
     notes: flags.notes,
-    date,
+    date: flags.date ?? flags['测算日期'] ?? date,
   };
 }
 
@@ -155,6 +155,33 @@ export function sumLines(lines: CostLine[]): number {
 export function costRatio(sheet: CostSheetInput): { total: number; ratio: number } {
   const total = sumLines(sheet.first) + sumLines(sheet.second);
   return { total, ratio: sheet.amount > 0 ? total / sheet.amount : 0 };
+}
+
+/** 两条类目汇总：合计诉讼费用（法院诉讼费 + 财产保全费 + 保全保险费）、合计律师费用（一审 + 二审）。
+ *  按费用项标签归类，无任何已填项时为 null（显示「—」）。 */
+export function feeCategorySums(lines: CostLine[], amount: number): {
+  court: { v: number | null; pct: string };
+  lawyer: { v: number | null; pct: string };
+} {
+  let court = 0;
+  let courtAny = false;
+  let lawyer = 0;
+  let lawyerAny = false;
+  for (const l of lines) {
+    if (l.value === null || l.value <= 0) continue;
+    if (l.label.includes('律师费')) {
+      lawyer += l.value;
+      lawyerAny = true;
+    } else if (l.label.includes('法院诉讼费') || l.label.includes('保全')) {
+      court += l.value;
+      courtAny = true;
+    }
+  }
+  const pct = (v: number) => (amount > 0 ? `${percent((v / amount) * 100)}%` : '—');
+  return {
+    court: { v: courtAny ? court : null, pct: courtAny ? pct(court) : '—' },
+    lawyer: { v: lawyerAny ? lawyer : null, pct: lawyerAny ? pct(lawyer) : '—' },
+  };
 }
 
 /* ───────────────────────── 紧凑 Markdown ───────────────────────── */
@@ -195,6 +222,10 @@ export function costSheetMd(s: CostSheetInput): string {
   for (const l of s.second) L.push(lineMd(l, s.amount));
   const secondSum = sumLines(s.second);
   L.push(`◆ 二审小计：${money(secondSum)} 元${s.amount > 0 ? `，占比 ${percent((secondSum / s.amount) * 100)}%` : ''}`);
+  L.push('');
+  const cats = feeCategorySums([...s.first, ...s.second], s.amount);
+  L.push(`◆ 合计诉讼费用：${cats.court.v === null ? '—' : `${money(cats.court.v)} 元${s.amount > 0 ? `，占比 ${cats.court.pct}` : ''}`}（法院诉讼费 + 财产保全费 + 保全保险费，一审 + 二审）`);
+  L.push(`◆ 合计律师费用：${cats.lawyer.v === null ? '—' : `${money(cats.lawyer.v)} 元${s.amount > 0 ? `，占比 ${cats.lawyer.pct}` : ''}`}（一审 + 二审律师费）`);
   L.push('');
   L.push(`◆ 总计：${money(total)} 元；诉讼成本占比：${percent(ratio * 100)}%`);
   if (s.notes) {
@@ -333,6 +364,7 @@ export function costSheetHtml(s: CostSheetInput): string {
   const firstSum = sumLines(s.first);
   const secondSum = sumLines(s.second);
   const all = [...s.first, ...s.second];
+  const cats = feeCategorySums(all, s.amount);
 
   const meta: Array<[string, string]> = [
     ['原告（我方）', s.plaintiff],
@@ -431,15 +463,24 @@ export function costSheetHtml(s: CostSheetInput): string {
   ${feeTable(s.first, s.amount, '一审费用', firstSum, { subtotalLabel: '一审合计费用', highlight: true })}
   ${feeTable(s.second, s.amount, '二审费用（若有）', secondSum)}
 
-  <!-- 总计带 -->
-  <div style="${st({ display: 'flex', alignItems: 'center', background: CS.primarySoft, borderRadius: '8px', padding: '13px 16px', marginTop: '14px' })}">
+  <!-- 总计带（4 列：合计诉讼费用 / 合计律师费用 / 总计 / 占比） -->
+  <div style="${st({ display: 'flex', alignItems: 'center', background: CS.primarySoft, borderRadius: '8px', padding: '12px 16px', marginTop: '14px', gap: '14px' })}">
+    <div style="${st({ flex: '1.1' })}">
+      <div style="${st({ fontSize: '10px', color: CS.text2 })}">合计诉讼费用（受理费 + 保全 + 保险）</div>
+      <div style="${st({ fontSize: '13.5px', fontWeight: 800, color: CS.text, lineHeight: '1.3', whiteSpace: 'nowrap' })}">${esc(cats.court.v === null ? '—' : money(cats.court.v))} <span style="${st({ fontSize: '10px', fontWeight: 400, color: CS.text2 })}">元 · ${esc(cats.court.pct)}</span></div>
+    </div>
     <div style="${st({ flex: '1' })}">
+      <div style="${st({ fontSize: '10px', color: CS.text2 })}">合计律师费用（一审 + 二审）</div>
+      <div style="${st({ fontSize: '13.5px', fontWeight: 800, color: CS.text, lineHeight: '1.3', whiteSpace: 'nowrap' })}">${esc(cats.lawyer.v === null ? '—' : money(cats.lawyer.v))} <span style="${st({ fontSize: '10px', fontWeight: 400, color: CS.text2 })}">元 · ${esc(cats.lawyer.pct)}</span></div>
+    </div>
+    <div style="${st({ width: '1px', alignSelf: 'stretch', background: CS.border })}"></div>
+    <div>
       <div style="${st({ fontSize: '10px', color: CS.text2 })}">诉讼相关费用总计（一审 + 二审）</div>
-      <div style="${st({ fontSize: '20px', fontWeight: 800, color: CS.primary, lineHeight: '1.2' })}">${esc(money(total))} <span style="${st({ fontSize: '11px', fontWeight: 400, color: CS.text2 })}">元</span></div>
+      <div style="${st({ fontSize: '19px', fontWeight: 800, color: CS.primary, lineHeight: '1.2', whiteSpace: 'nowrap' })}">${esc(money(total))} <span style="${st({ fontSize: '11px', fontWeight: 400, color: CS.text2 })}">元</span></div>
     </div>
     <div style="${st({ textAlign: 'right' })}">
-      <div style="${st({ fontSize: '10px', color: CS.text2 })}">诉讼成本占比（÷涉案标的额）</div>
-      <div style="${st({ fontSize: '20px', fontWeight: 800, color: CS.primary, lineHeight: '1.2' })}">${esc(percent(ratio * 100))}%</div>
+      <div style="${st({ fontSize: '10px', color: CS.text2 })}">诉讼成本占比（÷标的额）</div>
+      <div style="${st({ fontSize: '19px', fontWeight: 800, color: CS.primary, lineHeight: '1.2' })}">${esc(percent(ratio * 100))}%</div>
     </div>
   </div>
 

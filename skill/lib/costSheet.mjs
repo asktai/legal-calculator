@@ -5734,7 +5734,7 @@ function buildCostSheet(flags, date) {
     first,
     second,
     notes: flags.notes,
-    date
+    date: flags.date ?? flags["\u6D4B\u7B97\u65E5\u671F"] ?? date
   };
 }
 function sumLines(lines) {
@@ -5743,6 +5743,27 @@ function sumLines(lines) {
 function costRatio(sheet) {
   const total = sumLines(sheet.first) + sumLines(sheet.second);
   return { total, ratio: sheet.amount > 0 ? total / sheet.amount : 0 };
+}
+function feeCategorySums(lines, amount) {
+  let court = 0;
+  let courtAny = false;
+  let lawyer = 0;
+  let lawyerAny = false;
+  for (const l of lines) {
+    if (l.value === null || l.value <= 0) continue;
+    if (l.label.includes("\u5F8B\u5E08\u8D39")) {
+      lawyer += l.value;
+      lawyerAny = true;
+    } else if (l.label.includes("\u6CD5\u9662\u8BC9\u8BBC\u8D39") || l.label.includes("\u4FDD\u5168")) {
+      court += l.value;
+      courtAny = true;
+    }
+  }
+  const pct = (v) => amount > 0 ? `${percent(v / amount * 100)}%` : "\u2014";
+  return {
+    court: { v: courtAny ? court : null, pct: courtAny ? pct(court) : "\u2014" },
+    lawyer: { v: lawyerAny ? lawyer : null, pct: lawyerAny ? pct(lawyer) : "\u2014" }
+  };
 }
 function lineMd(l, amount) {
   if (l.value === null) return `- ${l.label}\uFF1A\u2014\uFF08\u672A\u586B\u5199\uFF09`;
@@ -5774,6 +5795,10 @@ function costSheetMd(s) {
   for (const l of s.second) L.push(lineMd(l, s.amount));
   const secondSum = sumLines(s.second);
   L.push(`\u25C6 \u4E8C\u5BA1\u5C0F\u8BA1\uFF1A${money(secondSum)} \u5143${s.amount > 0 ? `\uFF0C\u5360\u6BD4 ${percent(secondSum / s.amount * 100)}%` : ""}`);
+  L.push("");
+  const cats = feeCategorySums([...s.first, ...s.second], s.amount);
+  L.push(`\u25C6 \u5408\u8BA1\u8BC9\u8BBC\u8D39\u7528\uFF1A${cats.court.v === null ? "\u2014" : `${money(cats.court.v)} \u5143${s.amount > 0 ? `\uFF0C\u5360\u6BD4 ${cats.court.pct}` : ""}`}\uFF08\u6CD5\u9662\u8BC9\u8BBC\u8D39 + \u8D22\u4EA7\u4FDD\u5168\u8D39 + \u4FDD\u5168\u4FDD\u9669\u8D39\uFF0C\u4E00\u5BA1 + \u4E8C\u5BA1\uFF09`);
+  L.push(`\u25C6 \u5408\u8BA1\u5F8B\u5E08\u8D39\u7528\uFF1A${cats.lawyer.v === null ? "\u2014" : `${money(cats.lawyer.v)} \u5143${s.amount > 0 ? `\uFF0C\u5360\u6BD4 ${cats.lawyer.pct}` : ""}`}\uFF08\u4E00\u5BA1 + \u4E8C\u5BA1\u5F8B\u5E08\u8D39\uFF09`);
   L.push("");
   L.push(`\u25C6 \u603B\u8BA1\uFF1A${money(total)} \u5143\uFF1B\u8BC9\u8BBC\u6210\u672C\u5360\u6BD4\uFF1A${percent(ratio * 100)}%`);
   if (s.notes) {
@@ -5872,6 +5897,7 @@ function costSheetHtml(s) {
   const firstSum = sumLines(s.first);
   const secondSum = sumLines(s.second);
   const all = [...s.first, ...s.second];
+  const cats = feeCategorySums(all, s.amount);
   const meta = [
     ["\u539F\u544A\uFF08\u6211\u65B9\uFF09", s.plaintiff],
     ["\u88AB\u544A\uFF08\u5BF9\u65B9\uFF09", s.defendant],
@@ -5950,15 +5976,24 @@ function costSheetHtml(s) {
   ${feeTable(s.first, s.amount, "\u4E00\u5BA1\u8D39\u7528", firstSum, { subtotalLabel: "\u4E00\u5BA1\u5408\u8BA1\u8D39\u7528", highlight: true })}
   ${feeTable(s.second, s.amount, "\u4E8C\u5BA1\u8D39\u7528\uFF08\u82E5\u6709\uFF09", secondSum)}
 
-  <!-- \u603B\u8BA1\u5E26 -->
-  <div style="${st({ display: "flex", alignItems: "center", background: CS.primarySoft, borderRadius: "8px", padding: "13px 16px", marginTop: "14px" })}">
+  <!-- \u603B\u8BA1\u5E26\uFF084 \u5217\uFF1A\u5408\u8BA1\u8BC9\u8BBC\u8D39\u7528 / \u5408\u8BA1\u5F8B\u5E08\u8D39\u7528 / \u603B\u8BA1 / \u5360\u6BD4\uFF09 -->
+  <div style="${st({ display: "flex", alignItems: "center", background: CS.primarySoft, borderRadius: "8px", padding: "12px 16px", marginTop: "14px", gap: "14px" })}">
+    <div style="${st({ flex: "1.1" })}">
+      <div style="${st({ fontSize: "10px", color: CS.text2 })}">\u5408\u8BA1\u8BC9\u8BBC\u8D39\u7528\uFF08\u53D7\u7406\u8D39 + \u4FDD\u5168 + \u4FDD\u9669\uFF09</div>
+      <div style="${st({ fontSize: "13.5px", fontWeight: 800, color: CS.text, lineHeight: "1.3", whiteSpace: "nowrap" })}">${esc(cats.court.v === null ? "\u2014" : money(cats.court.v))} <span style="${st({ fontSize: "10px", fontWeight: 400, color: CS.text2 })}">\u5143 \xB7 ${esc(cats.court.pct)}</span></div>
+    </div>
     <div style="${st({ flex: "1" })}">
+      <div style="${st({ fontSize: "10px", color: CS.text2 })}">\u5408\u8BA1\u5F8B\u5E08\u8D39\u7528\uFF08\u4E00\u5BA1 + \u4E8C\u5BA1\uFF09</div>
+      <div style="${st({ fontSize: "13.5px", fontWeight: 800, color: CS.text, lineHeight: "1.3", whiteSpace: "nowrap" })}">${esc(cats.lawyer.v === null ? "\u2014" : money(cats.lawyer.v))} <span style="${st({ fontSize: "10px", fontWeight: 400, color: CS.text2 })}">\u5143 \xB7 ${esc(cats.lawyer.pct)}</span></div>
+    </div>
+    <div style="${st({ width: "1px", alignSelf: "stretch", background: CS.border })}"></div>
+    <div>
       <div style="${st({ fontSize: "10px", color: CS.text2 })}">\u8BC9\u8BBC\u76F8\u5173\u8D39\u7528\u603B\u8BA1\uFF08\u4E00\u5BA1 + \u4E8C\u5BA1\uFF09</div>
-      <div style="${st({ fontSize: "20px", fontWeight: 800, color: CS.primary, lineHeight: "1.2" })}">${esc(money(total))} <span style="${st({ fontSize: "11px", fontWeight: 400, color: CS.text2 })}">\u5143</span></div>
+      <div style="${st({ fontSize: "19px", fontWeight: 800, color: CS.primary, lineHeight: "1.2", whiteSpace: "nowrap" })}">${esc(money(total))} <span style="${st({ fontSize: "11px", fontWeight: 400, color: CS.text2 })}">\u5143</span></div>
     </div>
     <div style="${st({ textAlign: "right" })}">
-      <div style="${st({ fontSize: "10px", color: CS.text2 })}">\u8BC9\u8BBC\u6210\u672C\u5360\u6BD4\uFF08\xF7\u6D89\u6848\u6807\u7684\u989D\uFF09</div>
-      <div style="${st({ fontSize: "20px", fontWeight: 800, color: CS.primary, lineHeight: "1.2" })}">${esc(percent(ratio * 100))}%</div>
+      <div style="${st({ fontSize: "10px", color: CS.text2 })}">\u8BC9\u8BBC\u6210\u672C\u5360\u6BD4\uFF08\xF7\u6807\u7684\u989D\uFF09</div>
+      <div style="${st({ fontSize: "19px", fontWeight: 800, color: CS.primary, lineHeight: "1.2" })}">${esc(percent(ratio * 100))}%</div>
     </div>
   </div>
 
@@ -5979,5 +6014,6 @@ export {
   costRatio,
   costSheetHtml,
   costSheetMd,
+  feeCategorySums,
   sumLines
 };
