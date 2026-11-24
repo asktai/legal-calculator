@@ -102,7 +102,7 @@ export function buildCostSheet(flags: Record<string, string>, date: string): Cos
   const lawyer = lawyerV === undefined ? calcFee('lawyer-fee', amount) : lawyerV;
 
   const first: CostLine[] = [
-    { label: '法院诉讼费（案件受理费）', value: courtFee, hint: courtFeeV === undefined ? '按标的额超额累进自动测算' : undefined },
+    { label: '法院诉讼费（案件受理费）', value: courtFee, hint: courtFeeV === undefined ? '按普通程序全额计，简易程序、调解或撤诉结案可减半' : undefined },
     { label: '财产保全费', value: preservation, hint: preservationV === undefined ? '按保全数额累进自动测算' : undefined },
     { label: '保全保险费', value: insurance, hint: insuranceV === undefined ? '市场费率约 0.8‰/年，按最低保费兜底，以承保机构报价为准' : undefined },
     { label: '律师费', value: lawyer, hint: lawyerV === undefined ? '按标的额比例测算，低于律所最低收费按最低收费计' : undefined },
@@ -112,14 +112,17 @@ export function buildCostSheet(flags: Record<string, string>, date: string): Cos
     { label: '其他费用', value: parseFee(flags, 'otherFee', 'other-fee') ?? null },
   ];
 
-  /* 二审：受理费、律师费未提供 → 均按一审同标准预估（受理费为第十七条）；其余默认空 */
+  /* 二审：受理费未提供 → 按一审同标准全额预估（第十七条，普通程序口径）；律师费未提供 →
+   * 默认按一审标准减半（曾代理一审再代理二审的行业通行口径，见地方律师服务收费标准），
+   * 加 --si-lawyer-full 则按一审同标准全额。其余默认空。 */
   const siCourtV = parseFee(flags, 'siCourtFee', 'si-court-fee', 'siCourtfee');
   const siCourt = siCourtV === undefined ? courtFee : siCourtV;
   const siLawyerV = parseFee(flags, 'siLawyerFee', 'si-lawyer-fee');
-  const siLawyer = siLawyerV === undefined ? lawyer : siLawyerV;
+  const siFull = flags['si-lawyer-full'] !== undefined || flags.siLawyerFull !== undefined;
+  const siLawyer = siLawyerV !== undefined ? siLawyerV : lawyer === null ? null : siFull ? lawyer : Math.round((lawyer / 2) * 100) / 100;
   const second: CostLine[] = [
-    { label: '法院诉讼费（上诉受理费）', value: siCourt, hint: siCourtV === undefined ? '预估，可手填' : undefined },
-    { label: '律师费（二审）', value: siLawyer, hint: siLawyerV === undefined ? '预估，可手填' : undefined },
+    { label: '法院诉讼费（上诉受理费）', value: siCourt, hint: siCourtV === undefined ? '按普通程序全额预估，可手填' : undefined },
+    { label: '律师费（二审）', value: siLawyer, hint: siLawyerV === undefined ? (siFull ? '按一审同标准全额，可手填' : '按一审标准减半，可手填') : undefined },
     { label: '其他费用（二审）', value: parseFee(flags, 'siOtherFee', 'si-other-fee') ?? null },
   ];
 
@@ -411,14 +414,15 @@ export function costSheetHtml(s: CostSheetInput): string {
     marginTop: '8px',
     paddingTop: '6px',
     borderTop: `1px solid ${CS.border}`,
-    fontSize: '9.5px',
-    lineHeight: '1.45',
+    fontSize: '9.3px',
+    lineHeight: '1.38',
     color: CS.text3,
   })}">
     <b style="color:${CS.text2}">法律依据（全国）：</b>
-    《诉讼费用交纳办法》（国务院令第 481 号）第十三条（财产案件受理费按标的额超额累进）、第十四条（保全申请费按保全财产数额累进）、第十七条（上诉案件受理费按不服一审判决部分的上诉请求数额交纳）；
+    《诉讼费用交纳办法》（国务院令第 481 号）第十三条（财产案件受理费按标的额超额累进）、第十四条（保全申请费按保全财产数额累进）、第十五条与第十六条（调解结案、撤诉或适用简易程序审理的减半交纳）、第十七条（上诉案件受理费按不服一审判决部分的上诉请求数额交纳）；
     《律师服务收费管理办法》（发改价格〔2006〕611 号）第十条（计件、按标的额比例、计时等收费方式）；
     《关于进一步规范律师服务收费的意见》（2021 年，司法部、国家发展改革委、市场监管总局：收费原则上由律师事务所制定并明码标价）。<br>
+    <b style="color:${CS.text2}">测算口径：</b>法院诉讼费（一审、上诉）均<b>按普通程序全额计</b>，简易程序、调解或撤诉结案可减半；二审律师费按曾代理一审再代理二审的通行做法，以一审标准减半；最终以委托合同与本所收费标准为准。<br>
     ${localBasis}
     保全保险费为市场调节价，费率以承保机构实际报价为准；公告费、公证费、差旅费以实际发生为准。
     本单由${esc(PRODUCT_NAME)}（作者：${esc(AUTHOR)}）v${esc(VERSION)} 生成，仅供参考，不构成法律意见；缺项以「—」示。
