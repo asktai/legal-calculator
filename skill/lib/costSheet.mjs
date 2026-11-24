@@ -5851,10 +5851,11 @@ function feeTable(lines, amount, title, subtotal, opts = {}) {
   const rows = lines.map((l) => feeRow2(l, amount)).join("");
   const hl = !!opts.highlight;
   const subPad = hl ? "9px 8px" : "6px 8px";
-  const subBorder = hl ? `2px solid ${CS.accentLine}` : `2px solid ${CS.border}`;
-  const labelCell = `<td style="${st({ padding: subPad, background: hl ? CS.accentBg : "transparent", fontSize: hl ? "13px" : "11.5px", fontWeight: 800, color: hl ? CS.accent : CS.text, borderTop: subBorder })}">${esc(opts.subtotalLabel ?? "\u5C0F\u8BA1")}</td>`;
-  const valueCell = `<td style="${st({ padding: subPad, background: hl ? CS.accentBg : "transparent", fontSize: hl ? "15px" : "11.5px", fontWeight: 800, color: hl ? CS.accent : CS.text, textAlign: "right", borderTop: subBorder, whiteSpace: "nowrap" })}">${esc(money(subtotal))}</td>`;
-  const pctCell = `<td style="${st({ padding: subPad, background: hl ? CS.accentBg : "transparent", fontSize: hl ? "12.5px" : "11.5px", fontWeight: 700, textAlign: "right", color: hl ? CS.accent : CS.text2, borderTop: subBorder, whiteSpace: "nowrap" })}">${esc(amount > 0 ? `${percent(subtotal / amount * 100)}%` : "\u2014")}</td>`;
+  const topBorder = `2px solid ${CS.border}`;
+  const bottomBorder = hl ? `2px solid ${CS.accentLine}` : "";
+  const labelCell = `<td style="${st({ padding: subPad, background: hl ? CS.accentBg : "transparent", fontSize: hl ? "13px" : "11.5px", fontWeight: 800, color: hl ? CS.accent : CS.text, borderTop: topBorder, borderBottom: bottomBorder })}">${esc(opts.subtotalLabel ?? "\u5C0F\u8BA1")}</td>`;
+  const valueCell = `<td style="${st({ padding: subPad, background: hl ? CS.accentBg : "transparent", fontSize: hl ? "15px" : "11.5px", fontWeight: 800, color: hl ? CS.accent : CS.text, textAlign: "right", borderTop: topBorder, borderBottom: bottomBorder, whiteSpace: "nowrap" })}">${esc(money(subtotal))}</td>`;
+  const pctCell = `<td style="${st({ padding: subPad, background: hl ? CS.accentBg : "transparent", fontSize: hl ? "12.5px" : "11.5px", fontWeight: 700, textAlign: "right", color: hl ? CS.accent : CS.text2, borderTop: topBorder, borderBottom: bottomBorder, whiteSpace: "nowrap" })}">${esc(amount > 0 ? `${percent(subtotal / amount * 100)}%` : "\u2014")}</td>`;
   return `<table style="${st({
     width: "100%",
     borderCollapse: "collapse",

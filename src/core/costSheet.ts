@@ -303,13 +303,15 @@ function feeTable(
   opts: { subtotalLabel?: string; highlight?: boolean } = {},
 ): string {
   const rows = lines.map((l) => feeRow2(l, amount)).join('');
-  /* 一审合计费用醒目行：琥珀橙色块 + 加黑加粗加大，与底部蓝色总计带区分 */
+  /* 一审合计费用醒目行：琥珀橙色块 + 加黑加粗加大，与底部蓝色总计带区分。
+   * 橙色分隔线压在色块下方（borderBottom）——与紧随其后的二审表隔开，视觉不误导 */
   const hl = !!opts.highlight;
   const subPad = hl ? '9px 8px' : '6px 8px';
-  const subBorder = hl ? `2px solid ${CS.accentLine}` : `2px solid ${CS.border}`;
-  const labelCell = `<td style="${st({ padding: subPad, background: hl ? CS.accentBg : 'transparent', fontSize: hl ? '13px' : '11.5px', fontWeight: 800, color: hl ? CS.accent : CS.text, borderTop: subBorder })}">${esc(opts.subtotalLabel ?? '小计')}</td>`;
-  const valueCell = `<td style="${st({ padding: subPad, background: hl ? CS.accentBg : 'transparent', fontSize: hl ? '15px' : '11.5px', fontWeight: 800, color: hl ? CS.accent : CS.text, textAlign: 'right', borderTop: subBorder, whiteSpace: 'nowrap' })}">${esc(money(subtotal))}</td>`;
-  const pctCell = `<td style="${st({ padding: subPad, background: hl ? CS.accentBg : 'transparent', fontSize: hl ? '12.5px' : '11.5px', fontWeight: 700, textAlign: 'right', color: hl ? CS.accent : CS.text2, borderTop: subBorder, whiteSpace: 'nowrap' })}">${esc(amount > 0 ? `${percent((subtotal / amount) * 100)}%` : '—')}</td>`;
+  const topBorder = `2px solid ${CS.border}`;
+  const bottomBorder = hl ? `2px solid ${CS.accentLine}` : '';
+  const labelCell = `<td style="${st({ padding: subPad, background: hl ? CS.accentBg : 'transparent', fontSize: hl ? '13px' : '11.5px', fontWeight: 800, color: hl ? CS.accent : CS.text, borderTop: topBorder, borderBottom: bottomBorder })}">${esc(opts.subtotalLabel ?? '小计')}</td>`;
+  const valueCell = `<td style="${st({ padding: subPad, background: hl ? CS.accentBg : 'transparent', fontSize: hl ? '15px' : '11.5px', fontWeight: 800, color: hl ? CS.accent : CS.text, textAlign: 'right', borderTop: topBorder, borderBottom: bottomBorder, whiteSpace: 'nowrap' })}">${esc(money(subtotal))}</td>`;
+  const pctCell = `<td style="${st({ padding: subPad, background: hl ? CS.accentBg : 'transparent', fontSize: hl ? '12.5px' : '11.5px', fontWeight: 700, textAlign: 'right', color: hl ? CS.accent : CS.text2, borderTop: topBorder, borderBottom: bottomBorder, whiteSpace: 'nowrap' })}">${esc(amount > 0 ? `${percent((subtotal / amount) * 100)}%` : '—')}</td>`;
   return `<table style="${st({
     width: '100%',
     borderCollapse: 'collapse',
