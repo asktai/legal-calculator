@@ -1166,3 +1166,29 @@ PNG 1262/1273 一页 A4，橙线在一审色块下方、图表标的额基准条
   check-dev-rules 全过；双构建（vite 常规 338.69 KB + SINGLE 单文件 785 KB）。
 
 **遗留**：GitHub `asktai/legal-calculator` 推送仍等设备码授权（token 未取得），代码只到本地 commit。
+
+**全检（2026-11-25）｜ 冒烟 / 质检 / 全链路复核，13 项全绿**
+
+用户指令「冒烟测试 质检 全检」。本轮把此前散在人工步骤里的「网页渲染质检」固化为脚本
+`maint/tools/render-check.mjs`（puppeteer-core + 系统 chromium）：统计分类卡与计算器标签数、
+点进「财产保全担保费」填 420,935.30 验证默认费率命中 1,052.34、收集 console error /
+pageerror / requestfailed、留存截图。首次运行踩到两处自身问题：标签名写成「保全保险费」
+（实际入口名「财产保全担保费」）、主参数输入框被左侧搜索框抢走（默认值 1000000 的 input
+才是标的额字段）——修正后 PASS。
+
+全检结果（开发侧 6 项 + 包内 4 项 + 交付件 3 项）：
+| 项 | 结果 |
+|---|---|
+| tsc --noEmit | 0 错 |
+| smoke（45 计算器） | 45/45 |
+| audit（法条期望值） | 70/70，覆盖断言 45/45 |
+| check.ts | FAIL 0 / WARN 0，.skill 逐字节 21 文件无差集 |
+| check-dev-rules | 全过（24 条铁律、编号连号、禁用字符、跨文件引用） |
+| 双构建 | 常规 dist 338.69 KB + SINGLE 单文件 785 KB |
+| 包内 check / smoke / audit | FAIL 0 / 45/45 / 70/70 |
+| 包内 cost-sheet | 同参同值 50,475.24（11.99%） |
+| SHA256SUMS + unzip -t | 3/3、2/2 |
+| HTML 外链 | script src 0、href http 0 |
+| HTML 渲染 | 45 工具 / 7 分类 / 48 标签、交互命中、console error 0 |
+| 七格式导出 | md/html/word/excel/pdf/png/txt 7/7（PDF 3.0 MB、长图 1800×25428） |
+| cost-sheet PNG | 1800×2546，一页 A4（1262/1273 CSS px） |
