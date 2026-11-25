@@ -38,8 +38,9 @@
 
 | 文件 | 说明 |
 |---|---|
-| `legal-calculator_v1.6.0_20261120.skill` | 技能包（Claude/WorkBuddy 安装用，顶层 `legal-calculator/`） |
-| `legal-calculator_v1.6.0_20261120.zip` | 完整工程（含 src / dist / examples / skill） |
+| `legal-calculator_v1.6.0_20261120.skill` | 技能包（顶层 `legal-calculator/`，解压约 2.5 MiB） |
+| `legal-calculator_v1.6.0_20261120.skill.zip` | 同上，仅扩展名为 `.zip`——上传框只让选 zip 时用这个 |
+| `legal-calculator_v1.6.0_20261120.zip` | 完整工程（含 src / dist / examples / skill，解压约 7 MiB，**不要**用于技能库导入） |
 | `legal-calculator_v1.6.0_20261120.html` | 自包含单文件网页版（离线可用） |
 
 校验值见 Release 正文末尾与仓库 `release/SHA256SUMS.txt`。

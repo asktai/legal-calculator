@@ -125,6 +125,11 @@ async function bundle(esbuild, entry, outfile, stubPath) {
     platform: 'node',
     format: 'esm',
     target: 'node18',
+    /* 技能库导入接口对**解压后总大小**有 5 MiB 上限（5242880 B），
+     * 未压缩的 bundle 占了大头（report.mjs 单文件 2.3 MB）。minify 后体积腰斩，
+     * 给后续加计算器留余量；keepNames 保住类/函数名，避免依赖 Function.name 的逻辑被破坏。 */
+    minify: true,
+    keepNames: true,
     legalComments: 'none',
     banner: { js: `// 由 skill/scripts/build-skill-bundles.mjs 自开发侧生成，随技能包分发；请勿手改。` },
     plugins: [coreResolver(stubPath)],

@@ -26,7 +26,7 @@ CID="${IDE_EDITOR_SERVER_GITHUB_CLIENT_ID:-}"
 cd "$WORK" || exit 1
 
 # ── 前置自检 ──
-for ext in skill zip html; do
+for ext in skill skill.zip zip html; do
   [ -f "release/${BASE}.${ext}" ] || { echo "MISSING release/${BASE}.${ext}"; exit 10; }
 done
 git rev-parse -q --verify "refs/tags/$TAG" > /dev/null || { echo "MISSING tag $TAG"; exit 11; }
@@ -79,7 +79,7 @@ echo "PUSH_TAG=$?  $(tail -1 /tmp/push-tag.log)"
 
 # ── 资产准备（ASCII 名，避开 GitHub 对中文括号的 URL 转义） ──
 rm -rf "$STAGE"; mkdir -p "$STAGE"
-for ext in skill zip html; do
+for ext in skill skill.zip zip html; do
   cp "release/${BASE}.${ext}" "$STAGE/${ASCII}.${ext}"
 done
 
@@ -90,7 +90,7 @@ GH_TOKEN="$TOKEN" gh release create "$TAG" \
   --repo "$REPO" \
   --title "${TAG}（${DATE:0:4}-${DATE:4:2}-${DATE:6:2}）诉讼成本测算单定稿" \
   --notes-file "$NOTES" \
-  "$STAGE/${ASCII}.skill" "$STAGE/${ASCII}.zip" "$STAGE/${ASCII}.html" > /tmp/release-gh.log 2>&1
+  "$STAGE/${ASCII}.skill" "$STAGE/${ASCII}.skill.zip" "$STAGE/${ASCII}.zip" "$STAGE/${ASCII}.html" > /tmp/release-gh.log 2>&1
 rc=$?
 echo "RELEASE=$rc"; tail -8 /tmp/release-gh.log
 [ "$rc" -eq 0 ] && echo "OK https://github.com/${REPO}/releases/tag/${TAG}"

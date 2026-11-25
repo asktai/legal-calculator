@@ -1223,8 +1223,8 @@ pageerror / requestfailed、留存截图。首次运行踩到两处自身问题�
 `@media (max-width:1000px)` 显示，两栏并排时 `display:none` 避免与右侧结果卡重复；
 `≤860px` 时 `top:60px` 让开移动端 sticky 标题栏。多方案比对视图未改（结果同为侧栏，待反馈）。
 
-顺带修质检脚本两处自坑：① 定位主参数输入框改为按「争议标的额」字段标签找，不再依赖默认值
-（主金额跨计算器复用会写 localStorage，初值可能不是 2000000）；② 窄屏用例前先
+顺带修质检脚本两处自坑：(1) 定位主参数输入框改为按「争议标的额」字段标签找，不再依赖默认值
+（主金额跨计算器复用会写 localStorage，初值可能不是 2000000）；(2) 窄屏用例前先
 `localStorage.clear()` + reload，避免上一用例 420,935.30 污染初值。
 
 `render-check.mjs` 增加窄屏回归断言（就地结果条可见 / 输入 50 万后为 182,800.00 / 吸顶
@@ -1234,3 +1234,26 @@ top=60），已并入发布质检，此后同类回归会被拦下。
 `display:none`。发布件重出：`.html` 854,348 B、`.zip` 3,760,099 B（`.skill` 不含前端未变，
 955,222 B）；SHA 3/3、smoke 45/45、audit 70/70、check FAIL 0、dev-rules 全过、发布件渲染
 质检（含窄屏断言）PASS。
+
+**缺陷修复（2026-11-25）｜ 技能库导入失败：解压总量撞 5 MiB 上限**
+
+用户报「导入技能失败：17413: total unzip size exceeds 5242880」。实测两个包的解压总量：
+`.skill` 3,506,636 B（3.34 MiB，本身合规）、`.zip` 7,505,072 B（7.16 MiB，超限）。
+平台上传框写「选择 ZIP 文件」，用户据字面选了完整工程 `.zip`，于是撞上限——**问题不在包坏了，
+而在选错了包**：`.zip` 是给开发者的完整工程（src/dist/examples），技能库只该收 `.skill`。
+
+两条处置：
+1. **根治体积**：`build-skill-bundles.mjs` 的 esbuild 加 `minify: true` + `keepNames: true`
+   （后者保住类/函数名，防依赖 Function.name 的逻辑被压坏）。三个 bundle：
+   report 2258.8→1553.1 KB、calculators 355.7→268.9 KB、costSheet 380.3→288.5 KB；
+   包内解压总量 3,506,636→**2,601,460 B（2.48 MiB）**，压缩包 955,222→**873,898 B**，
+   对 5 MiB 上限留出 2.5 MiB 余量。
+2. **补一个可选入口**：新增 `..._(legal-calculator).skill.zip`（与 `.skill` 逐字节相同，
+   仅扩展名不同），供只让选 `.zip` 的上传框直接命中；`.zip` 仍为完整工程包，不用于技能库。
+
+minify 后回归全绿：开发侧 smoke 45/45、audit 70/70、check FAIL 0、dev-rules 全过；
+包内 check FAIL 0 / smoke 45/45 / audit 70/70；包内 cost-sheet 同参同值 50,475.24（11.99%）。
+SHA256SUMS 扩为 4 行（skill / skill.zip / zip / html），4/4 OK。
+
+**教训**：发布件命名要把「给谁用」写进格式选择——`.skill` 与 `.zip` 同名只差扩展名，
+使用者按 UI 提示（"选择 ZIP 文件"）会自然选错。已在 README 补一行选择指引。
