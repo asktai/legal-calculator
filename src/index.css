@@ -406,6 +406,60 @@ select {
   top: 0;
 }
 
+/* ── 单列布局下的就地结果条 ──
+   ≤1000px 时 .calc-layout 变单列，结果面板被排到整段表单之后：
+   用户改标的额等参数时，屏幕上没有任何数字变化，会误判成「没反应」。
+   这里在表单上方给一条跟随滚动吸顶的结果条，值随输入实时更新；
+   两栏并排（>1000px）时隐藏，避免与右侧结果卡重复。 */
+.inline-result {
+  display: none;
+}
+
+@media (max-width: 1000px) {
+  .inline-result {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    position: sticky;
+    top: 0;
+    z-index: 6;
+    margin-bottom: 14px;
+    padding: 10px 14px;
+    background: var(--primary-soft);
+    border: 1px solid var(--primary);
+    border-radius: var(--radius-sm);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .inline-result-label {
+    font-size: 12.5px;
+    color: var(--text-2);
+  }
+
+  .inline-result-value {
+    font-size: 20px;
+    font-weight: 800;
+    color: var(--primary);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .inline-result-value i {
+    font-style: normal;
+    font-size: 12px;
+    font-weight: 600;
+    margin-left: 3px;
+  }
+}
+
+@media (max-width: 860px) {
+  /* 移动端有 sticky 标题栏（约 60px），结果条贴其下，免得被盖住 */
+  .inline-result {
+    top: 60px;
+  }
+}
+
 /* ── 表单 ── */
 .field {
   margin-bottom: 16px;

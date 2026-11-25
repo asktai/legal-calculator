@@ -186,6 +186,17 @@ export function CalcPage({
           />
           ) : (
           <>
+          {/* 窄屏（≤1000px）为单列布局，结果面板被挤到整段表单之后，
+              改参数时屏幕上看不到任何数字变化，容易误判「没反应」。
+              这里在页面最上方给一条跟随滚动吸顶的结果条，值随输入实时更新；
+              宽屏两栏并排时隐藏，避免与右侧结果卡重复。 */}
+          <div className="inline-result" aria-live="polite">
+            <span className="inline-result-label">{output?.main.label ?? '测算结果'}</span>
+            <b key={output?.main.value} className="inline-result-value">
+              {output?.main.value ?? '—'}
+              {output?.main.unit ? <i>{output.main.unit}</i> : null}
+            </b>
+          </div>
           <div style={{ marginBottom: 16 }}>
             {/* ProjectMeta 发的是增量 patch（如只带 {title}），必须与既有值合并——
                 直接传 setMeta 会被 React 当整体替换，填时间即清空名称／当事人／经办人 */}

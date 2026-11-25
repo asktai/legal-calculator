@@ -72,6 +72,55 @@ try {
 }
 
 await page.screenshot({ path: out, fullPage: false });
+
+/* 窄屏回归：≤1000px 单列时结果面板被排到表单之后，必须有就地结果条跟着输入更新。
+ * 这是用户实际报过的坑（「输入标的额后没有任何同步反映」），列为固定检查项。 */
+let narrow = '未执行';
+try {
+  const p2 = await browser.newPage();
+  await p2.setViewport({ width: 850, height: 900, deviceScaleFactor: 1 });
+  const errs2 = [];
+  p2.on('pageerror', (e) => errs2.push(e.message));
+  await p2.goto('file://' + html, { waitUntil: 'load' });
+  /* 主金额跨计算器复用（localStorage）会污染本用例的初值，先清干净再重载 */
+  await p2.evaluate(() => { try { localStorage.clear(); } catch { /* 隐私模式忽略 */ } });
+  await p2.reload({ waitUntil: 'load' });
+  await p2.waitForSelector('.cat-card');
+  await p2.evaluate(() => {
+    [...document.querySelectorAll('.tag-mini')].find((b) => b.textContent.includes('单案件法务成本'))?.click();
+  });
+  await p2.waitForSelector('.inline-result', { timeout: 10000 });
+  const shown = await p2.evaluate(() => {
+    const el = document.querySelector('.inline-result');
+    return { display: getComputedStyle(el).display, text: el.innerText.replace(/\s+/g, ' ') };
+  });
+  await p2.evaluate(() => {
+    /* 按字段标签定位「争议标的额」，不依赖默认值（主金额会被跨计算器复用而改变初值） */
+    const field = [...document.querySelectorAll('.field')].find((f) => f.textContent.includes('争议标的额'));
+    const inp = field?.querySelector('input');
+    if (!inp) return;
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+    setter.call(inp, '500000');
+    inp.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await new Promise((r) => setTimeout(r, 600));
+  const after = await p2.evaluate(() => document.querySelector('.inline-result')?.innerText.replace(/\s+/g, ' ') ?? '');
+  const stickyTop = await p2.evaluate(async () => {
+    document.querySelector('.main').scrollTop = 900;
+    await new Promise((r) => setTimeout(r, 200));
+    return Math.round(document.querySelector('.inline-result').getBoundingClientRect().top);
+  });
+  const ok = shown.display !== 'none' && /182,800\.00/.test(after) && stickyTop >= 0 && stickyTop < 200;
+  narrow = ok
+    ? `PASS 就地结果条 ${shown.display} / 更新为 182,800.00 / 吸顶 top=${stickyTop}`
+    : `FAIL display=${shown.display} after="${after}" top=${stickyTop}`;
+  if (errs2.length) narrow += ' | errors: ' + errs2.join('; ');
+  await p2.screenshot({ path: out.replace(/\.png$/, '-narrow.png') });
+  await p2.close();
+} catch (e) {
+  narrow = 'FAIL ' + e.message;
+}
+
 await browser.close();
 
-console.log(JSON.stringify({ stats, interact, errors }, null, 2));
+console.log(JSON.stringify({ stats, interact, narrow, errors }, null, 2));
