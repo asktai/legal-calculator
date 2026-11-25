@@ -1192,3 +1192,21 @@ pageerror / requestfailed、留存截图。首次运行踩到两处自身问题�
 | HTML 渲染 | 45 工具 / 7 分类 / 48 标签、交互命中、console error 0 |
 | 七格式导出 | md/html/word/excel/pdf/png/txt 7/7（PDF 3.0 MB、长图 1800×25428） |
 | cost-sheet PNG | 1800×2546，一页 A4（1262/1273 CSS px） |
+
+**发布尝试（2026-11-25）｜ 设备码两次超时，发布脚本与 Release 正文入库**
+
+`v1.6.0` 本地终态就绪：三件套 + SHA256SUMS（3/3）、本地 tag `v1.6.0`、Release 正文。
+远端 `asktai/legal-calculator` 仍停在 `ee21e85`（v1.5.1 初始化），本地领先 7 commit、可快进。
+
+设备码流程连试两轮（`EEF7-7967`、`BCF4-5A70`，各 899 秒）共 115 次轮询全部
+`authorization_pending`，脚本以 `TIMEOUT_NO_TOKEN` 退出——是没人点授权，非接口问题。
+排查中发现 GitHub 的 `/login/device/code` 对**无 User-Agent 的请求会挂住不回**（首轮 curl
+卡满 2 分钟），加 UA 后 1.5 秒返回；此坑已写进脚本。
+
+据此把发布流程固化并入库，避免每次重写：
+- `maint/tools/publish-gh.sh <PAT>` 或 `--device`：前置自检三件套 + SHA256 + tag → 推 main →
+  推 tag → 建 Release 上传 ASCII 名资产；token 只经环境变量传，推送 URL 在日志中脱敏；
+  版本号/日期/包名从 `src/core/version.ts` 读取，不硬编码。
+- `release/RELEASE_NOTES-v1.6.0.md`：Release 正文入库，脚本优先引用它。
+
+**终态**：本地可发布，远端待授权。授权后一条命令收尾。
