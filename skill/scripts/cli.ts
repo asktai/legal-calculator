@@ -697,27 +697,33 @@ async function main(): Promise<void> {
     return;
   }
 
+  /* 取值同时兼容「--out x」与「--out=x」两种写法（此前只认空格形式，
+   *  写成 --out=output 会被静默忽略、文件落到当前目录） */
+  const pick = (name: string): string | undefined => {
+    const eqHit = arg.find((a) => a.startsWith(`--${name}=`));
+    if (eqHit) return eqHit.slice(name.length + 3);
+    const i = arg.indexOf(`--${name}`);
+    return i >= 0 ? arg[i + 1] : undefined;
+  };
+
   if (arg[0] === '--report') {
-    const jsonPath = arg[1];
-    const fi = arg.indexOf('--format');
-    const oi = arg.indexOf('--out');
-    await runReport(jsonPath, fi >= 0 ? arg[fi + 1] : 'md', oi >= 0 ? arg[oi + 1] : undefined);
+    const jsonPath = pick('report') ?? arg[1];
+    await runReport(jsonPath, pick('format') ?? 'md', pick('out'));
     return;
   }
 
   /* cost-sheet 子命令：一页 A4 诉讼成本测算单（费用缺项可空） */
   if (arg[0] === 'cost-sheet') {
-    const fi = arg.indexOf('--format');
-    const oi = arg.indexOf('--out');
     const flags: Record<string, string> = {};
     for (const a of arg.slice(1)) {
-      if (!a.startsWith('--') || a === '--format' || a === '--out') continue;
+      if (!a.startsWith('--')) continue;
       const body = a.slice(2);
       const eq = body.indexOf('=');
-      if (eq < 0) flags[body] = 'true';
-      else flags[body.slice(0, eq)] = body.slice(eq + 1);
+      const key = eq < 0 ? body : body.slice(0, eq);
+      if (key === 'format' || key === 'out') continue;
+      flags[key] = eq < 0 ? 'true' : body.slice(eq + 1);
     }
-    runCostSheet(flags, fi >= 0 ? arg[fi + 1] : 'md,png', oi >= 0 ? arg[oi + 1] : undefined);
+    runCostSheet(flags, pick('format') ?? 'md,png', pick('out'));
     return;
   }
 

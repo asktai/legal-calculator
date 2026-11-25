@@ -58,9 +58,9 @@ const CASES: Case[] = [
   },
   {
     id: 'preservation-guarantee-fee',
-    over: { amount: 10000000, guarantee: 'insurance', guaranteeRate: 2, years: 1, minPremium: 500 },
-    expect: '20,000.00',
-    basis: '商业费率：1000万×2‰/年×1年=20000（非法定收费，按市场报价；市场区间1‰—3‰）',
+    over: { amount: 10000000, guarantee: 'insurance', guaranteeRate: 2.5, years: 1, minPremium: 500 },
+    expect: '25,000.00',
+    basis: '商业费率：1000万×2.5‰/年×1年=25000（非法定收费，按市场报价；市场区间1‰—3‰，默认取2.5‰）',
   },
   {
     id: 'preservation-guarantee-fee',
@@ -607,8 +607,8 @@ const CASES: Case[] = [
   {
     id: 'litigation-total',
     over: { amount: 5000000, lawyerFee: 200000, preserve: true },
-    expect: '255,800.00',
-    basis: '受理费46800+律师200000+保全(5000封顶+200万×2‰=4000)=255800（保费市场费率1‰—3‰，取中值2‰）',
+    expect: '256,800.00',
+    basis: '受理费46800+律师200000+保全(5000封顶+200万×2.5‰=5000)=256800（保费市场费率1‰—3‰，默认取2.5‰）',
   },
 ];
 

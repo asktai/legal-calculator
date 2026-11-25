@@ -397,9 +397,9 @@ export const litigationCalculators: CalculatorDef[] = [
         label: '保函费率',
         type: 'number',
         unit: '‰/年',
-        defaultValue: 2,
+        defaultValue: 2.5,
         step: 0.1,
-        hint: '市场常见 1‰—3‰/年（即 0.1%—0.3%），按保险公司实际报价填写',
+        hint: '市场常见 1‰—3‰/年（即 0.1%—0.3%），默认按 2.5‰ 计，按保险公司实际报价填写',
         visibleWhen: (v) => ['insurance', 'bank'].includes(toStr(v.guarantee)),
       },
       {
@@ -435,7 +435,7 @@ export const litigationCalculators: CalculatorDef[] = [
     calc(values): CalcOutput {
       const amount = toNum(values.amount);
       const guarantee = toStr(values.guarantee, 'insurance');
-      const rate = toNum(values.guaranteeRate, 2);
+      const rate = toNum(values.guaranteeRate, 2.5);
       const years = Math.max(0, toNum(values.years, 1));
       const minPremium = toNum(values.minPremium);
       const lpr = toNum(values.lpr, 3.1) / 100;
@@ -939,9 +939,9 @@ export const litigationCalculators: CalculatorDef[] = [
         label: '保函费率',
         type: 'number',
         unit: '‰/年',
-        defaultValue: 2,
+        defaultValue: 2.5,
         step: 0.1,
-        hint: '市场常见 1‰—3‰/年（即 0.1%—0.3%），按保险公司实际报价填写',
+        hint: '市场常见 1‰—3‰/年（即 0.1%—0.3%），默认按 2.5‰ 计，按保险公司实际报价填写',
         visibleWhen: (v) => (v.preserve === true || v.preserve === 'true') && toStr(v.guarantee) !== 'cash' && toStr(v.guarantee) !== 'none',
       },
       {
@@ -1003,7 +1003,7 @@ export const litigationCalculators: CalculatorDef[] = [
       const preserve = values.preserve === true || values.preserve === 'true';
       const preserveAmount = toNum(values.preserveAmount);
       const guarantee = toStr(values.guarantee, 'insurance');
-      const gr = toNum(values.guaranteeRate) / 1000;
+      const gr = toNum(values.guaranteeRate, 2.5) / 1000;
       const minPremium = toNum(values.minPremium);
       // 其他诉讼费用：公告费 / 公证费 / 鉴定费 / 评估费（appraisal 为旧版鉴定费字段，保留兼容）
       const announcementFee = toNum(values.announcementFee);
@@ -1038,7 +1038,7 @@ export const litigationCalculators: CalculatorDef[] = [
           gCost = Math.max(rawPremium, minPremium);
           steps.push({
             label: guarantee === 'bank' ? '银行保函手续费' : '保全保险费',
-            value: `${money(preserveAmount)} × ${toNum(values.guaranteeRate)}‰ = ${money(rawPremium)} 元${
+            value: `${money(preserveAmount)} × ${toNum(values.guaranteeRate, 2.5)}‰ = ${money(rawPremium)} 元${
               gCost > rawPremium ? `，低于最低保费，按 ${money(minPremium)} 元计收` : ''
             }`,
           });

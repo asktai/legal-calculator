@@ -99,7 +99,7 @@
       "values": {
         "amount": 3000000,
         "guarantee": "insurance",
-        "guaranteeRate": 0.8,
+        "guaranteeRate": 2.5,
         "years": 1,
         "minPremium": 500
       }
@@ -147,7 +147,7 @@
         "preserve": true,
         "preserveAmount": 3000000,
         "guarantee": "insurance",
-        "guaranteeRate": 0.8,
+        "guaranteeRate": 2.5,
         "minPremium": 500,
         "announcementFee": 300,
         "notarizationFee": 0,

@@ -107,7 +107,7 @@ export function buildCostSheet(flags: Record<string, string>, date: string): Cos
       ? insuranceV
       : insCustom
         ? Math.max(
-            Math.round(((insBase * (insRate ?? 2) * (insYears ?? 1)) / 1000) * 100) / 100,
+            Math.round(((insBase * (insRate ?? 2.5) * (insYears ?? 1)) / 1000) * 100) / 100,
             insMin ?? 500,
           )
         : calcFee('preservation-guarantee-fee', insBase);
@@ -126,7 +126,7 @@ export function buildCostSheet(flags: Record<string, string>, date: string): Cos
   const first: CostLine[] = [
     { label: '法院诉讼费（案件受理费）', value: courtFee, hint: courtFeeV === undefined ? '按普通程序全额计，简易程序、调解或撤诉结案可减半' : undefined },
     { label: '财产保全费', value: preservation, hint: preservationV === undefined ? '按保全数额累进自动测算' : undefined },
-    { label: '保全保险费', value: insurance, hint: insuranceV === undefined ? '市场费率约 1‰—3‰/年，不足最低保费按 500 元计，以承保机构报价为准' : undefined },
+    { label: '保全保险费', value: insurance, hint: insuranceV === undefined ? '市场费率 1‰—3‰/年，默认按 2.5‰ 计，不足最低保费按 500 元计，以承保机构报价为准' : undefined },
     { label: '律师费', value: lawyer, hint: lawyerV === undefined ? '按标的额比例测算，低于律所最低收费按最低收费计' : undefined },
     { label: '公告费', value: parseFee(flags, 'announcementFee', 'announcement-fee') ?? null },
     { label: '公证费', value: parseFee(flags, 'notarizationFee', 'notarization-fee') ?? null },

@@ -537,9 +537,9 @@ var litigationCalculators = [
         label: "\u4FDD\u51FD\u8D39\u7387",
         type: "number",
         unit: "\u2030/\u5E74",
-        defaultValue: 2,
+        defaultValue: 2.5,
         step: 0.1,
-        hint: "\u5E02\u573A\u5E38\u89C1 1\u2030\u20143\u2030/\u5E74\uFF08\u5373 0.1%\u20140.3%\uFF09\uFF0C\u6309\u4FDD\u9669\u516C\u53F8\u5B9E\u9645\u62A5\u4EF7\u586B\u5199",
+        hint: "\u5E02\u573A\u5E38\u89C1 1\u2030\u20143\u2030/\u5E74\uFF08\u5373 0.1%\u20140.3%\uFF09\uFF0C\u9ED8\u8BA4\u6309 2.5\u2030 \u8BA1\uFF0C\u6309\u4FDD\u9669\u516C\u53F8\u5B9E\u9645\u62A5\u4EF7\u586B\u5199",
         visibleWhen: (v) => ["insurance", "bank"].includes(toStr(v.guarantee))
       },
       {
@@ -575,7 +575,7 @@ var litigationCalculators = [
     calc(values) {
       const amount = toNum(values.amount);
       const guarantee = toStr(values.guarantee, "insurance");
-      const rate = toNum(values.guaranteeRate, 2);
+      const rate = toNum(values.guaranteeRate, 2.5);
       const years = Math.max(0, toNum(values.years, 1));
       const minPremium = toNum(values.minPremium);
       const lpr = toNum(values.lpr, 3.1) / 100;
@@ -1062,9 +1062,9 @@ var litigationCalculators = [
         label: "\u4FDD\u51FD\u8D39\u7387",
         type: "number",
         unit: "\u2030/\u5E74",
-        defaultValue: 2,
+        defaultValue: 2.5,
         step: 0.1,
-        hint: "\u5E02\u573A\u5E38\u89C1 1\u2030\u20143\u2030/\u5E74\uFF08\u5373 0.1%\u20140.3%\uFF09\uFF0C\u6309\u4FDD\u9669\u516C\u53F8\u5B9E\u9645\u62A5\u4EF7\u586B\u5199",
+        hint: "\u5E02\u573A\u5E38\u89C1 1\u2030\u20143\u2030/\u5E74\uFF08\u5373 0.1%\u20140.3%\uFF09\uFF0C\u9ED8\u8BA4\u6309 2.5\u2030 \u8BA1\uFF0C\u6309\u4FDD\u9669\u516C\u53F8\u5B9E\u9645\u62A5\u4EF7\u586B\u5199",
         visibleWhen: (v) => (v.preserve === true || v.preserve === "true") && toStr(v.guarantee) !== "cash" && toStr(v.guarantee) !== "none"
       },
       {
@@ -1126,7 +1126,7 @@ var litigationCalculators = [
       const preserve = values.preserve === true || values.preserve === "true";
       const preserveAmount = toNum(values.preserveAmount);
       const guarantee = toStr(values.guarantee, "insurance");
-      const gr = toNum(values.guaranteeRate) / 1e3;
+      const gr = toNum(values.guaranteeRate, 2.5) / 1e3;
       const minPremium = toNum(values.minPremium);
       const announcementFee = toNum(values.announcementFee);
       const notarizationFee = toNum(values.notarizationFee);
@@ -1157,7 +1157,7 @@ var litigationCalculators = [
           gCost = Math.max(rawPremium, minPremium);
           steps.push({
             label: guarantee === "bank" ? "\u94F6\u884C\u4FDD\u51FD\u624B\u7EED\u8D39" : "\u4FDD\u5168\u4FDD\u9669\u8D39",
-            value: `${money(preserveAmount)} \xD7 ${toNum(values.guaranteeRate)}\u2030 = ${money(rawPremium)} \u5143${gCost > rawPremium ? `\uFF0C\u4F4E\u4E8E\u6700\u4F4E\u4FDD\u8D39\uFF0C\u6309 ${money(minPremium)} \u5143\u8BA1\u6536` : ""}`
+            value: `${money(preserveAmount)} \xD7 ${toNum(values.guaranteeRate, 2.5)}\u2030 = ${money(rawPremium)} \u5143${gCost > rawPremium ? `\uFF0C\u4F4E\u4E8E\u6700\u4F4E\u4FDD\u8D39\uFF0C\u6309 ${money(minPremium)} \u5143\u8BA1\u6536` : ""}`
           });
         }
         preserveFee = round(preserveFee + gCost, 2);

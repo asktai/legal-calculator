@@ -1128,3 +1128,41 @@ cost-sheet 新增参数：--insurance-rate（‰/年，默认 2）、--insurance
 --insurance-years、--insurance-amount、--lawyer-rate（%、默认 5）、--lawyer-min（默认 5000），
 可直接按保险公司与律所实际报价落数。卓索萍案重算：保费 841.87（0.20%），一审合计 32,127.35
 （7.63%），合计诉讼费用 18,694.61（4.44%），总计 50,264.77（11.94%）。
+
+**补记（2026-11-25）｜ 保全保险费默认费率改 2.5‰ + CLI --out= 兼容 + v1.6.0 三件套重出**
+
+用户指令「保全保险费费率默认 2.5‰」，在前一轮 2‰ 基础上再上调至区间偏上值（诉责险市场
+1‰—3‰/年，2.5‰ 为常见报价）。改动链路：
+
+- `litigation.ts`：`guaranteeRate` 两处 `defaultValue` 2 → **2.5**，`toNum(values.guaranteeRate, 2)`
+  / `toNum(values.guaranteeRate) / 1000` / 步骤行展示三处兜底值同步 2.5（此前展示行无兜底，
+  空值会显示 0‰）；hint 改「市场常见 1‰—3‰/年（即 0.1%—0.3%），默认按 2.5‰ 计」。
+- `costSheet.ts`：`insRate ?? 2` → **2.5**，成本测算单保费 hint 同步「默认按 2.5‰ 计」。
+- `audit.ts`：`preservation-guarantee-fee` 1000 万×2.5‰ = **25,000**；`litigation-total`
+  200 万×2.5‰ = 5,000 → 合计 **256,800**；两条 basis 文案同步。
+- `SKILL.md`：示例 `--guaranteeRate=2.5` → 25,000 元；费率说明补「默认取 2.5‰」。
+  `CARD.md` 示例提示词 2‰ → 2.5‰。
+- `examples/report.sample.json` 两处 `guaranteeRate` 0.8 → 2.5，五种示例报告产物
+  （md/html/text/doc/xlsx）重生成，担保费条目 2,400 → **7,500**（300 万×2.5‰）。
+
+**顺手修（本轮踩到的坑）**：CLI 的 `--out` 只认「空格分隔」写法，写成 `--out=output` 会被
+`indexOf('--out')` 静默忽略、产物落到当前目录（本轮两个文件误落工程根）。改为 `pick(name)`
+同时兼容 `--out x` 与 `--out=x`，`--report` 与 `cost-sheet` 两个分支共用，flags 解析跳过
+`format`/`out` 键。`--format=md,png` 此前同样不生效（只是恰好等于默认值才没暴露）。
+
+**实测（默认费率）**：42.09 万 → 1,052.34（0.25%）；100 万 → 2,500；1000 万 → 25,000；
+20 万 → 500（最低保费兜底，费率算得 500 恰等于下限）。卓索萍案（420,935.30、广东中山市）
+重算：保费 1,052.34（0.25%），一审合计 32,337.82（7.68%），二审小计 18,137.42（4.31%），
+合计诉讼费用 18,905.08（4.49%），合计律师费用 31,570.16（7.50%），总计 50,475.24（11.99%）；
+PNG 1262/1273 一页 A4，橙线在一审色块下方、图表标的额基准条与法律依据均正常。
+
+**v1.6.0 三件套重出（同版本号，此前从未成功发布到远端）**：本轮改动 + 此前的费率修正、
+类目汇总、橙线移位、`--date`／保险／律师参数一并进包。
+- `.skill` 955,222 B（顶层 legal-calculator/，21 文件，与 skill/ 逐字节一致）
+- `.zip` 3,758,967 B（完整工程，白名单 10 项，排除 node_modules/release/.git/maint/output）
+- `.html` 853,331 B（单文件自包含，外链 script/href 均为 0）
+- `SHA256SUMS.txt` 3/3 OK；unzip 2/2；包内 smoke 45/45、audit 70/70、check FAIL 0；
+  包内 cost-sheet 卓索萍案同参同值（总计 50,475.24 / 11.99%）；开发侧 check FAIL 0 / WARN 0；
+  check-dev-rules 全过；双构建（vite 常规 338.69 KB + SINGLE 单文件 785 KB）。
+
+**遗留**：GitHub `asktai/legal-calculator` 推送仍等设备码授权（token 未取得），代码只到本地 commit。
