@@ -96,15 +96,37 @@ export function buildCostSheet(flags: Record<string, string>, date: string): Cos
   const preservationV = parseFee(flags, 'preservationFee', 'preservation-fee');
   const insuranceV = parseFee(flags, 'insuranceFee', 'insurance-fee');
   const lawyerV = parseFee(flags, 'lawyerFee', 'lawyer-fee');
+  /* 保全保险参数：费率（‰/年）、最低保费、担保年限、保全数额，默认取市场常见值与标的额 */
+  const insRate = parseFee(flags, 'insuranceRate', 'insurance-rate');
+  const insMin = parseFee(flags, 'insuranceMin', 'insurance-min');
+  const insYears = parseFee(flags, 'insuranceYears', 'insurance-years');
+  const insBase = parseFee(flags, 'insuranceAmount', 'insurance-amount') ?? amount;
+  const insCustom = insRate !== undefined || insMin !== undefined || insYears !== undefined || insBase !== amount;
+  const insurance =
+    insuranceV !== undefined
+      ? insuranceV
+      : insCustom
+        ? Math.max(
+            Math.round(((insBase * (insRate ?? 2) * (insYears ?? 1)) / 1000) * 100) / 100,
+            insMin ?? 500,
+          )
+        : calcFee('preservation-guarantee-fee', insBase);
+  const lawyerRate = parseFee(flags, 'lawyerRate', 'lawyer-rate');
+  const lawyerMin = parseFee(flags, 'lawyerMin', 'lawyer-min');
+  const lawyerCustom = lawyerRate !== undefined || lawyerMin !== undefined;
   const courtFee = courtFeeV === undefined ? calcFee('civil-fee', amount) : courtFeeV;
   const preservation = preservationV === undefined ? calcFee('preservation-fee', amount) : preservationV;
-  const insurance = insuranceV === undefined ? calcFee('preservation-guarantee-fee', amount) : insuranceV;
-  const lawyer = lawyerV === undefined ? calcFee('lawyer-fee', amount) : lawyerV;
+  const lawyer =
+    lawyerV !== undefined
+      ? lawyerV
+      : lawyerCustom
+        ? Math.max(Math.round(((amount * (lawyerRate ?? 5)) / 100) * 100) / 100, lawyerMin ?? 5000)
+        : calcFee('lawyer-fee', amount);
 
   const first: CostLine[] = [
     { label: '法院诉讼费（案件受理费）', value: courtFee, hint: courtFeeV === undefined ? '按普通程序全额计，简易程序、调解或撤诉结案可减半' : undefined },
     { label: '财产保全费', value: preservation, hint: preservationV === undefined ? '按保全数额累进自动测算' : undefined },
-    { label: '保全保险费', value: insurance, hint: insuranceV === undefined ? '市场费率约 0.8‰/年，按最低保费兜底，以承保机构报价为准' : undefined },
+    { label: '保全保险费', value: insurance, hint: insuranceV === undefined ? '市场费率约 1‰—3‰/年，不足最低保费按 500 元计，以承保机构报价为准' : undefined },
     { label: '律师费', value: lawyer, hint: lawyerV === undefined ? '按标的额比例测算，低于律所最低收费按最低收费计' : undefined },
     { label: '公告费', value: parseFee(flags, 'announcementFee', 'announcement-fee') ?? null },
     { label: '公证费', value: parseFee(flags, 'notarizationFee', 'notarization-fee') ?? null },

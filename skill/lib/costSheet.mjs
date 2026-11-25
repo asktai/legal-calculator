@@ -541,9 +541,9 @@ var litigationCalculators = [
         label: "\u4FDD\u51FD\u8D39\u7387",
         type: "number",
         unit: "\u2030/\u5E74",
-        defaultValue: 0.8,
+        defaultValue: 2,
         step: 0.1,
-        hint: "\u5E02\u573A\u5E38\u89C1\u533A\u95F4 0.5\u2030\u20141.5\u2030/\u5E74\uFF0C\u6309\u4FDD\u9669\u516C\u53F8\u5B9E\u9645\u62A5\u4EF7\u586B\u5199",
+        hint: "\u5E02\u573A\u5E38\u89C1 1\u2030\u20143\u2030/\u5E74\uFF08\u5373 0.1%\u20140.3%\uFF09\uFF0C\u6309\u4FDD\u9669\u516C\u53F8\u5B9E\u9645\u62A5\u4EF7\u586B\u5199",
         visibleWhen: (v) => ["insurance", "bank"].includes(toStr(v.guarantee))
       },
       {
@@ -579,7 +579,7 @@ var litigationCalculators = [
     calc(values) {
       const amount = toNum(values.amount);
       const guarantee = toStr(values.guarantee, "insurance");
-      const rate = toNum(values.guaranteeRate, 0.8);
+      const rate = toNum(values.guaranteeRate, 2);
       const years = Math.max(0, toNum(values.years, 1));
       const minPremium = toNum(values.minPremium);
       const lpr = toNum(values.lpr, 3.1) / 100;
@@ -1066,9 +1066,9 @@ var litigationCalculators = [
         label: "\u4FDD\u51FD\u8D39\u7387",
         type: "number",
         unit: "\u2030/\u5E74",
-        defaultValue: 0.8,
+        defaultValue: 2,
         step: 0.1,
-        hint: "\u5E02\u573A\u5E38\u89C1 0.5\u2030\u20141.5\u2030/\u5E74\uFF0C\u6309\u4FDD\u9669\u516C\u53F8\u5B9E\u9645\u62A5\u4EF7\u586B\u5199",
+        hint: "\u5E02\u573A\u5E38\u89C1 1\u2030\u20143\u2030/\u5E74\uFF08\u5373 0.1%\u20140.3%\uFF09\uFF0C\u6309\u4FDD\u9669\u516C\u53F8\u5B9E\u9645\u62A5\u4EF7\u586B\u5199",
         visibleWhen: (v) => (v.preserve === true || v.preserve === "true") && toStr(v.guarantee) !== "cash" && toStr(v.guarantee) !== "none"
       },
       {
@@ -5694,14 +5694,25 @@ function buildCostSheet(flags, date) {
   const preservationV = parseFee(flags, "preservationFee", "preservation-fee");
   const insuranceV = parseFee(flags, "insuranceFee", "insurance-fee");
   const lawyerV = parseFee(flags, "lawyerFee", "lawyer-fee");
+  const insRate = parseFee(flags, "insuranceRate", "insurance-rate");
+  const insMin = parseFee(flags, "insuranceMin", "insurance-min");
+  const insYears = parseFee(flags, "insuranceYears", "insurance-years");
+  const insBase = parseFee(flags, "insuranceAmount", "insurance-amount") ?? amount;
+  const insCustom = insRate !== void 0 || insMin !== void 0 || insYears !== void 0 || insBase !== amount;
+  const insurance = insuranceV !== void 0 ? insuranceV : insCustom ? Math.max(
+    Math.round(insBase * (insRate ?? 2) * (insYears ?? 1) / 1e3 * 100) / 100,
+    insMin ?? 500
+  ) : calcFee("preservation-guarantee-fee", insBase);
+  const lawyerRate = parseFee(flags, "lawyerRate", "lawyer-rate");
+  const lawyerMin = parseFee(flags, "lawyerMin", "lawyer-min");
+  const lawyerCustom = lawyerRate !== void 0 || lawyerMin !== void 0;
   const courtFee = courtFeeV === void 0 ? calcFee("civil-fee", amount) : courtFeeV;
   const preservation = preservationV === void 0 ? calcFee("preservation-fee", amount) : preservationV;
-  const insurance = insuranceV === void 0 ? calcFee("preservation-guarantee-fee", amount) : insuranceV;
-  const lawyer = lawyerV === void 0 ? calcFee("lawyer-fee", amount) : lawyerV;
+  const lawyer = lawyerV !== void 0 ? lawyerV : lawyerCustom ? Math.max(Math.round(amount * (lawyerRate ?? 5) / 100 * 100) / 100, lawyerMin ?? 5e3) : calcFee("lawyer-fee", amount);
   const first = [
     { label: "\u6CD5\u9662\u8BC9\u8BBC\u8D39\uFF08\u6848\u4EF6\u53D7\u7406\u8D39\uFF09", value: courtFee, hint: courtFeeV === void 0 ? "\u6309\u666E\u901A\u7A0B\u5E8F\u5168\u989D\u8BA1\uFF0C\u7B80\u6613\u7A0B\u5E8F\u3001\u8C03\u89E3\u6216\u64A4\u8BC9\u7ED3\u6848\u53EF\u51CF\u534A" : void 0 },
     { label: "\u8D22\u4EA7\u4FDD\u5168\u8D39", value: preservation, hint: preservationV === void 0 ? "\u6309\u4FDD\u5168\u6570\u989D\u7D2F\u8FDB\u81EA\u52A8\u6D4B\u7B97" : void 0 },
-    { label: "\u4FDD\u5168\u4FDD\u9669\u8D39", value: insurance, hint: insuranceV === void 0 ? "\u5E02\u573A\u8D39\u7387\u7EA6 0.8\u2030/\u5E74\uFF0C\u6309\u6700\u4F4E\u4FDD\u8D39\u515C\u5E95\uFF0C\u4EE5\u627F\u4FDD\u673A\u6784\u62A5\u4EF7\u4E3A\u51C6" : void 0 },
+    { label: "\u4FDD\u5168\u4FDD\u9669\u8D39", value: insurance, hint: insuranceV === void 0 ? "\u5E02\u573A\u8D39\u7387\u7EA6 1\u2030\u20143\u2030/\u5E74\uFF0C\u4E0D\u8DB3\u6700\u4F4E\u4FDD\u8D39\u6309 500 \u5143\u8BA1\uFF0C\u4EE5\u627F\u4FDD\u673A\u6784\u62A5\u4EF7\u4E3A\u51C6" : void 0 },
     { label: "\u5F8B\u5E08\u8D39", value: lawyer, hint: lawyerV === void 0 ? "\u6309\u6807\u7684\u989D\u6BD4\u4F8B\u6D4B\u7B97\uFF0C\u4F4E\u4E8E\u5F8B\u6240\u6700\u4F4E\u6536\u8D39\u6309\u6700\u4F4E\u6536\u8D39\u8BA1" : void 0 },
     { label: "\u516C\u544A\u8D39", value: parseFee(flags, "announcementFee", "announcement-fee") ?? null },
     { label: "\u516C\u8BC1\u8D39", value: parseFee(flags, "notarizationFee", "notarization-fee") ?? null },

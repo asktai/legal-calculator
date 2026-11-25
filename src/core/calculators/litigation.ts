@@ -397,9 +397,9 @@ export const litigationCalculators: CalculatorDef[] = [
         label: '保函费率',
         type: 'number',
         unit: '‰/年',
-        defaultValue: 0.8,
+        defaultValue: 2,
         step: 0.1,
-        hint: '市场常见区间 0.5‰—1.5‰/年，按保险公司实际报价填写',
+        hint: '市场常见 1‰—3‰/年（即 0.1%—0.3%），按保险公司实际报价填写',
         visibleWhen: (v) => ['insurance', 'bank'].includes(toStr(v.guarantee)),
       },
       {
@@ -435,7 +435,7 @@ export const litigationCalculators: CalculatorDef[] = [
     calc(values): CalcOutput {
       const amount = toNum(values.amount);
       const guarantee = toStr(values.guarantee, 'insurance');
-      const rate = toNum(values.guaranteeRate, 0.8);
+      const rate = toNum(values.guaranteeRate, 2);
       const years = Math.max(0, toNum(values.years, 1));
       const minPremium = toNum(values.minPremium);
       const lpr = toNum(values.lpr, 3.1) / 100;
@@ -939,9 +939,9 @@ export const litigationCalculators: CalculatorDef[] = [
         label: '保函费率',
         type: 'number',
         unit: '‰/年',
-        defaultValue: 0.8,
+        defaultValue: 2,
         step: 0.1,
-        hint: '市场常见 0.5‰—1.5‰/年，按保险公司实际报价填写',
+        hint: '市场常见 1‰—3‰/年（即 0.1%—0.3%），按保险公司实际报价填写',
         visibleWhen: (v) => (v.preserve === true || v.preserve === 'true') && toStr(v.guarantee) !== 'cash' && toStr(v.guarantee) !== 'none',
       },
       {

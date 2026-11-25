@@ -537,9 +537,9 @@ var litigationCalculators = [
         label: "\u4FDD\u51FD\u8D39\u7387",
         type: "number",
         unit: "\u2030/\u5E74",
-        defaultValue: 0.8,
+        defaultValue: 2,
         step: 0.1,
-        hint: "\u5E02\u573A\u5E38\u89C1\u533A\u95F4 0.5\u2030\u20141.5\u2030/\u5E74\uFF0C\u6309\u4FDD\u9669\u516C\u53F8\u5B9E\u9645\u62A5\u4EF7\u586B\u5199",
+        hint: "\u5E02\u573A\u5E38\u89C1 1\u2030\u20143\u2030/\u5E74\uFF08\u5373 0.1%\u20140.3%\uFF09\uFF0C\u6309\u4FDD\u9669\u516C\u53F8\u5B9E\u9645\u62A5\u4EF7\u586B\u5199",
         visibleWhen: (v) => ["insurance", "bank"].includes(toStr(v.guarantee))
       },
       {
@@ -575,7 +575,7 @@ var litigationCalculators = [
     calc(values) {
       const amount = toNum(values.amount);
       const guarantee = toStr(values.guarantee, "insurance");
-      const rate = toNum(values.guaranteeRate, 0.8);
+      const rate = toNum(values.guaranteeRate, 2);
       const years = Math.max(0, toNum(values.years, 1));
       const minPremium = toNum(values.minPremium);
       const lpr = toNum(values.lpr, 3.1) / 100;
@@ -1062,9 +1062,9 @@ var litigationCalculators = [
         label: "\u4FDD\u51FD\u8D39\u7387",
         type: "number",
         unit: "\u2030/\u5E74",
-        defaultValue: 0.8,
+        defaultValue: 2,
         step: 0.1,
-        hint: "\u5E02\u573A\u5E38\u89C1 0.5\u2030\u20141.5\u2030/\u5E74\uFF0C\u6309\u4FDD\u9669\u516C\u53F8\u5B9E\u9645\u62A5\u4EF7\u586B\u5199",
+        hint: "\u5E02\u573A\u5E38\u89C1 1\u2030\u20143\u2030/\u5E74\uFF08\u5373 0.1%\u20140.3%\uFF09\uFF0C\u6309\u4FDD\u9669\u516C\u53F8\u5B9E\u9645\u62A5\u4EF7\u586B\u5199",
         visibleWhen: (v) => (v.preserve === true || v.preserve === "true") && toStr(v.guarantee) !== "cash" && toStr(v.guarantee) !== "none"
       },
       {
