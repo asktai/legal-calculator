@@ -109,6 +109,20 @@ function pad(s: string, n: number): string {
   return s + ' '.repeat(Math.max(0, n - width));
 }
 
+/* ── --out 语义判定（runReport 与 runCostSheet 共用） ──
+   两种写法：`--out=报告.md`（文件）与 `--out=output/`（目录，自动拼文件名）。
+   只按「结尾斜杠」或「已存在目录」判定，纯字符串不含扩展名不猜——`--out=报告`
+   是合法文件名，不能因为没写后缀就改判成目录。 */
+function isDirLike(p?: string): boolean {
+  if (!p) return false;
+  if (/[\\/]$/.test(p)) return true;
+  try {
+    return fs.statSync(p).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
 /* ── PNG 截图管线（模块级：runReport 与 runCostSheet 共用） ── */
 
 /** PNG 校验：读 IHDR 宽高挡「半张图」，高度门槛 600px（任何报告/测算单都不可能低于此） */
@@ -529,8 +543,9 @@ async function runReport(jsonPath: string, formatSpec: string, out?: string): Pr
     return { ok: false, fallback: htmlPath };
   }
 
-  const outDir = formats.length > 1 ? (out ?? '.') : path.dirname(out ?? `${base}.md`);
-  if (formats.length > 1 && !fs.existsSync(outDir)) fs.mkdirSync(outDir, { recursive: true });
+  const asDir = formats.length > 1 || isDirLike(out);
+  const outDir = asDir ? out ?? '.' : path.dirname(out ?? `${base}.md`);
+  if (asDir && !fs.existsSync(outDir)) fs.mkdirSync(outDir, { recursive: true });
 
   const results: Array<{ format: ExportFormat; file: string; ok: boolean; check: string; size: number }> = [];
   for (const format of formats) {
@@ -539,7 +554,7 @@ async function runReport(jsonPath: string, formatSpec: string, out?: string): Pr
         // 打印管线：写打印视图 HTML → Chromium 转 PDF → 校验 → 清理临时文件
         // 多格式＝输出目录（重名避让）；单格式显式 --out＝文件路径（覆盖）；单格式无 --out＝自动命名（重名避让）
         const pdfTarget =
-          formats.length > 1
+          asDir
             ? uniqueTarget(path.join(outDir, `${base}.pdf`))
             : out ?? uniqueTarget(path.join(outDir, `${base}.pdf`));
         const printHtml = pdfTarget.replace(/\.pdf$/i, '.print.html');
@@ -564,7 +579,7 @@ async function runReport(jsonPath: string, formatSpec: string, out?: string): Pr
       if (format === 'png') {
         /* 截图路线：先落一份自包含 HTML，交给 Chromium 排版并截图，成功后删临时 HTML */
         const pngTarget =
-          formats.length > 1
+          asDir
             ? uniqueTarget(path.join(outDir, `${base}.png`))
             : out ?? uniqueTarget(path.join(outDir, `${base}.png`));
         const shotHtml = pngTarget.replace(/\.png$/i, '.shot.html');
@@ -588,7 +603,7 @@ async function runReport(jsonPath: string, formatSpec: string, out?: string): Pr
       }
       const { content, ext } = await buildContent(format);
       const target =
-        formats.length > 1
+        asDir
           ? uniqueTarget(path.join(outDir, `${base}.${ext}`))
           : out ?? uniqueTarget(`${base}.${ext}`);
       fs.writeFileSync(path.resolve(target), content);
@@ -630,23 +645,26 @@ function runCostSheet(flags: Record<string, string>, formatSpec: string, out?: s
   const base = safe(`${sheet.title}_${sheet.plaintiff}_${stamp}`).slice(0, 100) || `cost-sheet_${stamp}`;
 
   const results: Array<{ f: string; file: string; ok: boolean; note: string }> = [];
-  const dir = fmts.length > 1 ? (out ?? '.') : path.dirname(out ?? `${base}.md`);
-  if (fmts.length > 1 && !fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+  const outIsDir = fmts.length > 1 || isDirLike(out);
+  const dir = outIsDir ? out ?? '.' : path.dirname(out ?? `${base}.md`);
+  if (outIsDir && !fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+  /* --out 指向目录时自动拼文件名，指向文件时按原样写入（单格式） */
+  const at = (ext: string): string => (outIsDir ? path.join(dir, `${base}.${ext}`) : out ?? `${base}.${ext}`);
 
   for (const f of fmts) {
     try {
       if (f === 'md') {
-        const target = fmts.length > 1 ? path.join(dir, `${base}.md`) : out ?? `${base}.md`;
+        const target = at('md');
         const md = COST.costSheetMd(sheet);
         fs.writeFileSync(path.resolve(target), md);
         results.push({ f, file: target, ok: md.length > 120 && /【.+】/.test(md), note: `紧凑可复制版（${md.length} 字符）` });
       } else if (f === 'html') {
-        const target = fmts.length > 1 ? path.join(dir, `${base}.html`) : out ?? `${base}.html`;
+        const target = at('html');
         const html = COST.costSheetHtml(sheet);
         fs.writeFileSync(path.resolve(target), html);
         results.push({ f, file: target, ok: /<\/html>/i.test(html), note: '一页 A4 版式 HTML（浏览器打开可另存为 PDF）' });
       } else if (f === 'png') {
-        const target = fmts.length > 1 ? path.join(dir, `${base}.png`) : out ?? `${base}.png`;
+        const target = at('png');
         const shotHtml = String(target).replace(/\.png$/i, '.shot.html');
         fs.writeFileSync(path.resolve(shotHtml), COST.costSheetHtml(sheet));
         const r = shotToPng(path.resolve(shotHtml), path.resolve(target), { minHeight: COST.A4_HEIGHT });

@@ -1257,3 +1257,43 @@ SHA256SUMS 扩为 4 行（skill / skill.zip / zip / html），4/4 OK。
 
 **教训**：发布件命名要把「给谁用」写进格式选择——`.skill` 与 `.zip` 同名只差扩展名，
 使用者按 UI 提示（"选择 ZIP 文件"）会自然选错。已在 README 补一行选择指引。
+
+**全检（2026-11-27）｜ 14 项复检，附带修掉 CLI 的 --out 目录写法缺陷**
+
+用户指令「冒烟 质检 全检」。全检过程中撞到一个真实缺陷并修掉：
+
+**缺陷：`--out=<目录>` 单格式导出报 EISDIR**
+- 复现：`cost-sheet --format=png --out=/tmp/cs-final/` → `Error: EISDIR: illegal operation
+  on a directory, open '/tmp/cs-final'`。
+- 根因：`runCostSheet` 与 `runReport` 都只在「多格式」时把 `--out` 当目录，单格式一律当
+  文件名；带尾斜杠的目录就被 `fs.writeFileSync` 撞上目录。上一轮只修了 `--out=` 等号解析，
+  没覆盖「等号 + 目录」这个组合，所以潜伏到本轮。
+- 修法：新增模块级 `isDirLike(p)`——**只按「结尾 `/` 或 `\`」与「已存在目录」判定**，
+  不靠「有没有扩展名」猜（`--out=报告` 是合法文件名，不能因为没后缀就改判成目录）。
+  `runReport` 用 `asDir = 多格式 || isDirLike(out)`；`runCostSheet` 同构，并把三处
+  `target` 收敛为一个 `at(ext)` 闭包。
+- 实测四写法全通：尾斜杠目录、已存在目录无斜杠、显式文件名、无 `--out`（当前目录）；
+  `report` 侧单格式 `--format=md --out=/tmp/rep-a/` 亦正常。
+
+**全检结果（14 项全绿）**
+
+| 项 | 结果 |
+|---|---|
+| tsc --noEmit | 0 错 |
+| smoke | 45/45 |
+| audit | 70/70，45 个计算器全覆盖 |
+| check.ts | FAIL 0 / WARN 0，`.skill` 与 `skill/` 逐字节一致 |
+| check-dev-rules | 全过 |
+| 双构建 | dist 339.04 KB + SINGLE 786 KB（产物与发布件 cmp 一致） |
+| 包内 check / smoke / audit | FAIL 0 / 45/45 / 70/70 |
+| 包内 cost-sheet（目录写法） | 同参同值 50,475.24（11.99%），反向验证修复已进包 |
+| SHA256SUMS | 4/4（skill 与 skill.zip 同哈希 f65b7325…） |
+| unzip -t | 3 个包全 OK；`.skill` 解压 2,601,460 B（2.48 MiB，距 5 MiB 上限余 2.5 MiB） |
+| HTML 自包含 | script src 0 / href http 0 / img http 0，内联 style 15 段 |
+| 渲染质检 | 8 分类 / 48 标签 / 45 工具；交互命中 1,052.34；窄屏就地结果条 182,800.00 吸顶 60；console error 0 |
+| 七格式导出 | 7/7（PDF 3.0 MB、长图 1800×25428） |
+| cost-sheet PNG | 1800×2546，一页 A4（1249/1273 CSS px） |
+
+**发布件重出（v1.6.0，未推远端故不升号）**：`.skill` 874,177 B（cli.ts 变更）、
+`.skill.zip` 同字节、`.zip` 3,679,290 B、`.html` 854,348 B（前端未动，哈希不变
+85dc8069…）；SHA256SUMS 4/4。
