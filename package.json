@@ -25,7 +25,8 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "calc": "tsx skill/scripts/cli.ts",
-    "version:show": "tsx skill/scripts/version.ts"
+    "version:show": "tsx skill/scripts/version.ts",
+    "release": "node maint/tools/build-release.mjs"
   },
   "dependencies": {
     "react": "^18.3.1",

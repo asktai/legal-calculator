@@ -134,6 +134,7 @@ function checkAnchors(): void {
   const fmDisplay = skillFm?.[1].match(/^display_name:\s*(.+)$/m)?.[1]?.trim() ?? '';
   if (fmDisplay !== DISPLAY_NAME)
     fail('skill/SKILL.md frontmatter', `display_name="${fmDisplay}"，应为中文显示名真源 "${DISPLAY_NAME}"（version.ts DISPLAY_NAME）`);
+  // 开发侧真源固定用中文产品名；千问工作版的 slug 形态只在出包时由 build-release.mjs 临时生成
   const fmName = skillFm?.[1].match(/^name:\s*(.+)$/m)?.[1]?.trim() ?? '';
   if (fmName !== PRODUCT_NAME)
     fail('skill/SKILL.md frontmatter', `name="${fmName}"，应为中文产品名 "${PRODUCT_NAME}"（WorkBuddy 面板显示，version.ts PRODUCT_NAME）`);
@@ -350,10 +351,14 @@ if (!DEV_MODE) {
     verFails++;
     console.log(`✗ [FAIL] 包内一致性 — SKILL.md display_name="${fmDisplay}" ≠ 中文显示名真源 "${DISPLAY_NAME}"`);
   }
+  /* name 允许两态：中文产品名（WorkBuddy 真源）或技术标识 slug（千问工作版变体包）。
+     千问工作版只接受小写字母／数字／连字符且不超过 64 字符，变体包在出包时只改这一行，
+     其余文件与真源逐字节相同，故包内自检须放过 slug 形态，否则变体包恒报 FAIL。 */
   const fmName = (read('SKILL.md').match(/^name:\s*(.+)$/m) ?? [])[1]?.trim() ?? '';
-  if (fmName && libVer && fmName !== PRODUCT_NAME) {
+  const nameIsSlug = fmName === SLUG && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(fmName) && fmName.length <= 64;
+  if (fmName && libVer && fmName !== PRODUCT_NAME && !nameIsSlug) {
     verFails++;
-    console.log(`✗ [FAIL] 包内一致性 — SKILL.md name="${fmName}" ≠ 中文产品名 "${PRODUCT_NAME}"（面板显示，version.ts PRODUCT_NAME）`);
+    console.log(`✗ [FAIL] 包内一致性 — SKILL.md name="${fmName}" 既非中文产品名 "${PRODUCT_NAME}"，也非技术标识 "${SLUG}"`);
   }
   const fmSlug = (read('SKILL.md').match(/^slug:\s*(\S+)/m) ?? [])[1] ?? '';
   if (fmSlug && libVer && (fmSlug !== SLUG || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(fmSlug))) {

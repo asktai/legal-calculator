@@ -1297,3 +1297,48 @@ SHA256SUMS 扩为 4 行（skill / skill.zip / zip / html），4/4 OK。
 **发布件重出（v1.6.0，未推远端故不升号）**：`.skill` 874,177 B（cli.ts 变更）、
 `.skill.zip` 同字节、`.zip` 3,679,290 B、`.html` 854,348 B（前端未动，哈希不变
 85dc8069…）；SHA256SUMS 4/4。
+
+**出包适配（2026-11-30）｜ 千问工作版变体包：只改一行 name，不另立工程**
+
+用户要求：不做专版，真源仍中文，WorkBuddy 不受影响，只在出包时顺手产一个改了 name 的
+变体，包外名字仍用中文并在中文名后加「-千问版」。
+
+**平台硬约束（查官方文档确认，非推测）**
+- 千问 Skill 平台：`name` 只能用**小写字母、数字、连字符**，≤64 字符（如 `data-cleaner`）；
+  中文 `name` 在预检阶段即判无效。
+- ZIP 根目录须含 `SKILL.md`，且**顶层文件夹名必须与「技能名称」完全一致**。
+- 单包 ≤10 MB；`description` ≤1024 字符且不得含尖括号。
+- 现状核查：真源 `name: 法律计算器大全`（中文，必被拒）、`description` 378 字符无尖括号
+  （合规）、顶层目录已是 `legal-calculator`（与 slug 一致，正好可复用）。
+
+**实现（新增 `maint/tools/build-release.mjs`，`npm run release` 亦可）**
+一条命令产出 5 件并重写 `SHA256SUMS.txt`，版本号／日期／产品名／slug 全部从
+`src/core/version.ts` 正则读取，不硬编码：
+1. `.skill`（顶层 `legal-calculator/`）
+2. `.skill.zip`（与 1 逐字节相同）
+3. `.zip`（完整工程，白名单 10 项）
+4. `.html`（`dist-single/index.html` 原样）
+5. `法律计算器大全-千问版_v1.6.0_20261120_(legal-calculator).zip`
+   —— 复制 `skill/` 到临时目录后，**只把 `SKILL.md` 的 `name:` 一行换成 `legal-calculator`**；
+   顶层目录名同为 `legal-calculator`，满足「目录名 = 技能名」。
+
+脚本内置四道自检：技能库解压 ≤5 MiB、千问包 ≤10 MiB、变体包顶层目录唯一且等于 name、
+变体包 `SKILL.md` 的 name 读回校验；任一不过即 exit 1 且不写校验和。
+
+**验证**
+- `diff` 真源与变体包：**只差 name 一行**（`法律计算器大全` → `legal-calculator`），
+  其余 20 个文件逐字节相同 —— 确认不是专版。
+- 变体包内：`check` FAIL 0、`smoke` 45/45、`audit` 70/70。
+- 体积：压缩 0.83 MiB（上限 10 MiB）、解压 2.48 MiB。
+- 开发侧 `check` FAIL 0 / WARN 0，真源中文 name 未动。
+
+**连带改动**
+- `check.ts` 包内自检的 name 断言放宽为「中文产品名 **或** 技术标识 slug（kebab-case，
+  ≤64 字符）」，否则变体包恒报 FAIL；开发侧断言保持严格（真源只许中文名）。
+- `publish-gh.sh`：预检、拷贝、上传三处纳入变体，GitHub 资产名用 ASCII
+  `legal-calculator_v1.6.0_20261120-qwen.zip`（避开中文括号转义），中文语义写在正文。
+- `README.md`：新增「千问工作版传哪个」提示与资产表行；`RELEASE_NOTES-v1.6.0.md` 同步。
+- `package.json` 增加 `release` 脚本。
+
+**踩坑**：`unzip -l` 的 Name 列不能按固定列宽切片——Length 位数一变整列就漂移，实测把
+`legal-calculator/...` 读成 `culator`。改用 `unzip -Z1`（每行一个路径）后稳定。
