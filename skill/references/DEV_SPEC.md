@@ -23,7 +23,7 @@
 
 ## 二、版本锚点同步纪律（改版本必查清单）
 
-版本号的**单一事实源**是 `src/core/version.ts` 的 `VERSION`。其余全部是**必须人工同步的字面量锚点**——共 15 处，缺一处即失同步：
+版本号的**单一事实源**是 `src/core/version.ts` 的 `VERSION`。其余全部是**必须人工同步的字面量锚点**——共 16 处，缺一处即失同步：
 
 | # | 位置 | 锚点 |
 | --- | --- | --- |
@@ -41,6 +41,9 @@
 | 13 | `skill/CARD.md` | YAML 注册块 `version:` |
 | 14 | `skill/LICENSE.md` | 头部「Vx.y.z ｜ 作者」 |
 | 15 | `README.md` | 当前版本行 + 沿革表新增行 |
+| 16 | `skill/SKILL.md` | 版本信息节「发布日期」行（取 `RELEASE_DATE`） |
+
+**随包 bundle 的第三方依赖**：`lib/report.mjs` 内联 `xlsx@0.18.5`（SheetJS，版本见 `package.json` / `pnpm-lock.yaml`），由 esbuild 从开发侧源码打包并 minify 生成，勿手改；升级该库须重跑 `build-skill-bundles.mjs` 并复核七格式导出校验。该文件体积较大（约 1.5 MB）属内联依赖所致，非冗余代码。
 
 **派生引用（自动同步，禁止写字面量）**：`src/components/Sidebar.tsx`、`skill/scripts/cli.ts --version` 均从 `version.ts` import；release zip 文件名随打包生成。
 
@@ -50,9 +53,9 @@
 npx tsx skill/scripts/check.ts --anchors
 ```
 
-`check.ts` 直接读取本清单对应的规则：任何锚点行出现非当前版本号即 FAIL；`VERSION.md` 沿革表历史行、`Vxxx 起`式事实陈述、SemVer／运行时／依赖等非本产品版本号自动豁免——**不再需要人眼甄别**。同时校验 frontmatter `version`、`package.json` 与 `src/core/version.ts` 三者同源，以及文中"计算器 N 个 / 脚本 N 个"与实际文件数一致、SKILL.md 示例引用的计算器 id 真实存在。
+`check.ts` 直接读取本清单对应的规则：任何锚点行出现非当前版本号即 FAIL；`VERSION.md` 沿革表历史行、`Vxxx 起`式事实陈述、SemVer／运行时／依赖等非本产品版本号自动豁免——**不再需要人眼甄别**。日期锚点单列一条：`SKILL.md`「发布日期」必须等于 `RELEASE_DATE`，文档内出现其它日期即 FAIL（此前只查版本号，三个不同日期长期漏网）。同时校验 frontmatter `version`、`package.json` 与 `src/core/version.ts` 三者同源，以及文中"计算器 N 个 / 脚本 N 个"与实际文件数一致、SKILL.md 示例引用的计算器 id 真实存在。
 
-同步纪律：**先改 version.ts，再按上表 2→15 顺序同步，最后跑 `check.ts --anchors`。** 任何一处漏改即视为未完成发版。
+同步纪律：**先改 version.ts，再按上表 2→16 顺序同步，最后跑 `check.ts --anchors`。** 任何一处漏改即视为未完成发版。
 
 ## 三、开发侧与分发包分离纪律
 

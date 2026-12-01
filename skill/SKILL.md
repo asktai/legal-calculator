@@ -11,7 +11,7 @@ banner: assets/banner.png
 tags: 法务, 计算器, 诉讼费, 律师费, 保全费, 经济补偿金, 工伤赔偿, 违约金, 印花税, 诉讼时效
 created: 2026-09-23
 updated: 2026-11-20
-allowed-tools: Bash, Read, Write, Edit, Glob, Grep
+allowed-tools: Bash, Read, Write
 ---
 
 # 法律计算器大全
@@ -24,7 +24,7 @@ allowed-tools: Bash, Read, Write, Edit, Glob, Grep
 | 图标 | ![技能图标](assets/icon.png) |
 | 一句话简介 | 45 个计算器 · 7 大类 · 输入参数即出结果，可导出 MD / Excel / Word / HTML / PDF / PNG |
 | 分类 / 标签 | 法律 · 法务效率｜法务 · 计算器 · 诉讼费 · 律师费 · 保全费 · 经济补偿金 · 工伤赔偿 · 违约金 · 印花税 · 诉讼时效 |
-| 版本 / 作者 | v1.5.0 ｜ 胡皓 ｜ 专有作品、非开源（[LICENSE.md](./LICENSE.md)） |
+| 版本 / 作者 | v1.6.0 ｜ 胡皓 ｜ 专有作品、非开源（[LICENSE.md](./LICENSE.md)） |
 
 > 完整卡片信息与示例提示词见 [`CARD.md`](./CARD.md)；视觉资产（512 图标 / 128 小图标 / SVG / 1200×400 横幅）在 [`assets/`](./assets/)，由 `scripts/make-assets.py` 生成，可复现。
 
@@ -34,12 +34,12 @@ allowed-tools: Bash, Read, Write, Edit, Glob, Grep
 
 ## 版本信息
 
-**法律计算器** ｜ 当前 **v1.5.0**（2026-10-20，Stable）｜ 作者：胡皓 ｜ **专有作品、非开源；个人自用授权，商业使用须书面授权**
+**法律计算器** ｜ 当前 **v1.6.0**（2026-11-20，Stable）｜ 作者：胡皓 ｜ **专有作品、非开源；个人自用授权，商业使用须书面授权**
 
 | 项目 | 值 |
 | --- | --- |
-| 当前版本 | **v1.5.0** |
-| 发布日期 | 2026-09-25 |
+| 当前版本 | **v1.6.0** |
+| 发布日期 | 2026-11-20 |
 | 版本状态 | Stable（正式发布） |
 | 许可条款 | **专有作品、非开源**；[全文见同目录 `LICENSE.md`](./LICENSE.md) |
 | 兼容运行时 | CodeBuddy 技能运行时 ≥ 1.0.0 |
@@ -49,7 +49,7 @@ allowed-tools: Bash, Read, Write, Edit, Glob, Grep
 | 版本常量源文件 | `src/core/version.ts`（单一来源，网页端与 CLI 均读取该文件） |
 | 完整版本沿革 | [`VERSION.md`](./VERSION.md) |
 
-**版本怎么核对与升级**（全程不联网，更新源由使用者自己给）：
+**版本怎么核对与升级**（版本检查机制本身不联网，更新源由使用者提供本地目录或 zip）：
 
 ```bash
 cd skill
@@ -99,6 +99,13 @@ npx tsx scripts/cli.ts cost-sheet --amount=55821 --plaintiff=甲公司 --defenda
 
 > 完整沿革与版本规则见 [`VERSION.md`](./VERSION.md)。版本号遵循 **语义化版本（SemVer 2.0.0）**：主版本号＝计算口径变更或删除／重命名计算器 id；次版本号＝新增计算器、字段或导出格式；修订号＝修正计算错误、法条引用错误与文案。
 
+## 运行前置
+
+- **Node.js ≥ 22**：`core-loader.ts` 依赖 Node 22+ 对纯 ESM 的同步 `require`。
+- **tsx**：命令均以 `npx tsx` 运行。首次执行若本机未装 tsx，`npx` 会从 npm registry 下载——**这一步需要联网**；此后复用本地缓存可离线。
+- 若需完全离线：先 `npm i -g tsx` 预装，或直接用 `node` 运行随包的 `.mjs` 入口。
+- PDF / PNG 导出需本机存在 Chromium / Chrome；找不到时自动降级为 HTML 打印视图，不静默失败。
+
 ## 快速开始
 
 > 下面的命令都在**技能目录**（含 `SKILL.md` 的那一层）内执行；
@@ -108,19 +115,20 @@ npx tsx scripts/cli.ts cost-sheet --amount=55821 --plaintiff=甲公司 --defenda
 cd "$(dirname "$0")"    # 或直接 cd 到技能目录
 
 # 列出全部计算器
-npx tsx skill/scripts/cli.ts --list
+npx tsx scripts/cli.ts --list
 
 # 按关键词搜索
-npx tsx skill/scripts/cli.ts --search 违约金
+npx tsx scripts/cli.ts --search 违约金
 
 # 执行单个计算（参数用 --key=value）
-npx tsx skill/scripts/cli.ts civil-fee --amount=1000000
+npx tsx scripts/cli.ts civil-fee --amount=1000000
 
 # 生成汇总报告
-npx tsx skill/scripts/cli.ts --report examples/report.sample.json --format md --out 汇报.md
+# 生成汇总报告（把上一节的 JSON 存为 report.json，包内不带 examples/）
+npx tsx scripts/cli.ts --report report.json --format md --out 汇报.md
 ```
 
-Web 应用：
+Web 应用（**仅开发仓库**，包内不含前端源码）：
 
 ```bash
 pnpm install
@@ -176,33 +184,33 @@ pnpm dev      # http://localhost:5173
 
 ```bash
 # 1000 万标的：法院收取的保全申请费（5,000 元封顶）
-npx tsx skill/scripts/cli.ts preservation-fee --amount=10000000
+npx tsx scripts/cli.ts preservation-fee --amount=10000000
 #  → 【保全申请费（法院）】 5,000.00 元（伍仟元整）
 
 # 同上标的：保险公司保函费（非法院收费，单独测算）
-npx tsx skill/scripts/cli.ts preservation-guarantee-fee \
+npx tsx scripts/cli.ts preservation-guarantee-fee \
   --amount=10000000 --guarantee=insurance --guaranteeRate=2.5 --years=1 --minPremium=500
 #  → 【保全保险费】 25,000.00 元（贰万伍仟元整）
 
 # 100 万标的的一审受理费
-npx tsx skill/scripts/cli.ts civil-fee --amount=1000000
+npx tsx scripts/cli.ts civil-fee --amount=1000000
 #  → 13,800.00 元
 
 # 违约金：1000 万本金，日万分之五，逾期 545 天
-npx tsx skill/scripts/cli.ts contract-penalty \
+npx tsx scripts/cli.ts contract-penalty \
   --principal=10000000 --dailyRate=5 --startDate=2025-01-01 --endDate=2026-06-30
 
 # 破产公告连续刊登 3 次（单价留空自动采用参考价 1500 元/次 → 4500 元）
-npx tsx skill/scripts/cli.ts announcement-fee --annoType=bankruptcy --times=3
+npx tsx scripts/cli.ts announcement-fee --annoType=bankruptcy --times=3
 
 # 1 亿元债务的强制执行公证费（0.3% → 30 万元）
-npx tsx skill/scripts/cli.ts notarization-fee --notaryType=enforcement --amount=100000000
+npx tsx scripts/cli.ts notarization-fee --notaryType=enforcement --amount=100000000
 
 # 3000 万标的的工程造价鉴定，按 2% 计费 → 60 万元
-npx tsx skill/scripts/cli.ts expertise-fee --expType=engineering --method=byamount --amount=30000000 --rate=2
+npx tsx scripts/cli.ts expertise-fee --expType=engineering --method=byamount --amount=30000000 --rate=2
 
 # 5000 万元房地产估价，按标准价 6 折
-npx tsx skill/scripts/cli.ts valuation-fee --valType=realestate --value=50000000 --discount=60
+npx tsx scripts/cli.ts valuation-fee --valType=realestate --value=50000000 --discount=60
 ```
 
 > 公告费与鉴定费的「单价」字段留空（填 0）时，会自动采用所选类型的行业参考价；有机构实际报价时直接填写即可覆盖。
@@ -255,11 +263,11 @@ npx tsx skill/scripts/cli.ts valuation-fee --valType=realestate --value=50000000
 导出：
 
 ```bash
-npx tsx skill/scripts/cli.ts --report report.json --format xlsx --out 汇报.xlsx  # Excel
-npx tsx skill/scripts/cli.ts --report report.json --format doc  --out 汇报.doc   # Word
-npx tsx skill/scripts/cli.ts --report report.json --format md                    # Markdown
-npx tsx skill/scripts/cli.ts --report report.json --format html --out 汇报.html  # HTML
-npx tsx skill/scripts/cli.ts --report report.json --format text                  # 纯文本（可直接粘贴到微信 / 钉钉 / 飞书）
+npx tsx scripts/cli.ts --report report.json --format xlsx --out 汇报.xlsx  # Excel
+npx tsx scripts/cli.ts --report report.json --format doc  --out 汇报.doc   # Word
+npx tsx scripts/cli.ts --report report.json --format md                    # Markdown
+npx tsx scripts/cli.ts --report report.json --format html --out 汇报.html  # HTML
+npx tsx scripts/cli.ts --report report.json --format text                  # 纯文本（可直接粘贴到微信 / 钉钉 / 飞书）
 ```
 
 网页端「汇总报告」页可直接勾选计算项目、调整顺序、编辑标题与备注，一键复制或导出上述全部格式，HTML 报告打印即得 PDF。导出文件名自动按「当事方主体简称_事项_费用类型_生成时间」四段式生成（与网页端一致），`items[].parties[]` 支持 `short` 简称字段用于命名，重名自动追加 -2 / -3。
@@ -295,6 +303,16 @@ npx tsx skill/scripts/cli.ts --report report.json --format text                 
 - 节假日表内置 2024—2027 年数据，超出该范围的期间推算不会自动顺延节假日，需人工复核。
 - LPR、职工月平均工资、城镇居民人均可支配收入等随政策变动的参数以表单默认值为准，使用前请核对是否适用最新公布值。
 
+## 读写边界
+
+| 项 | 内容 |
+| --- | --- |
+| 读取 | 仅本技能目录内的 `lib/`、`scripts/`、`references/`；报告模式另读取使用者指定的报告 JSON |
+| 写入 | 使用者指定的输出目录（报告文件）；PNG / PDF 导出期间在同目录产生临时文件 `.probe.html` / `.shot.html` / `.tmp.png` |
+| 删除 | 仅删除上述自建临时文件；删除失败不阻断主流程 |
+| 联网 | 包内脚本无任何外部请求；`npx tsx` 首次运行可能触发包管理器下载（见「运行前置」） |
+| 凭据 | 不读取、不存储任何账号、密钥或令牌 |
+
 ## 授权许可
 
 > 一句话：**专有作品、不开源**；个人自用可以、**商业使用须事先取得作者书面授权**；不得复制、修改、二次开发或再分发。**本工具不构成法律意见，输出须经执业律师复核，使用风险与后果由使用者自行承担。**
@@ -314,55 +332,55 @@ npx tsx skill/scripts/cli.ts --report report.json --format text                 
 
 **法律文本说明**：本技能引用的法律、行政法规、司法解释条文及官方收费标准，属于《中华人民共和国著作权法》第五条规定的不适用著作权保护的情形，可自由引用与传播，任何人不得就该等条文主张专有权利。
 
-**署名**：法律计算器大全 ｜ 作者：胡皓 ｜ v1.5.0。
+**署名**：法律计算器大全 ｜ 作者：胡皓 ｜ v1.6.0。
 
 ## 目录结构
 
+装好的技能包（使用者看到的结构）：
+
 ```
 legal-calculator/
-├── src/core/                  # 纯函数计算引擎（与 UI 解耦）
-│   ├── version.ts             # 版本常量（单一来源）
-│   ├── types.ts               # 类型契约
-│   ├── format.ts              # 金额 / 百分比 / 中文大写金额
-│   ├── dateUtils.ts           # 期间推算与节假日表（2024—2027）
-│   ├── progressive.ts         # 超额累进计费引擎
-│   ├── report.ts              # 报告模型与多格式导出
-│   └── calculators/           # 45 个计算器定义（litigation / otherfee / interest / labor / limitation / tax / travel / legalcost）
-├── src/components/            # 网页端组件（表单 / 结果 / 项目档案 / 报告中心）
-├── skill/
-│   ├── SKILL.md               # 本文件
-│   ├── CARD.md                # 技能卡片信息（中文名称 / 简介 / 标签 / 示例提示词）
-│   ├── VERSION.md             # 版本沿革（倒序，外置）
-│   ├── LICENSE.md             # 许可条款与免责声明（专有授权）
-│   ├── references/            # 按需加载的长文档（渐进式披露）
-│   │   └── DEV_SPEC.md        # 工程规格与开发纪律：版本锚点清单 / 分离纪律 / 自检闭环
-│   ├── assets/                # 卡片视觉资产：icon.png / icon-128.png / icon.svg / banner.png
-│   └── scripts/
-│       ├── cli.ts             # 命令行入口（--version / --list / --search / --report）
-│       ├── version.ts         # 版本身份证 · 更新检测 · 本地升级（零联网）
-│       ├── audit.ts           # 法定口径回归审计：70 个手算期望值逐项比对（45 个计算器全覆盖 + 覆盖断言）
-│       ├── check.ts           # 一致性校验：版本锚点 / 包与源码逐字节比对 / 数据时效
-│       ├── make-assets.py     # 图标与横幅生成脚本（可复现）
-│       └── smoke.ts           # 全量冒烟测试
-└── examples/                  # 示例报告与导出产物
+├── SKILL.md                   # 本文件
+├── CARD.md                    # 技能卡片信息（中文名称 / 简介 / 标签 / 示例提示词）
+├── VERSION.md                 # 版本沿革（倒序，外置）
+├── LICENSE.md                 # 许可条款与免责声明（专有授权）
+├── references/DEV_SPEC.md     # 工程规格与开发纪律（按需加载）
+├── assets/                    # icon.png / icon-128.png / icon.svg / banner.png
+├── lib/                       # 随包分发的计算内核（由源码打包生成，勿手改）
+│   ├── calculators.mjs        # 45 个计算器定义
+│   ├── costSheet.mjs          # 诉讼成本测算单
+│   ├── report.mjs             # 报告模型与多格式导出
+│   └── version.mjs            # 版本常量（由 SKILL.md 生成）
+└── scripts/                   # 入口脚本（.ts 6 ＋ .py 1 ＋ 打包脚本 1，共 8 个）
+    ├── cli.ts                 # 命令行入口（--list / --search / --report / cost-sheet）
+    ├── version.ts             # 版本身份证 · 更新检测 · 本地升级（零联网）
+    ├── check.ts               # 一致性校验：版本 / 日期锚点 · 包与源码逐字节比对 · 数据时效
+    ├── audit.ts               # 法定口径回归审计：70 个手算期望值
+    ├── smoke.ts               # 全量冒烟测试
+    ├── core-loader.ts         # 包内优先读 lib/，开发侧回落 src/
+    ├── build-skill-bundles.mjs# 由源码生成 lib/*.mjs（发布侧使用）
+    └── make-assets.py         # 图标与横幅生成（可复现）
 ```
+
+开发仓库另有 `src/core/`（源码真源）、`src/components/`（网页端）、`examples/`、`maint/`，**不随技能包分发**；命令示例中的 `skill/` 前缀仅适用于开发仓库，包内一律用 `scripts/`。
 
 ## 自检
 
-> 同样在**技能目录**内执行。开发侧命令位于仓库根的 `skill/` 下，路径前缀按需调整。
+> **本节命令仅开发仓库可用**（需要 `src/`、TypeScript 源码与 Vite；安装包内没有这些）。
+> 装成技能后的自检见「版本信息」节的「装好后先自检一遍」——那节用 `scripts/` 前缀，只依赖随包 `lib/`。
 
 ```bash
-npx tsc --noEmit                    # 类型检查
-npx tsx skill/scripts/smoke.ts      # 45 个计算器全量冒烟（默认参数下必须有结果项、明细与依据）
-npx tsx skill/scripts/audit.ts      # 70 个法定口径用例回归审计（45 个计算器全覆盖，手算期望值比对，退出码 0 即通过）
-npx tsx skill/scripts/check.ts      # 一致性校验：版本锚点 / 包与源码逐字节比对 / 数据时效（退出码 0 即通过）
-npx vite build                      # 构建网页端
-npx tsx skill/scripts/version.ts    # 版本身份证与更新检测
-python3 skill/scripts/make-assets.py # 重新生成卡片图标与横幅（在 skill 目录下执行）
+npx tsc --noEmit                    # 类型检查（仅开发侧；包内无 tsconfig，必然报错）
+npx tsx skill/scripts/smoke.ts      # 45 个计算器全量冒烟（仅开发侧）
+npx tsx skill/scripts/audit.ts      # 70 个法定口径用例回归审计（仅开发侧）
+npx tsx skill/scripts/check.ts      # 一致性校验：版本 / 日期锚点 · 逐字节比对 · 数据时效（仅开发侧）
+npx vite build                      # 构建网页端（仅开发侧）
+npx tsx skill/scripts/version.ts    # 版本身份证与更新检测（开发侧路径；包内用 scripts/version.ts）
+python3 skill/scripts/make-assets.py # 重新生成卡片图标与横幅（仅开发侧）
 ```
 
-**发版与升级纪律**：改版本须同步全部 15 处锚点、发版核验命令、升级后必跑自检闭环——完整流程见 [`references/DEV_SPEC.md`](./references/DEV_SPEC.md)，与本技能配套的《文档合规审查技能》同一套工程规格。
+**发版与升级纪律**：改版本须同步全部 16 处锚点（含发布日期）、发版核验命令、升级后必跑自检闭环——完整流程见 [`references/DEV_SPEC.md`](./references/DEV_SPEC.md)，与本技能配套的《文档合规审查技能》同一套工程规格。
 
 ---
 
-**法律计算器大全** ｜ v1.5.0 ｜ 作者：胡皓 ｜ **专有作品、非开源；个人自用授权，商业使用须书面授权** ｜ 45 个计算器 ｜ 测算结果仅供参考，不构成法律意见。
+**法律计算器大全** ｜ v1.6.0 ｜ 作者：胡皓 ｜ **专有作品、非开源；个人自用授权，商业使用须书面授权** ｜ 45 个计算器 ｜ 测算结果仅供参考，不构成法律意见。

@@ -21,11 +21,12 @@ import { loadFirst } from './core-loader';
  * 版本常量：开发侧读 src/core/version.ts 真源；装进技能包后没有 src/，
  * 改读随包的 lib/version.mjs（由 build-skill-bundles.mjs 依 SKILL.md 生成）。
  */
-const { VERSION, PRODUCT_NAME, DISPLAY_NAME, SLUG } = loadFirst<{
+const { VERSION, PRODUCT_NAME, DISPLAY_NAME, SLUG, RELEASE_DATE } = loadFirst<{
   VERSION: string;
   PRODUCT_NAME: string;
   DISPLAY_NAME: string;
   SLUG: string;
+  RELEASE_DATE: string;
 }>([
   ['lib/version.mjs', '../lib/version.mjs'],
   ['src/core/version', '../../src/core/version'],
@@ -63,7 +64,7 @@ const read = (rel: string): string => {
 // 除最新版外的行属于历史记录，合法豁免。判定完全基于行的结构（是否表格行 +
 // 是否位于沿革表区段），不依赖人眼。
 // ────────────────────────────────────────────────────────────
-const VER_RE = /V?(\d+\.\d+\.\d+)/g;
+const VER_RE = /[vV]?(\d+\.\d+\.\d+)/g;  // 大小写 v 都要认，否则小写 v 前缀锚点漏网
 
 /** 非本产品版本号的干扰项：规格号、外部产品版本、依赖版本等，不算锚点违规 */
 const IGNORE_VER_CONTEXT = [
@@ -78,7 +79,7 @@ const IGNORE_VER_CONTEXT = [
 function changelogHistory(text: string): Set<string> {
   const out = new Set<string>();
   for (const line of text.split('\n')) {
-    const m = line.match(/^\|\s*\*{0,2}V?(\d+\.\d+\.\d+)\*{0,2}\s*\|/);
+    const m = line.match(/^\|\s*\*{0,2}[vV]?(\d+\.\d+\.\d+)\*{0,2}\s*\|/);
     if (m && m[1] !== VERSION) out.add(m[1]);
   }
   return out;
@@ -97,17 +98,20 @@ function checkAnchors(): void {
     }
     text.split('\n').forEach((line, i) => {
       // 跳过沿革表历史行（VERSION.md / SKILL.md / README.md 的沿革表）
-      const rowVer = line.match(/^\|\s*\*{0,2}V?(\d+\.\d+\.\d+)\*{0,2}\s*\|/);
+      const rowVer = line.match(/^\|\s*\*{0,2}[vV]?(\d+\.\d+\.\d+)\*{0,2}\s*\|/);
       if (rowVer && rowVer[1] !== VERSION && history.has(rowVer[1])) return;
       // 跳过对历史版本的事实性陈述（如 "V1.1.0 起 xxx"）
-      if (/\bV?\d+\.\d+\.\d+\s*起/.test(line)) return;
+      if (/\b[vV]?\d+\.\d+\.\d+\s*起/.test(line)) return;
       // 跳过非本产品版本号（规格号 / 外部产品 / 依赖版本）
       if (IGNORE_VER_CONTEXT.some((re) => re.test(line))) return;
 
+      // 仅在版本号出现在 URL 或包文件名里时豁免；正文锚点一律入检。
+      // 旧写法 `if (line.includes(`v${v}`)) continue` 会把所有小写 v 前缀的锚点整行跳过，
+      // 导致 SKILL.md 里 5 处 v1.5.0 全部漏网——检查器比漏改本身更危险。
+      const urlOrFileOnly = /https?:\/\/\S+|\S+\.(zip|skill|tgz|tar\.gz)\b/i.test(line);
       for (const m of line.matchAll(VER_RE)) {
         const v = m[1];
-        // 排除 URL / 文件名片段（如 ...v1.2.0.zip 之外的数字串）与日期
-        if (line.includes(`v${v}`)) continue;
+        if (urlOrFileOnly && line.includes(`v${v}`)) continue;
         if (v !== VERSION) {
           fail(`${rel}:${i + 1}`, `锚点出现 ${m[0]}，应为 v${VERSION} → ${line.trim().slice(0, 80)}`);
         }
@@ -128,12 +132,19 @@ function checkAnchors(): void {
   const fmVer = skillFm?.[1].match(/^version:\s*(\S+)/m)?.[1];
   if (fmVer !== VERSION) fail('skill/SKILL.md frontmatter', `version=${fmVer}，应为 ${VERSION}`);
 
+  // 日期锚点（DEV_SPEC 锚点 #16）：版本信息节「发布日期」必须等于 RELEASE_DATE。
+  // 此前只查版本号不查日期，文档里三个不同日期长期无人发现。
+  const docDate = (read('skill/SKILL.md').match(/^\|\s*发布日期\s*\|\s*(\d{4}-\d{2}-\d{2})\s*\|/m) ?? [])[1];
+  if (docDate && RELEASE_DATE && docDate !== RELEASE_DATE)
+    fail('skill/SKILL.md 发布日期', `${docDate} ≠ RELEASE_DATE ${RELEASE_DATE}`);
+
   // 命名真源判定（DEV_SPEC「技能命名纪律」）：面板名称 name 用中文产品名、
   // display_name 用中文全称，均以 version.ts 为真源；slug 只许出现在技术标识位
   // （frontmatter slug / 包内顶层目录 / 包名第三段），name 与 slug 不得互换混用
   const fmDisplay = skillFm?.[1].match(/^display_name:\s*(.+)$/m)?.[1]?.trim() ?? '';
   if (fmDisplay !== DISPLAY_NAME)
     fail('skill/SKILL.md frontmatter', `display_name="${fmDisplay}"，应为中文显示名真源 "${DISPLAY_NAME}"（version.ts DISPLAY_NAME）`);
+  // 开发侧真源固定用中文产品名；千问工作版的 slug 形态只在出包时由 build-release.mjs 临时生成
   const fmName = skillFm?.[1].match(/^name:\s*(.+)$/m)?.[1]?.trim() ?? '';
   if (fmName !== PRODUCT_NAME)
     fail('skill/SKILL.md frontmatter', `name="${fmName}"，应为中文产品名 "${PRODUCT_NAME}"（WorkBuddy 面板显示，version.ts PRODUCT_NAME）`);
@@ -339,6 +350,12 @@ if (!DEV_MODE) {
     verFails++;
     console.log(`✗ [FAIL] 包内一致性 — SKILL.md 版本 ${fmVer} ≠ lib/version.mjs ${libVer}（bundle 是旧版，须重跑 build-skill-bundles.mjs）`);
   }
+  /* 日期锚点（包内）：SKILL.md 的「发布日期」必须等于 lib/version.mjs 的 RELEASE_DATE */
+  const pkgDocDate = (read('SKILL.md').match(/^\|\s*发布日期\s*\|\s*(\d{4}-\d{2}-\d{2})\s*\|/m) ?? [])[1];
+  if (pkgDocDate && RELEASE_DATE && pkgDocDate !== RELEASE_DATE) {
+    verFails++;
+    console.log(`✗ [FAIL] 包内一致性 — SKILL.md 发布日期 ${pkgDocDate} ≠ RELEASE_DATE ${RELEASE_DATE}`);
+  }
   if (cardVer && fmVer && cardVer !== fmVer) {
     verFails++;
     console.log(`✗ [FAIL] 包内一致性 — CARD.md 版本 ${cardVer} ≠ SKILL.md ${fmVer}`);
@@ -350,10 +367,14 @@ if (!DEV_MODE) {
     verFails++;
     console.log(`✗ [FAIL] 包内一致性 — SKILL.md display_name="${fmDisplay}" ≠ 中文显示名真源 "${DISPLAY_NAME}"`);
   }
+  /* name 允许两态：中文产品名（WorkBuddy 真源）或技术标识 slug（千问工作版变体包）。
+     千问工作版只接受小写字母／数字／连字符且不超过 64 字符，变体包在出包时只改这一行，
+     其余文件与真源逐字节相同，故包内自检须放过 slug 形态，否则变体包恒报 FAIL。 */
   const fmName = (read('SKILL.md').match(/^name:\s*(.+)$/m) ?? [])[1]?.trim() ?? '';
-  if (fmName && libVer && fmName !== PRODUCT_NAME) {
+  const nameIsSlug = fmName === SLUG && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(fmName) && fmName.length <= 64;
+  if (fmName && libVer && fmName !== PRODUCT_NAME && !nameIsSlug) {
     verFails++;
-    console.log(`✗ [FAIL] 包内一致性 — SKILL.md name="${fmName}" ≠ 中文产品名 "${PRODUCT_NAME}"（面板显示，version.ts PRODUCT_NAME）`);
+    console.log(`✗ [FAIL] 包内一致性 — SKILL.md name="${fmName}" 既非中文产品名 "${PRODUCT_NAME}"，也非技术标识 "${SLUG}"`);
   }
   const fmSlug = (read('SKILL.md').match(/^slug:\s*(\S+)/m) ?? [])[1] ?? '';
   if (fmSlug && libVer && (fmSlug !== SLUG || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(fmSlug))) {
