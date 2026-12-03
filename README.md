@@ -132,6 +132,17 @@ skill/
 **一条原则：zip 通用。** 平台之间真正的差异只有一处——`SKILL.md` 在包根还是套一层目录；
 `name`、`metadata`、`version` 用同一套 frontmatter 就能通吃，不必为每家造一个"专版"。
 
+> **界面显示的中文名从哪来**：`name` 是技术标识（ASCII，面板不显示它），
+> **面板显示的是 `display_name`：「法律计算器大全 · 一站式诉讼测算」**。
+> 依据是 WorkBuddy 内置技能自己的写法——`skill-creator` 的 `name` 是 `skill-creator`，
+> `display_name` 是「技能创建指南」；官方校验器也强制 `name` 只能小写字母／数字／连字符，
+> 中文名根本过不了那关。所以中文只能放在 `display_name`，这也解释了为什么改 `name` 不影响界面。
+>
+> 各平台的读取位置不同：WorkBuddy 读 **frontmatter 顶层** `display_name`，豆包／千问读
+> **`metadata.display_name`**。正式件三处都写：`.skill` 用完整真源（顶层有 `display_name`），
+> 扁平 `.zip` 与 `-千问版.zip` 顶层与 `metadata` **双写**同一串中文。出包脚本有硬断言——
+> 顶层缺 `display_name`、不含中文、或与 `metadata` 不一致，构建直接失败。
+
 > **传哪个**：WorkBuddy 传 `.skill`（原生形态，含完整 frontmatter）；其余一律传扁平 `.zip`——
 > WorkBuddy、豆包、千问都认，解压 2.49 MiB，离技能库 5 MiB 上限还很远。千问若要严格满足
 > 「顶层目录名 = name」，改传 `-千问版.zip`。`-src.zip` 是源码归档（解压约 7 MiB），**不要传技能库**。
@@ -142,7 +153,7 @@ skill/
 | 文件 | 形态 | 传哪里 |
 | --- | --- | --- |
 | `法律计算器大全_v1.6.0_20261120_(legal-calculator-suite).skill` | 顶层 `legal-calculator-suite/`，`skill/` 全部内容（SKILL.md、CARD.md、VERSION.md、LICENSE.md、references/、assets/、scripts/、lib/），**真源完整 frontmatter** | **WorkBuddy 技能包 / 更新源**：解压即技能，自带 `lib/`；也是 `version.ts --watch / --upgrade` 的输入 |
-| `法律计算器大全_v1.6.0_20261120_(legal-calculator-suite).zip` | **扁平**：`SKILL.md` 在包根，frontmatter 只留 `name: legal-calculator-suite` / `description` / `version` / `license` / `metadata{display_name, display_description, version, author, icon}` | **通用安装包**：WorkBuddy、豆包、千问都能装（豆包的硬要求正是这个形态，2026-12-03 实测通过） |
+| `法律计算器大全_v1.6.0_20261120_(legal-calculator-suite).zip` | **扁平**：`SKILL.md` 在包根；frontmatter 为 `name: legal-calculator-suite` / `display_name`（顶层，WorkBuddy 面板读它）/ `description` / `version` / `license` / `metadata{display_name, display_description, version, author, icon}`（豆包、千问读这里，与顶层同值） | **通用安装包**：WorkBuddy、豆包、千问都能装（豆包的硬要求正是这个形态，2026-12-03 实测通过） |
 | `法律计算器大全-千问版_v1.6.0_20261120_(legal-calculator-suite).zip` | 同上的 frontmatter，文件装进顶层目录 `legal-calculator-suite/`（= `name`） | **千问**：它要求「顶层目录名 = name」；扁平包被拒时也改传这个 |
 | `法律计算器大全_v1.6.0_20261120_(legal-calculator-suite).html` | **单文件网页版**（JS/CSS/xlsx 全内联，约 800 KB） | **双击即用**：无需安装、无需部署，45 个计算器与报告导出全可用 |
 | `法律计算器大全_v1.6.0_20261120_(legal-calculator-suite)-src.zip` | 完整工程（`src/`、`skill/`、`dist/` 静态站点、`examples/`、配置与锁文件） | 源码交付 / 归档：`pnpm install` 后可跑网页与 CLI；**解压约 7 MiB，勿传技能库** |

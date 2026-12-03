@@ -83,14 +83,16 @@ function compatSkillMd(raw) {
   const desc = get('description');
   const license = get('license');
   if (!desc) throw new Error('SKILL.md frontmatter 缺少 description（平台必填）');
+  const displayName = get('display_name') || PRODUCT;
   const head = [
     '---',
     `name: ${SLUG}`,
+    `display_name: ${displayName}`,
     `description: ${desc}`,
     `version: "${VERSION}"`,
     ...(license ? [`license: ${license}`] : []),
     'metadata:',
-    `  display_name: ${get('display_name') || PRODUCT}`,
+    `  display_name: ${displayName}`,
     `  display_description: ${SHORT_DESC}`,
     `  version: "${VERSION}"`,
     `  author: ${get('author') || ''}`,
@@ -119,7 +121,7 @@ function unzipTotal(zipPath) {
   return Number(last.trim().split(/\s+/)[0]) || 0;
 }
 
-/** 校验 zip 顶层目录名与 SKILL.md 的 name 是否一致（千问硬要求） */
+/** 校验变体包：顶层目录名与 name 一致（千问要求）、且顶层 display_name 为中文（WorkBuddy 面板读取） */
 function verifyVariant(zipPath, expectName) {
   /* -Z1 只列路径，每行一个，不受列宽对齐影响（-l 的 Name 列会因数值位数漂移） */
   const entries = execFileSync('unzip', ['-Z1', zipPath], { encoding: 'utf8' })
@@ -133,10 +135,29 @@ function verifyVariant(zipPath, expectName) {
   const md = execFileSync('unzip', ['-p', zipPath, `${top}/SKILL.md`], { encoding: 'utf8' });
   const name = (md.match(/^name:\s*(.+)$/m) ?? [])[1]?.trim();
   if (name !== expectName) throw new Error(`变体包 SKILL.md 的 name 为「${name}」，应为 ${expectName}`);
+  assertDisplayName(md, '变体包');
   return { top, name };
 }
 
-/** 校验扁平包：SKILL.md 在包根、无外层目录、name=技术标识、metadata 三件套齐全（豆包要求） */
+/**
+ * 顶层 display_name 必须是中文且与 metadata.display_name 一致。
+ *
+ * 为什么两处都要写：WorkBuddy 面板读 **顶层** display_name（官方内置技能 skill-creator 即
+ * `name: skill-creator` + `display_name: 技能创建指南` 的写法）；豆包／千问的校验器读
+ * **metadata.display_name**。只写 metadata 会让 WorkBuddy 面板显示英文标识
+ * `legal-calculator-suite`，只写顶层则豆包判缺项。双写是唯一同时满足的形态。
+ */
+function assertDisplayName(md, where) {
+  const fm = md.slice(0, md.indexOf('\n---', 3));
+  const top = (fm.match(/^display_name:\s*(.+)$/m) ?? [])[1]?.trim() ?? '';
+  const meta = (fm.match(/^\s+display_name:\s*(.+)$/m) ?? [])[1]?.trim() ?? '';
+  if (!top) throw new Error(`${where} 缺顶层 display_name：WorkBuddy 面板会显示英文标识`);
+  if (!/[\u4e00-\u9fa5]/.test(top)) throw new Error(`${where} display_name「${top}」不含中文`);
+  if (meta && meta !== top) throw new Error(`${where} 顶层与 metadata 的 display_name 不一致：「${top}」vs「${meta}」`);
+  return top;
+}
+
+/** 校验扁平包：SKILL.md 在包根、无外层目录、name=技术标识、顶层+metadata 双写展示名 */
 function verifyFlat(zipPath, expectName) {
   const entries = execFileSync('unzip', ['-Z1', zipPath], { encoding: 'utf8' })
     .split('\n')
@@ -153,9 +174,10 @@ function verifyFlat(zipPath, expectName) {
   for (const k of ['display_name', 'display_description', 'icon']) {
     if (!new RegExp(`^\\s+${k}:\\s*\\S`, 'm').test(fm)) throw new Error(`扁平包 metadata 缺 ${k}（豆包必填）`);
   }
-  const bad = ['slug', 'display_name', 'banner', 'tags', 'allowed-tools'].filter((k) =>
-    new RegExp(`^${k}:`, 'm').test(fm),
-  );
+  assertDisplayName(md, '扁平包');
+  /* slug / banner / tags / allowed-tools 仍视为严格校验器可能拒收的扩展键；
+     display_name 已改为白名单（WorkBuddy 面板靠它） */
+  const bad = ['slug', 'banner', 'tags', 'allowed-tools'].filter((k) => new RegExp(`^${k}:`, 'm').test(fm));
   if (bad.length) throw new Error(`扁平包 frontmatter 仍有顶层扩展键：${bad.join('、')}`);
   return { name };
 }

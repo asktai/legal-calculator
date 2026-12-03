@@ -15,7 +15,9 @@
 **性质**：**打包与分发**。技能功能、版本号（v1.6.0）均未变，改的是"发出去的文件长什么样"。
 
 - 平台 `name` 与 `slug` 统一为 `legal-calculator-suite`；中文「法律计算器大全」只在
-  `display_name` 与包名第一段，界面显示不变；
+  `display_name` 与包名第一段，界面显示不变——面板读的是 `display_name`，不读 `name`；
+- **修正**：通用 `.zip` 与 `-千问版.zip` 原先只把展示名写进 `metadata`，顶层缺失，
+  装进 WorkBuddy 会显示英文标识；现改为顶层与 `metadata` 双写同一串中文；
 - 发布件：`.skill`（WorkBuddy）＋ `.zip`（扁平通用，WorkBuddy／豆包／千问通吃）＋
   `-千问版.zip` ＋ `.html` ＋ `-src.zip`（源码归档）；**取消豆包专版**（实测通用包可直接装）；
 - 起因是平台报 `17416: ready skill "X" cannot be overwritten by legacy latest`——同名技能已存在，

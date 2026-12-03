@@ -1641,3 +1641,44 @@ zip 版——zip 格式通用性好」。
 **验证**：`preservation-fee --amount 10000000` → 10,000,000.00 元／分段累计 50,520.00；
 `cost-sheet --amount 420935.30 --insurance-rate 2.5` → 总计 50,475.24、占比 11.99%、PNG 1800×2546 一页 A4；
 包内 `smoke` 45/45、`check` FAIL 0；五件重出、SHA 5/5、dev-rules 全过。
+
+---
+
+**2026-12-03 ｜ WorkBuddy 面板读的是 `display_name`，不是 `name` —— 顺手补掉通用包的缺口**
+
+用户问：「在 workbuddy 中显示中文吗？」
+
+**先定机制**（不能靠猜，找了三条证据）：
+
+1. **官方内置技能自己的写法**：`~/.codebuddy/skills/skill_2053082698440450048/SKILL.md`
+   （skill-creator，WorkBuddy 自带）是 `name: skill-creator` + `display_name: "技能创建指南"`
+   + `display_name_en: "Skill Creator"`。若面板读 `name`，用户看到的就是 `skill-creator`——显然不是设计意图。
+2. **官方校验器强制 `name` 为 hyphen-case**（`^[a-z0-9-]+$`，见 `quick_validate.py:43`），
+   中文 `name` 直接判 `should be hyphen-case`。若面板读 `name`，所有合规技能在面板上全是英文串，矛盾。
+3. **本机分布**：148 个技能里 93 个 `name` 是 ASCII kebab-case、55 个带中文 `display_name`，
+   市场安装的官方技能（`element-complaint-filler` → 「要素式法律文书一键生成」、
+   `litigation-docs-generator` → 「诉状文本生成」）无一例外。
+
+结论：**`name` 是技术标识，面板显示 `display_name`。** 所以 `name` 改成 `legal-calculator-suite`
+不影响界面，中文仍显示「法律计算器大全 · 一站式诉讼测算」。
+
+**但查出一个真缺口**：`.skill` 主包用的是真源完整 frontmatter（顶层有 `display_name`），
+而通用 `.zip` 与 `-千问版.zip` 走 `compatSkillMd()`，展示信息全搬进了 `metadata`，
+**顶层没有 `display_name`**——这两个包装进 WorkBuddy，面板会退回显示英文标识。
+
+**改动**：
+
+1. `compatSkillMd()` 顶层补 `display_name`，与 `metadata.display_name` 双写同值
+   （WorkBuddy 读顶层、豆包／千问读 metadata，一次满足）；
+2. 新增 `assertDisplayName()`：顶层必须有 `display_name`、必须含中文、必须与 `metadata` 同值，
+   否则**构建期抛错**；`verifyVariant` 与 `verifyFlat` 都调用它；
+3. `verifyFlat` 的「非法顶层扩展键」黑名单去掉 `display_name`（已转白名单），
+   仍拦 `slug` / `banner` / `tags` / `allowed-tools`——那四个才是严格校验器可能拒的真扩展键。
+
+**验证**：五件重出；`quick_validate.py` 对通用包与千问版仍判 `Skill is valid!`；
+两包内 SKILL.md 顶层第 3 行即 `display_name: 法律计算器大全 · 一站式诉讼测算`；
+通用包包内 `check` FAIL 0、`smoke` 45/45、`audit` 70/70；开发侧 `check` FAIL 0（2 项数据时效 WARN 照旧）、
+`dev-rules` 全过；`SHA256SUMS.txt` 5/5 OK。
+
+**README** 补「界面显示的中文名从哪来」一节，写清两处读取位置与双写的原因，避免以后有人
+把 `display_name` 当冗余删掉。
