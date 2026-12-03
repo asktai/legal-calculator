@@ -1,0 +1,77 @@
+# 网页版自动部署：push main → 构建单文件 HTML → 部署到 GitHub Pages
+# ============================================================================
+# 为什么需要它：出包脚本（maint/tools/build-release.mjs）会重建 dist-single/，
+# 但那个目录在 .gitignore 里，只有手工推 gh-pages 分支才会更新线上。
+# 这条流水线把「推代码即上线」补上，与出版本流程（publish-gh.sh）完全解耦：
+#   · 出版本仍走手动链路，不碰版本号语义
+#   · 线上网页版随 main 前进，gh-pages 分支保留作备份
+#
+# 触发：push main / 手动 workflow_dispatch
+# ============================================================================
+name: Deploy Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# 发布到 Pages 需要这两项：写 Pages 内容 + 换取部署令牌
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# 同一时间只跑一个部署；新的 push 取消旧的未完成部署
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: 安装 Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: 安装依赖
+        run: pnpm install --frozen-lockfile
+
+      # build:single = SINGLE=1 vite build，产物在 dist-single/index.html，
+      # 所有 JS/CSS 已内联成单文件，双击即可用，无需服务器
+      - name: 构建单文件网页版
+        run: pnpm build:single
+
+      - name: 准备图标与 .nojekyll
+        run: |
+          cp skill/assets/icon.svg     dist-single/favicon.svg
+          cp skill/assets/icon.png     dist-single/favicon.png
+          cp skill/assets/icon-128.png dist-single/favicon-128.png
+          touch dist-single/.nojekyll
+          ls -la dist-single/
+
+      - name: 上传 Pages 制品
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist-single
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: 部署到 GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

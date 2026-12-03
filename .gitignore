@@ -13,3 +13,11 @@ maint/scratch/
 #  提交进来等于把历史又复制一份，删都删不干净）
 release/upload/*
 !release/upload/SHA256SUMS-upload.txt
+
+# 出包/自检时的技能包展开目录（.pkgcheck / .pkgd / .pkgq / .pkgs）
+# 这些是 skill/ 的临时展开快照，内容会随版本漂移（曾出现目录里还是
+# v1.6.0 而仓库已是 v1.8.0），提交进库只会误导人。它们随时能重建。
+.pkgcheck/
+.pkgd/
+.pkgq/
+.pkgs/
