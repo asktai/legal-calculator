@@ -8,18 +8,24 @@
  *   npx tsx skill/scripts/check.ts --anchors      # 只校验版本锚点
  *   npx tsx skill/scripts/check.ts --package      # 只校验发布包与源码一致
  *   npx tsx skill/scripts/check.ts --statutory    # 只校验法条时效与参考价
+ *   npx tsx skill/scripts/check.ts --bump         # 只校验「改了代码有没有升版本」
  *
  * 设计原则：校验规则与"锚点清单"同源，新增锚点只需在 ANCHORS 里加一行。
  */
 import * as fs from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import * as path from 'node:path';
 import { createHash } from 'node:crypto';
 import { zipEntries } from './version';
-import { loadFirst } from './core-loader';
+import { loadFirst, CORE_CANDIDATES } from './core-loader';
 
 /**
  * 版本常量：开发侧读 src/core/version.ts 真源；装进技能包后没有 src/，
  * 改读随包的 lib/version.mjs（由 build-skill-bundles.mjs 依 SKILL.md 生成）。
+ *
+ * 候选顺序交给 core-loader 按环境判定（有 src/ 就源码优先）。此处曾写死
+ * 「lib 优先」，真源升版而桩未重建时，自检会拿旧桩当基准，把 v1.7.0 报成
+ * 「应为 v1.6.0」——报错方向正好相反。
  */
 const { VERSION, PRODUCT_NAME, DISPLAY_NAME, SLUG, RELEASE_DATE } = loadFirst<{
   VERSION: string;
@@ -27,10 +33,7 @@ const { VERSION, PRODUCT_NAME, DISPLAY_NAME, SLUG, RELEASE_DATE } = loadFirst<{
   DISPLAY_NAME: string;
   SLUG: string;
   RELEASE_DATE: string;
-}>([
-  ['lib/version.mjs', '../lib/version.mjs'],
-  ['src/core/version', '../../src/core/version'],
-]);
+}>(CORE_CANDIDATES('version'));
 
 /** 开发侧仓库根（skill/ 的上一级）；装进技能包后这个位置没有 src/，见下方 DEV_MODE */
 const ROOT = path.resolve(import.meta.dirname, '../..');
@@ -336,6 +339,58 @@ const FRESHNESS: Freshness[] = [
   { what: '公告费／公证费／鉴定费／评估费参考价', asOf: '市场调节价（2026-12 复核：性质未变，默认值仅示例）', reviewBy: '2027-06', where: 'otherfee.ts 各 PRICE 常量' },
 ];
 
+/**
+ * 【4】版本迭代纪律 —— 「代码改了，版本号有没有跟着升」
+ *
+ * 为什么需要这一项：版本号全库一致只证明「文档锚点没错」，不证明「版本真的迭代过」。
+ * 内容改了而 VERSION 未变时，其余 20 余项检查全绿，但 `升包` 比对两侧版本相同，
+ * 会判定「已是最新」直接跳过——改动发不出去，且没有任何报错。
+ *
+ * 判定：以最近一个 tag 为基线（无 tag 用 HEAD），`git diff --name-only <base>`
+ * 列出所有差异（含工作区未提交）；有代码类改动（src/、skill/scripts/、skill/lib/）
+ * 而 VERSION 与基线相同 → WARN。
+ * 只 WARN 不 FAIL：改一行注释也属「改动」，一刀切 FAIL 会逼人升无效版本号。
+ * 无 git（装成技能包、导出源码 zip 后）静默跳过。
+ */
+function checkBump(): void {
+  const git = (...a: string[]): string =>
+    execFileSync('git', a, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  let base = '';
+  try {
+    base = git('describe', '--tags', '--abbrev=0');
+  } catch {
+    base = 'HEAD';
+  }
+  let baseVer = '';
+  try {
+    baseVer = git('show', `${base}:src/core/version.ts`).match(/VERSION = '([\d.]+)'/)?.[1] ?? '';
+  } catch {
+    console.log('  [跳过] 无 git 基线（未提交历史或不在仓库内），本项只在开发侧生效');
+    return;
+  }
+  if (baseVer && baseVer !== VERSION) {
+    console.log(`  [版本] v${baseVer} → v${VERSION}（相对 ${base} 已迭代）`);
+    return;
+  }
+  let changed: string[] = [];
+  try {
+    changed = git('diff', '--name-only', base).split('\n').filter(Boolean);
+  } catch {
+    console.log('  [跳过] git diff 失败，无法判定改动范围');
+    return;
+  }
+  const code = changed.filter((p) => /^(src\/|skill\/scripts\/|skill\/lib\/)/.test(p) && !/\.md$/.test(p));
+  if (!code.length) {
+    console.log(`  [版本] v${VERSION}：相对 ${base} 无代码改动，无需迭代`);
+    return;
+  }
+  warn(
+    '版本迭代',
+    `相对 ${base} 改了 ${code.length} 个代码文件，但版本号仍是 v${VERSION}——` +
+      `升包比对会判「已是最新」而跳过。发版前先跑：node maint/tools/bump-version.mjs patch --apply（示例：${code.slice(0, 3).join('、')}）`,
+  );
+}
+
 function checkStatutory(): void {
   const today = new Date();
   const ym = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
@@ -466,6 +521,10 @@ if (want('--package')) {
 if (want('--statutory')) {
   console.log('【3】法条时效与参考价');
   checkStatutory();
+}
+if (want('--bump')) {
+  console.log('【4】版本迭代纪律');
+  checkBump();
 }
 
 const fails = findings.filter((f) => f.level === 'FAIL');

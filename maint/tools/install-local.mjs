@@ -121,9 +121,14 @@ const count = (dir) => {
   }
   return n;
 };
-const back = (fs.readFileSync(path.join(target, 'SKILL.md'), 'utf8').match(/^name:\s*(.+)$/m) ?? [])[1]?.trim();
+const fmInstalled = fs.readFileSync(path.join(target, 'SKILL.md'), 'utf8');
+const back = (fmInstalled.match(/^name:\s*(.+)$/m) ?? [])[1]?.trim();
+const backVer = (fmInstalled.match(/^version:\s*"?([^"\n]+)"?$/m) ?? [])[1]?.trim() ?? '';
+const backDisp = (fmInstalled.match(/^display_name:\s*(.+)$/m) ?? [])[1]?.trim() ?? '';
 if (back !== name) throw new Error(`安装后 name 回读不一致：${back} ≠ ${name}`);
 console.log();
 console.log(`已安装：${target}`);
-console.log(`文件数：${count(target)}　name 回读：${back}`);
+/* 版本号一并回读：装完不看版本，就分不清「装上了」还是「装了个同版本的旧包」 */
+console.log(`文件数：${count(target)}　name 回读：${back}　版本：v${backVer || '?'}`);
+if (backDisp) console.log(`显示名：${backDisp}`);
 console.log(`提示：若技能面板未立即刷新，重启 WorkBuddy 或重新打开会话即可。`);

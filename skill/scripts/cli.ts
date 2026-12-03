@@ -30,10 +30,7 @@ const REPORT = loadFirst<typeof import('../../src/core/report')>([
   ['lib/report.mjs', '../lib/report.mjs'],
   ['src/core/report', '../../src/core/report'],
 ]);
-const VERSION_MOD = loadFirst<typeof import('../../src/core/version')>([
-  ['lib/version.mjs', '../lib/version.mjs'],
-  ['src/core/version', '../../src/core/version'],
-]);
+const VERSION_MOD = loadFirst<typeof import('../../src/core/version')>(CORE_CANDIDATES('version'));
 const {
   ALL_CALCULATORS,
   CATEGORIES,
@@ -138,8 +135,14 @@ function runUpgrade(args: string[]): void {
   }
 
   const c = versionMain(['--check', src]);
-  /* 只有"确实有更新"（退出码 1）才继续：0 已是最新、2 源不可用、3 源版本更低，
-     version.ts 都已说清，此时再提示 --apply 是误导 */
+  /* 只有"确实有更新"（退出码 1）才继续：
+     0 已是最新、2 源不可用、3 源版本更低、4 同版本但内容不同；
+     四种情况 version.ts 都已说清，此时再提示 --apply 是误导。 */
+  if (c === 4) {
+    console.log('');
+    console.log('  拦住的原因：源与本机**版本号相同、内容不同**——装上去事后分不清新旧。');
+    console.log('  先升版本号再出包：node maint/tools/bump-version.mjs patch --apply（开发侧执行）');
+  }
   if (c !== 1) return;
   if (apply) {
     /* --apply 时 upgrade 自己会先打印覆盖／新增／保留清单，再备份、再写入，顺序不变 */

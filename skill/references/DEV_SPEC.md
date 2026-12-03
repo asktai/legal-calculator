@@ -23,7 +23,18 @@
 
 ## 二、版本锚点同步纪律（改版本必查清单）
 
-版本号的**单一事实源**是 `src/core/version.ts` 的 `VERSION`。其余全部是**必须人工同步的字面量锚点**——共 16 处，缺一处即失同步：
+版本号的**单一事实源**是 `src/core/version.ts` 的 `VERSION`。其余全部是**必须同步的字面量锚点**——共 16 处，缺一处即失同步。
+
+**怎么同步：跑一条命令，不要手改。**
+
+```bash
+node maint/tools/bump-version.mjs patch|minor|major [--date YYYY-MM-DD] [--note "一句话变化"]   # 默认干跑
+node maint/tools/bump-version.mjs patch --apply                                              # 落盘
+```
+
+它按下面这张表逐项替换（含 `RELEASE_DATE` 与 `updated`），**只改「当前版本」锚点，
+沿革表里的历史行原样保留**（历史行的版本号被替换会把一条 v1.6.0 的记录改写成 v1.7.0，
+实测踩过：一条历史被抹掉、表里出现两行同版本）。默认干跑并打印每处将改什么。
 
 | # | 位置 | 锚点 |
 | --- | --- | --- |
@@ -55,7 +66,14 @@ npx tsx skill/scripts/check.ts --anchors
 
 `check.ts` 直接读取本清单对应的规则：任何锚点行出现非当前版本号即 FAIL；`VERSION.md` 沿革表历史行、`Vxxx 起`式事实陈述、SemVer／运行时／依赖等非本产品版本号自动豁免——**不再需要人眼甄别**。日期锚点单列一条：`SKILL.md`「发布日期」必须等于 `RELEASE_DATE`，文档内出现其它日期即 FAIL（此前只查版本号，三个不同日期长期漏网）。同时校验 frontmatter `version`、`package.json` 与 `src/core/version.ts` 三者同源，以及文中"计算器 N 个 / 脚本 N 个"与实际文件数一致、SKILL.md 示例引用的计算器 id 真实存在。
 
-同步纪律：**先改 version.ts，再按上表 2→16 顺序同步，最后跑 `check.ts --anchors`。** 任何一处漏改即视为未完成发版。
+同步纪律：**先跑 `bump-version.mjs`（它按上表逐项替换），再补写沿革表摘要，最后跑 `check.ts --anchors`。**
+任何一处漏改即视为未完成发版；`check.ts --bump` 另判「改了代码但版本号没动」——那会让
+`升包` 比对判「已是最新」，改动发不出去且无报错。
+
+**同版本不同内容＝不合格发布**：`version.ts --check` 在两侧版本号相同时继续比内容指纹
+（SKILL.md 只比正文，`examples/`、`scripts/config.json` 等本机数据不参与）。
+指纹不同即返回退出码 4 并列出差异文件——版本号是判断新旧的唯一依据，
+内容变了而版本号没升，装上去两边同名同版本，事后无法分辨谁新谁旧。
 
 ## 三、开发侧与分发包分离纪律
 

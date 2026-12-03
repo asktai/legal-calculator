@@ -40,6 +40,7 @@ import * as path from 'node:path';
 import * as os from 'node:os';
 import * as zlib from 'node:zlib';
 import { createRequire } from 'node:module';
+import { createHash } from 'node:crypto';
 
 const HERE = path.dirname(path.resolve(process.argv[1]));
 const ROOT = path.dirname(HERE);
@@ -71,6 +72,11 @@ function frontmatter(text: string): Record<string, string> {
   if (end < 0) return {};
   const out: Record<string, string> = {};
   for (const line of text.slice(3, end).split('\n')) {
+    /* 缩进行属于 `metadata:` 这类子块，不能覆盖顶层同名键。
+       踩坑：包内 SKILL.md 的 metadata 块也写了 version，按原逻辑（trim 后匹配）
+       metadata.version 会把顶层 version 覆盖掉——顶层升到 1.7.0、metadata 还是
+       1.6.0 时，`--check` 会把源版本读成 1.6.0，比对结论完全反了。 */
+    if (/^\s/.test(line)) continue;
     const m = /^([A-Za-z_][\w-]*):\s*(.*)$/.exec(line.trim());
     if (m) out[m[1]] = m[2].trim().replace(/^["']|["']$/g, '');
   }
@@ -163,7 +169,13 @@ function zipPick(entries: ZipEntry[], tail: string): ZipEntry | undefined {
 /** 从更新源读取某文件内容。src＝目录 或 zip。返回 [形态, 文本|null] */
 function sourceText(src: string, tail: string): [string, string | null] {
   if (fs.existsSync(src) && fs.statSync(src).isDirectory()) {
-    const p = path.join(src, tail.split('/').join(path.sep));
+    let p = path.join(src, tail.split('/').join(path.sep));
+    /* 解开 `.skill` 后会多一层同名目录（legal-calculator-suite/SKILL.md）；
+       只给了一个子目录时下钻一层，避免「包明明在，却报找不到 SKILL.md」 */
+    if (!fs.existsSync(p)) {
+      const subs = fs.readdirSync(src, { withFileTypes: true }).filter((e) => e.isDirectory());
+      if (subs.length === 1) p = path.join(src, subs[0].name, tail.split('/').join(path.sep));
+    }
     return ['目录', fs.existsSync(p) ? read(p) : null];
   }
   if (fs.existsSync(src) && fs.statSync(src).isFile() && /\.(zip|skill)$/i.test(src)) {
@@ -176,6 +188,115 @@ function sourceText(src: string, tail: string): [string, string | null] {
     }
   }
   return ['路径不存在', null];
+}
+
+/* ───────────────── 内容指纹（判定「同版本、不同内容」） ───────────────── */
+
+/**
+ * 为什么需要指纹：`--check` 原先只比版本号，版本相同就报「已是最新」。
+ * 但版本号是人工维护的——改了脚本、忘了升版本，两侧版本号都还是 1.6.0，
+ * 系统会理直气壮地说「已是最新」，改动永远发不出去，而且**没有任何报错**。
+ * 这里补上「同版本再比内容」：内容不同就明说「版本号没迭代」，而不是谎报最新。
+ */
+
+/** 不参与比对：本机私有数据、构建残留、平台缓存 */
+const FP_SKIP_DIR = /(^|\/)(node_modules|\.git|dist|__pycache__|examples|__MACOSX|\.codebuddy)(\/|$)/;
+/** 本机配置（升级时本就保留，不属于包内容） */
+const FP_SKIP_FILE = /(^|\/)scripts\/config\.json$/;
+
+/**
+ * SKILL.md 只比正文。
+ * 出包时 frontmatter 会被重写（补 display_name、metadata、version 加引号），
+ * 那是「打包形态差异」不是「内容改动」；正文才是人写的东西。
+ */
+function skillBody(buf: Buffer): Buffer {
+  const t = buf.toString('utf8');
+  const m = /^---\n[\s\S]*?\n---\n/.exec(t);
+  return Buffer.from(m ? t.slice(m[0].length) : t, 'utf8');
+}
+
+/** 读一侧的全部内容文件（相对路径 → 字节）；目录或 zip 均可，自动下钻到技能根 */
+export function treeFiles(src: string): Map<string, Buffer> | null {
+  const out = new Map<string, Buffer>();
+  const put = (rel: string, buf: Buffer): void => {
+    const k = rel.replace(/\\/g, '/').replace(/^\.\//, '');
+    if (!k || k.endsWith('/')) return;
+    if (FP_SKIP_DIR.test(k) || FP_SKIP_FILE.test(k)) return;
+    out.set(k, k === 'SKILL.md' ? skillBody(buf) : buf);
+  };
+
+  const exists = fs.existsSync(src);
+  if (exists && fs.statSync(src).isDirectory()) {
+    /* 开发侧工程根（含 skill/SKILL.md）先下钻到 skill/，否则两侧文件集合天然不同 */
+    let root = fs.existsSync(path.join(src, 'skill', 'SKILL.md')) ? path.join(src, 'skill') : src;
+    /* 解开 `.skill` 的单层套目录同样下钻，与 zip 分支的「剥公共首段」对齐 */
+    if (!fs.existsSync(path.join(root, 'SKILL.md'))) {
+      const subs = fs.readdirSync(root, { withFileTypes: true }).filter((e) => e.isDirectory());
+      if (subs.length === 1 && fs.existsSync(path.join(root, subs[0].name, 'SKILL.md'))) {
+        root = path.join(root, subs[0].name);
+      }
+    }
+    const walk = (dir: string, prefix: string): void => {
+      for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+        const rel = prefix ? `${prefix}/${e.name}` : e.name;
+        if (e.isDirectory()) {
+          if (FP_SKIP_DIR.test(rel + '/')) continue;
+          walk(path.join(dir, e.name), rel);
+        } else if (e.isFile()) {
+          put(rel, fs.readFileSync(path.join(dir, e.name)));
+        }
+      }
+    };
+    walk(root, '');
+    return out.size ? out : null;
+  }
+
+  if (exists && /\.(zip|skill)$/i.test(src)) {
+    let entries: ZipEntry[];
+    try {
+      entries = zipEntries(fs.readFileSync(src));
+    } catch {
+      return null;
+    }
+    const names = entries.map((e) => e.name.replace(/\\/g, '/')).filter((n) => !n.endsWith('/'));
+    if (!names.length) return null;
+    /* 套目录包（legal-calculator-suite/SKILL.md）剥掉公共首段，与扁平包等价比对 */
+    const first = names[0].split('/')[0];
+    const nested = !names.includes('SKILL.md') && names.every((n) => n.startsWith(`${first}/`));
+    for (const e of entries) {
+      const n = e.name.replace(/\\/g, '/');
+      if (n.endsWith('/')) continue;
+      put(nested ? n.slice(first.length + 1) : n, e.data);
+    }
+    return out.size ? out : null;
+  }
+
+  return null;
+}
+
+/** 汇总指纹：路径 + 内容哈希，排序后取 sha256 前 16 位 */
+export function fingerprint(files: Map<string, Buffer>): { hash: string; bytes: number } {
+  const h = createHash('sha256');
+  let bytes = 0;
+  for (const k of [...files.keys()].sort()) {
+    const b = files.get(k)!;
+    bytes += b.length;
+    h.update(k).update('\0').update(createHash('sha256').update(b).digest()).update('\n');
+  }
+  return { hash: h.digest('hex').slice(0, 16), bytes };
+}
+
+/** 两侧差异明细（新增 / 缺失 / 内容不同） */
+function treeDiff(a: Map<string, Buffer>, b: Map<string, Buffer>) {
+  const added: string[] = [];
+  const missing: string[] = [];
+  const changed: string[] = [];
+  for (const k of b.keys()) if (!a.has(k)) added.push(k);
+  for (const k of a.keys()) {
+    if (!b.has(k)) missing.push(k);
+    else if (!a.get(k)!.equals(b.get(k)!)) changed.push(k);
+  }
+  return { added: added.sort(), missing: missing.sort(), changed: changed.sort() };
 }
 
 function sourceVersion(src: string): [string, string | null, string] {
@@ -397,6 +518,34 @@ function check(src: string): number {
   console.log(`${P} 当前：v${i.version}　更新源：v${sver}（${kind}）`);
   const cmp = vcmp(vkey(sver), vkey(i.version));
   if (cmp === 0) {
+    /* 版本相同再比内容。版本号是人工维护的：改了脚本忘升版本，两侧都写 1.6.0，
+     * 只比版本号就会理直气壮地报「已是最新」，改动永远装不上去且无任何报错。
+     * 这里把「谎报最新」换成「同版本不同内容」——退出码 4，专门区别于「有更新」。 */
+    const local = treeFiles(ROOT);
+    const remote = treeFiles(src);
+    if (local && remote) {
+      const lf = fingerprint(local);
+      const rf = fingerprint(remote);
+      if (lf.hash !== rf.hash) {
+        const d = treeDiff(local, remote);
+        const n = d.added.length + d.missing.length + d.changed.length;
+        const line = (label: string, arr: string[]): void => {
+          if (!arr.length) return;
+          const head = arr.slice(0, 5).join('、');
+          console.log(`     ${label} ${arr.length} 个：${head}${arr.length > 5 ? ' …' : ''}`);
+        };
+        console.log(`${P} 版本号相同（v${sver}），但内容不同：${n} 个文件有差异`);
+        line('更新源多出', d.added);
+        line('更新源缺少', d.missing);
+        line('两边不同', d.changed);
+        console.log(`${P} 规模：本机 ${lf.bytes} 字节（${local.size} 个文件）　更新源 ${rf.bytes} 字节（${remote.size} 个文件）`);
+        console.log(`${P} 原因：内容改过而版本号没迭代，或改了代码没重出包——装上去仍是 v${sver}，事后分不清新旧。`);
+        console.log(`${P} 正解：先升版本号（node maint/tools/bump-version.mjs patch --apply），再重出包，然后重新比对。`);
+        return 4; // 退出码语义：4＝同版本但内容不同（版本号未迭代）
+      }
+      console.log(`${P} 已是最新（v${sver}，内容指纹 ${lf.hash} 一致，${local.size} 个文件）。`);
+      return 0;
+    }
     console.log(`${P} 已是最新版，无需升级。`);
     return 0;
   }
@@ -404,7 +553,7 @@ function check(src: string): number {
     console.log(`${P} 有更新：v${i.version} → v${sver}`);
     console.log(`${P} 先看改了什么：npx tsx scripts/version.ts --changelog ${src}`);
     console.log(`${P} 再预演升级：npx tsx scripts/version.ts --upgrade ${src} --target <安装目录>`);
-    return 1; // 退出码语义：0 不需要升级 / 1 有更新（与 --notice 一致）/ 2 源不可用 / 3 源版本更低
+    return 1; // 退出码语义：0 不需要升级 / 1 有更新（与 --notice 一致）/ 2 源不可用 / 3 源版本更低 / 4 同版本但内容不同
   }
   console.log(`${P} 更新源版本 **低于** 当前版本（v${sver} < v${i.version}）——确认是否拿错了包；继续安装会**回退**功能。`);
   return 3;

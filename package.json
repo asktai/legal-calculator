@@ -1,7 +1,7 @@
 {
   "name": "legal-calculator",
   "private": true,
-  "version": "1.6.0",
+  "version": "1.7.0",
   "type": "module",
   "description": "法律计算器大全 - 诉讼费用 / 利息违约金 / 劳动争议 / 时效期限 / 税务 / 差旅 / 法务成本",
   "author": "胡皓",
@@ -26,7 +26,8 @@
     "typecheck": "tsc --noEmit",
     "calc": "tsx skill/scripts/cli.ts",
     "version:show": "tsx skill/scripts/version.ts",
-    "release": "node maint/tools/build-release.mjs"
+    "release": "node maint/tools/build-release.mjs",
+    "bump": "node maint/tools/bump-version.mjs"
   },
   "dependencies": {
     "react": "^18.3.1",

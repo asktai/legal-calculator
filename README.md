@@ -4,7 +4,7 @@
 
 本版重点补齐了诉讼中最易漏算的四项实际支出：**公告费、公证费、鉴定费、评估费**（并已在上一版覆盖 **保全保险费**）。这五项都不属于案件受理费，法院不代收代付，须由当事人直接支付给第三方机构，往往是诉讼中最大的现金流出。
 
-> **当前版本：v1.6.0**（2026-11-20，Stable）· 作者：胡皓 · **专有作品、非开源** · 版本常量单一来源：`src/core/version.ts`
+> **当前版本：v1.7.0**（2026-12-03，Stable）· 作者：胡皓 · **专有作品、非开源** · 版本常量单一来源：`src/core/version.ts`
 
 ![技能横幅](skill/assets/banner.png)
 
@@ -12,6 +12,7 @@
 
 | 版本 | 日期 | 状态 | 主要变更 |
 | --- | --- | --- | --- |
+| **v1.7.0** | 2026-12-03 | Stable | **版本号迭代工具化**（`maint/tools/bump-version.mjs`：一处改、全部锚点同步，沿革表历史行不动）+ **同版本比内容指纹**（内容改过而版本号没升，不再谎报「已是最新」，退出码 4 列出差异）+ 新增「升包」命令与帮助唤醒词；打包口径收敛为一个 zip 全平台通用 |
 | **v1.5.0** | 2026-10-20 | Stable | (1) 法律依据开关：结果页只管当页显示，报告中心管写不写进报告 (2) 五档快捷试算：1 万 / 10 万 / 50 万 / 100 万 / 1000 万一键填入 (3) PNG 长图导出：第 7 种导出格式，整份报告重排成 A4 宽度长图、2 倍清晰度，CLI Chromium 探针量高＋无头截图，导出校验核对 PNG 魔数与像素尺寸 |
 | **v1.4.2** | 2026-10-20 | Stable | (1) **更名为「法律计算器大全」**：技能显示名、卡面、报告落款与全部包名同步更新 (2) 产品名收敛到 `src/core/version.ts` 单一真源，`check.ts` 不再硬编码 |
 | **V1.4.1** | 2026-09-25 | Stable | (1) 法定口径回归审计全业务覆盖：用例 22 → 68，44 个计算器逐一配有按法条手算的期望值 (2) audit.ts 末尾新增覆盖断言，任一计算器无用例即 FAIL，计算口径回退发版前即被拦截 (3) 关键分支单独加测：LPR 四倍上限核减、砍头息还原本金、年复利、违约金司法酌定、综合费率超限、个税分档、劳务报酬预扣与汇算退税、违约金价税分离、破产受理费 30 万封顶、工伤社平 300% 封顶、竞业限制期限截断、二倍工资 11 个月上限、2026 春节顺延 8 天、调休上班日不顺延、再审"取较晚者" |
@@ -159,10 +160,10 @@ skill/
 
 | 文件 | 形态 | 传哪里 |
 | --- | --- | --- |
-| `法律计算器大全_v1.6.0_20261120_(legal-calculator-suite).skill` | 顶层 `legal-calculator-suite/`，`skill/` 全部内容（SKILL.md、CARD.md、VERSION.md、LICENSE.md、references/、assets/、scripts/、lib/），**真源完整 frontmatter** | **WorkBuddy 技能包 / 更新源**：解压即技能，自带 `lib/`；也是 `version.ts --watch / --upgrade` 的输入 |
-| `法律计算器大全_v1.6.0_20261120_(legal-calculator-suite).zip` | **扁平**：`SKILL.md` 在包根；frontmatter 为 `name: legal-calculator-suite` / `display_name`（顶层，WorkBuddy 面板读它）/ `description` / `version` / `license` / `metadata{display_name, display_description, version, author, icon}`（豆包、千问读这里，与顶层同值） | **通用安装包（只传这一个）**：WorkBuddy 显示中文、千问显示英文，豆包与千问均已实测可装 |
-| `法律计算器大全_v1.6.0_20261120_(legal-calculator-suite).html` | **单文件网页版**（JS/CSS/xlsx 全内联，约 800 KB） | **双击即用**：无需安装、无需部署，45 个计算器与报告导出全可用 |
-| `法律计算器大全_v1.6.0_20261120_(legal-calculator-suite)-src.zip` | 完整工程（`src/`、`skill/`、`dist/` 静态站点、`examples/`、配置与锁文件） | 源码交付 / 归档：`pnpm install` 后可跑网页与 CLI；**解压约 7 MiB，勿传技能库** |
+| `法律计算器大全_v1.7.0_20261203_(legal-calculator-suite).skill` | 顶层 `legal-calculator-suite/`，`skill/` 全部内容（SKILL.md、CARD.md、VERSION.md、LICENSE.md、references/、assets/、scripts/、lib/），**真源完整 frontmatter** | **WorkBuddy 技能包 / 更新源**：解压即技能，自带 `lib/`；也是 `version.ts --watch / --upgrade` 的输入 |
+| `法律计算器大全_v1.7.0_20261203_(legal-calculator-suite).zip` | **扁平**：`SKILL.md` 在包根；frontmatter 为 `name: legal-calculator-suite` / `display_name`（顶层，WorkBuddy 面板读它）/ `description` / `version` / `license` / `metadata{display_name, display_description, version, author, icon}`（豆包、千问读这里，与顶层同值） | **通用安装包（只传这一个）**：WorkBuddy 显示中文、千问显示英文，豆包与千问均已实测可装 |
+| `法律计算器大全_v1.7.0_20261203_(legal-calculator-suite).html` | **单文件网页版**（JS/CSS/xlsx 全内联，约 800 KB） | **双击即用**：无需安装、无需部署，45 个计算器与报告导出全可用 |
+| `法律计算器大全_v1.7.0_20261203_(legal-calculator-suite)-src.zip` | 完整工程（`src/`、`skill/`、`dist/` 静态站点、`examples/`、配置与锁文件） | 源码交付 / 归档：`pnpm install` 后可跑网页与 CLI；**解压约 7 MiB，勿传技能库** |
 | `SHA256SUMS.txt` | 各包的 SHA-256 校验和 | 完整性核对 |
 | `archive/` | **历史版本**（上一版及更早，产品名为「法务计算器大全」） | 存档留查，**不作分发**；包名与内容保持当时原样，不随改名追溯修改 |
 
@@ -238,20 +239,31 @@ npx tsx maint/tools/clean-dupe-skills.ts --apply  # 执行，移到 ../skills-ar
 （脚本会扫本机已装技能名，撞名直接报错——上一版四档探针就是因为共用 name 而互相打架）。
 
 ```bash
-# 重新出包（一条命令产出全部发布件并重写 SHA256SUMS）
+# 0) 升版本号：一处改、全部锚点同步（沿革表历史行不动）；默认干跑，--apply 才落盘
+node maint/tools/bump-version.mjs patch --note "本轮改了什么"
+node maint/tools/bump-version.mjs patch --note "本轮改了什么" --apply
+
+# 1) 重新出包（一条命令产出全部发布件并重写 SHA256SUMS）
 node maint/tools/build-release.mjs
 
-# 校验完整性与识别更新源
-cd legal-calculator && sha256sum -c release/SHA256SUMS.txt
-cd skill && npx tsx scripts/version.ts --check "../release/法律计算器大全_v1.6.0_20261120_(legal-calculator-suite).skill"
+# 校验完整性（在 release/ 内执行——清单里是纯文件名）
+cd release && sha256sum -c SHA256SUMS.txt && cd ..
+# 识别更新源（版本相同则继续比内容指纹）
+cd skill && npx tsx scripts/version.ts --check "../release/法律计算器大全_v1.7.0_20261203_(legal-calculator-suite).skill"
 
 # 技能安装：解压 .skill 包，把内层目录拷到 ~/.codebuddy/skills/legal-calculator-suite
 # 升级演练与执行
 npx tsx scripts/version.ts --upgrade <skill 包或目录> --target <安装目录> [--apply]
 
-# 一致性校验（版本锚点 / 包与源码逐字节比对 / 数据时效）
+# 一致性校验（版本锚点 / 包与源码逐字节比对 / 数据时效 / 版本迭代纪律）
 npx tsx skill/scripts/check.ts
+npx tsx skill/scripts/check.ts --bump     # 改了代码却没升版本号 → 当场 WARN
 ```
+
+> **为什么必须升版本号**：`升包` 判断新旧只看版本号。内容改了而版本号没动，
+> 比对两侧都是 v1.7.0，会判「已是最新」把安装跳过——改动发不出去、也不报错。
+> 现在版本号相同时会**继续比内容指纹**：不同则返回退出码 4 并列出差异文件，
+> 明确告诉你「版本号没迭代」，而不是含糊地报最新。
 
 > **技能包装好就能跑**：`.skill` 包自带 `skill/lib/`（计算器注册表与报告导出的自足副本），
 > 不依赖开发侧的 `src/`。装到任意目录后 `npx tsx scripts/check.ts` 会自动做**包内自检**
@@ -276,7 +288,7 @@ npx tsx skill/scripts/check.ts
 
 ## 版本与授权
 
-**当前 v1.6.0**（2026-11-20，Stable）｜ 作者：胡皓 ｜ **专有作品、非开源；个人自用授权，商业使用须事先取得作者书面授权**
+**当前 v1.7.0**（2026-12-03，Stable）｜ 作者：胡皓 ｜ **专有作品、非开源；个人自用授权，商业使用须事先取得作者书面授权**
 
 - 完整版本沿革见 [`skill/VERSION.md`](skill/VERSION.md)；许可条款与免责声明全文见 [`skill/LICENSE.md`](skill/LICENSE.md)。
 - 版本身份证与更新检测（**零联网**，更新源由使用者自己给，只提示不自动升级）：

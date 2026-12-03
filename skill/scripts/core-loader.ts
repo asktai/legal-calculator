@@ -14,6 +14,8 @@
  * 失败判定只认"模块不存在"（ERR_MODULE_NOT_FOUND / MODULE_NOT_FOUND）；
  * 模块内部抛出的真实错误**一律照抛**，避免把计算错误伪装成"回落成功"。
  */
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import { createRequire } from 'node:module';
 
 const CAN_MISS = /ERR_MODULE_NOT_FOUND|MODULE_NOT_FOUND|Cannot find module|Cannot find package/;
@@ -37,8 +39,24 @@ export function loadFirst<T>(candidates: Array<[label: string, spec: string]>): 
   );
 }
 
-/** 包内优先，回落开发侧源码 */
-export const CORE_CANDIDATES = (name: string): Array<[string, string]> => [
-  [`lib/${name}.mjs`, `../lib/${name}.mjs`],
-  [`src/core/${name}`, `../../src/core/${name}`],
-];
+/**
+ * 候选顺序按环境切换，不能把「包内优先」写死。
+ *
+ * 开发侧同时存在 `src/core/*.ts`（真源）与 `lib/*.mjs`（上次出包的派生物）：
+ * 若仍让 lib 优先，真源改了而桩没重建时，`check.ts` 会拿**旧桩**当判定基准。
+ * 后果不是简单报错，而是**指错方向**——把刚刚升到 v1.7.0 的真源报成
+ * 「锚点出现 v1.7.0，应为 v1.6.0」，照着改就正好改反。
+ * 所以：有 src/ 就 src 优先（开发侧），没有才回落 lib（安装形态）。
+ */
+const DEV_TREE = fs.existsSync(path.resolve(import.meta.dirname, '../../src/core'));
+
+export const CORE_CANDIDATES = (name: string): Array<[string, string]> =>
+  DEV_TREE
+    ? [
+        [`src/core/${name}`, `../../src/core/${name}`],
+        [`lib/${name}.mjs`, `../lib/${name}.mjs`],
+      ]
+    : [
+        [`lib/${name}.mjs`, `../lib/${name}.mjs`],
+        [`src/core/${name}`, `../../src/core/${name}`],
+      ];

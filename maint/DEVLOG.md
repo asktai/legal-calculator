@@ -1811,3 +1811,53 @@ zip 导入只能新建不能覆盖，所以每次传都被 `17416` 拦住——�
 
 **收尾**：四件重出、SHA 4/4；本机 `~/.codebuddy/skills/legal-calculator-suite/` 已更新为这一版
 （21 文件，与包内逐字节一致）；`dev/CHANGELOG.md` 增「数据时效复核」一条。
+
+---
+
+**2026-12-03 ｜ v1.7.0：版本号不再靠手改，同版本不再谎报「已是最新」**
+
+用户问：「升包版本号不迭代？」
+
+**答案是「确实不迭代」，而且这是个静默陷阱。** 全库没有自增工具，版本号靠人记着手改 6 个文件；
+一旦漏改，`升包` 比对两侧都是 v1.6.0，直接判「已是最新」把安装跳过——改动发不出去，且**不报错**。
+本轮把它从「靠自觉」变成「有工具 + 有守卫 + 有拦截」。
+
+**1. `maint/tools/bump-version.mjs`（新）**
+
+`patch|minor|major|x.y.z`，一条命令改 6 个文件的 20 余处锚点 + `RELEASE_DATE` + `updated` +
+包文件名里的紧凑日期；默认干跑，`--apply` 才落盘。`package.json` 增 `npm run bump`。
+
+**2. `version.ts --check` 增加内容指纹（退出码 4）**
+
+版本相同则继续比：递归收集 → 排序 → 逐文件 sha256 → 汇总 16 位。`SKILL.md` 只比正文
+（打包会重写 frontmatter，是形态差异），`examples/`、`scripts/config.json` 不参与。
+不同则列出「多出／缺少／两边不同」并明说「版本号没迭代」，`升包` 收到 4 追加修复指引。
+
+**3. `check.ts` 新增【4】版本迭代纪律（`--bump`）**
+
+以最近 tag 为基线 `git diff --name-only`，有代码改动而 VERSION 未变 → WARN 并给出 bump 命令。
+只 WARN 不 FAIL：改注释也属改动，一刀切会逼人升无效版本；无 git 环境静默跳过。
+
+**四个自己埋的坑（都属「检查器比漏改更危险」）**
+
+1. **沿革表历史行被改写**：初版把 `| **v1.6.0** | … |` 当「当前锚点」替换，实测把 v1.6.0 的条目
+   改成了 v1.7.0——一条历史被抹掉、表里出现两行同版本。改按行结构判定，历史行整行跳过。
+2. **frontmatter 缩进覆盖**：解析器 `trim()` 后匹配键，包内 `metadata:` 块里的 `version` 覆盖了顶层。
+   顶层 1.7.0、metadata 1.6.0 时，`--check` 把源读成 1.6.0，**结论整个反过来**。改跳缩进行。
+3. **core-loader 写死「包内优先」**：开发侧同时有 `src/core/*.ts` 与 `lib/*.mjs`（上次出包的桩），
+   桩滞后时 `check.ts` 拿旧桩当基准，把刚升的 1.7.0 报成「应为 1.6.0」。改按环境判定；
+   `check.ts` / `cli.ts` 改用 `CORE_CANDIDATES('version')`，不再各写一份。
+4. **指纹分支的 zip 正则多了一层反斜杠**（`/\\.(zip|skill)$/`）：永远不匹配 → `treeFiles` 返回 null
+   → 静默退回「已是最新版」。是探针打印 `remote null` 才发现的；已改 `/\.(zip|skill)$/`。
+
+**实测**
+
+- 三态：版本不同 → 1/3；同版本同内容 → 「指纹一致，21 个文件」退 0；同版本不同内容 → 列出差异、退 4；
+- 套目录（`legal-calculator-suite/SKILL.md`）与扁平包等价比对，`--check 解开的 .skill 目录` 不再报「找不到 SKILL.md」；
+- `--bump` 两分支都验过：改回 1.6.0 → WARN「相对 v1.6.0 改了 12 个代码文件，但版本号仍是 v1.6.0」；
+- 出包后 `--check release/…v1.7.0….zip` → 指纹一致；`sha256sum -c` 4/4；`unzip -t` 4/4；
+- `install-local.mjs` 增版本回读：`文件数 21　name 回读 legal-calculator-suite　版本 v1.7.0`＋显示名；
+- 回归：`tsc` 0 错、`check` **FAIL 0 / WARN 0**、`dev-rules` 全过、`smoke` 45/45、`audit` 70/70、包内 `check` FAIL 0。
+
+**收尾**：v1.7.0 四件重出（`.skill` 864 KB / `.zip` 863 KB / `.html` 834 KB / `-src.zip` 3.6 MB）；
+本机安装已升到 v1.7.0（中文显示名正常）；`dev/CHANGELOG.md` 增 v1.7.0 条目，三条「未发版」记录并入本版。
