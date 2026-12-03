@@ -330,10 +330,10 @@ interface Freshness {
 const FRESHNESS: Freshness[] = [
   { what: '全国城镇居民人均可支配收入（工亡补助金基数）', asOf: '2025 年度（56,502 元）', reviewBy: '2027-01', where: 'src/core/calculators/labor.ts URBAN_INCOME_DEFAULT' },
   { what: '职工月平均工资（工伤口径，输入默认值为示例）', asOf: '2025 年度全国居民人均可支配收入 43,377 元已核', reviewBy: '2027-01', where: 'src/core/calculators/labor.ts localAvg 默认值' },
-  { what: '一年期 LPR 当期值', asOf: '随发布变动', reviewBy: '2026-12', where: 'interest.ts lpr 默认值' },
+  { what: '一年期 LPR 当期值', asOf: '2026-11-20 公布 3.0%（连续 18 个月未变，已核）', reviewBy: '2027-03', where: 'interest.ts lpr 默认值' },
   { what: '社保费率（全国统一档）与缴费基数口径', asOf: '2026-2027 年度', reviewBy: '2027-07', where: 'tax.ts social-insurance（各省基数由使用者按当地填）' },
   { what: '节假日安排（2024—2026 官方；2027 放假日官方已公布、补班日推定）', asOf: '2027 官方（2026-11 发布）', reviewBy: '2027-11', where: 'src/core/dateUtils.ts' },
-  { what: '公告费／公证费／鉴定费／评估费参考价', asOf: '市场调节价', reviewBy: '2026-12', where: 'otherfee.ts 各 PRICE 常量' },
+  { what: '公告费／公证费／鉴定费／评估费参考价', asOf: '市场调节价（2026-12 复核：性质未变，默认值仅示例）', reviewBy: '2027-06', where: 'otherfee.ts 各 PRICE 常量' },
 ];
 
 function checkStatutory(): void {
