@@ -1485,3 +1485,47 @@ body.replace(/^\n+/,'')` 后逐字节相同；(2) README 里写了圆圈数字�
 
 **待用户回执**：四档中第一个失败的档位就是病因。若第 0 档也失败，则与包无关（入口／账号），
 需报错原文再定位。
+
+---
+
+**2026-12-03 ｜ `17416` 根因确认：不是坏包，是重名 —— 旧探针集自己把自己堵死**
+
+用户回执报错原文：`17416: ready skill "legal-calculator-cn" cannot be overwritten by legacy latest`。
+
+**定性**：这是「同名覆盖守卫」，不是格式校验。技能库里已有一个同名技能处于 `ready` 状态，
+zip 上传被归入 `legacy` 通道，不许覆盖它。格式问题报的是「上传的文件格式错误」，与此不同。
+
+**取证**（本机 `~/.codebuddy/skills/` 下导入器落盘的目录，逐个读 SKILL.md 的 name）：
+
+| 探针 | name | 落盘结果 |
+|---|---|---|
+| `probe-min.zip` | `legal-calculator-cn-probe` | 已装（`3d860783…`） |
+| `legal-calculator-cn-docs.zip` | `legal-calculator-cn` | 已装（`d2e3aade…`） |
+| `legal-calculator-cn-flat.zip` | `legal-calculator-cn` | **17416** |
+| `legal-calculator-cn-wrapped.zip` | `legal-calculator-cn` | **17416** |
+
+四个包内容差别很大（1 个文件 / 无脚本 / 全量扁平 / 全量套目录），唯一与成败同向的变量是
+**name 是否已被占用**：前两个是全新名，都装上了；后两个复用了第二个包的名字，都被拒。
+
+**自我检讨（探针设计缺陷）**：上一版为了「避开本机已有的 `legal-calculator`」，把四个包**统一**
+改名为 `legal-calculator-cn` —— 结果是第一个装成之后，后三个必然撞车。等于探针只测了「通道」一件事，
+体积／脚本／层级三个变量一个都没测到，还让使用者多传了三个必败的包。教训：**探针必须一包一名。**
+
+**改动**：重写 `maint/tools/build-upload-set.mjs`
+
+1. 三个包三个全新 name，互不重名：`lc-probe-min2`、`legal-calculator-suite`、`legal-calculator-suite-n`；
+2. 构建期加**名字唯一性断言**——包间重名、或撞上 `~/.codebuddy/skills/*/SKILL.md` 里已存在的 name，
+   直接抛错中止，从机制上防止再造「自己堵自己」的探针；
+3. frontmatter 补顶层 `version`（原文只有 `metadata.version`，顶层缺失容易被判成 `latest`），
+   与 `metadata` 双写，两种解析路径都能读到版本号。
+
+**验证**：扁平 `854 KB / 解压 2.49 MiB / 25 项`、套目录 `856 KB / 2.49 MiB / 26 项`、最小包 `471 B`；
+官方 `quick_validate.py` 两份均 `Skill is valid!`；包内 `check` FAIL 0、`smoke` 45/45、`audit` 70/70；
+`release/upload/SHA256SUMS-upload.txt` 3 行。正式 6 件未动。
+
+**给使用者的两条路**：(1) 先在「个人技能库」删掉同名旧技能，再传正式包（名字可继续用中文）；
+(2) 直接传换名包 `legal-calculator-suite.zip`（WorkBuddy／豆包）、`legal-calculator-suite-n.zip`（千问），
+界面显示名仍是「法律计算器大全 · 一站式诉讼测算」，`name` 只是技术标识。
+
+**待回执**：若换名包仍报 17416，则「换名」这条也不成立，需查账号级技能库（可能首装失败即留下
+ready 记录，之后每次重试都撞同一守卫）。

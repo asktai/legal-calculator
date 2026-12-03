@@ -129,6 +129,8 @@ skill/
 
 > **上传技能库选哪个**：`.skill` 或 `.skill.zip`（解压约 2.5 MiB）。`.zip` 是完整工程（解压约 7 MiB），导入接口对解压总量有 **5 MiB（5,242,880 B）** 上限，传它会报 `total unzip size exceeds 5242880`。
 >
+> **报 `17416 ... cannot be overwritten by legacy latest` 怎么办**：这不是包坏了，是**同名技能已存在**、zip 上传不许覆盖。先在「个人技能库」删掉同名旧技能再传；或直接改传 `release/upload/legal-calculator-suite.zip`（换了全新 `name`，界面显示名仍是「法律计算器大全」）。详见下文「装不上时」一节。
+>
 > **豆包（豆包开放平台 Skills）**：传 `-豆包版.zip`。该平台的硬要求与我们原先的包有三处冲突——(1) `name` 只能 `a-z`／`0-9`／`-`（1—64 字符，首尾与连续连字符都不许），中文 `name` 直接判格式错误；(2) **`SKILL.md` 必须位于 ZIP 根目录**，我们原包套了一层 `legal-calculator/`，它找不到文件；(3) 展示信息必须写在 `metadata` 下（`display_name` ≤128、`display_description` ≤1024、`icon` 为相对路径如 `./assets/icon.png`，512×512 PNG／JPG ≤500 KB），我们原先的 `display_name`／`icon`／`banner` 都是顶层键，严格校验器会当作非法扩展键。
 >
 > **千问工作版（通义千问 Skill 平台）**：传 `-千问版.zip`。该平台要求 ASCII `name`，且**压缩包顶层目录必须与 name 完全一致**——所以它是唯一还带外层目录的包。
@@ -141,31 +143,55 @@ skill/
 | --- | --- | --- |
 | `法律计算器大全_v1.6.0_20261120_(legal-calculator).skill` | `skill/` 全部内容（SKILL.md、CARD.md、VERSION.md、LICENSE.md、references/、assets/、scripts/、lib/） | **技能发布包（默认格式）/ 更新源**：解压即技能（自带 `lib/`，装到任意目录都能跑 CLI 与自检）；或作为 `version.ts --watch / --upgrade` 的更新源 |
 | `法律计算器大全_v1.6.0_20261120_(legal-calculator).skill.zip` | 与 `.skill` **逐字节相同**，仅扩展名不同 | **技能库上传用**：部分上传框只让选 `.zip`，选这个不会因「解压总量超 5 MiB」被拒 |
-| `法律计算器大全-豆包版_v1.6.0_20261120_(legal-calculator).zip` | 与 `.skill` 同源；`SKILL.md` **在压缩包根**，frontmatter 仅 `name`（ASCII）/ `description` / `license` / `metadata{display_name, display_description, version, author, icon}` | **豆包导入用**：中文 `name`、缺 `metadata`、`SKILL.md` 不在包根，三者任一都会报「上传的文件格式错误」 |
-| `法律计算器大全-千问版_v1.6.0_20261120_(legal-calculator).zip` | 同豆包版 frontmatter，但文件装进顶层目录 `legal-calculator/`（= `name`） | **千问导入用**（顶层目录须与 name 一致）；豆包扁平包被拒时也可改传此包 |
+| `法律计算器大全-豆包版_v1.6.0_20261120_(legal-calculator).zip` | 与 `.skill` 同源；`SKILL.md` **在压缩包根**，frontmatter 仅 `name`（ASCII）/ `description` / `license` / `metadata{display_name, display_description, version, author, icon}` | **豆包导入用**：中文 `name`、缺 `metadata`、`SKILL.md` 不在包根，三者任一都会报「上传的文件格式错误」。若报 `17416` 重名，改传 `release/upload/legal-calculator-suite.zip` |
+| `法律计算器大全-千问版_v1.6.0_20261120_(legal-calculator).zip` | 同豆包版 frontmatter，但文件装进顶层目录 `legal-calculator/`（= `name`） | **千问导入用**（顶层目录须与 name 一致）；豆包扁平包被拒时也可改传此包。若报 `17416`，改传 `release/upload/legal-calculator-suite-n.zip` |
 | `法律计算器大全_v1.6.0_20261120_(legal-calculator).html` | **单文件网页版**（JS/CSS/xlsx 全内联，约 800KB） | **双击即用的离线完整版**：无需安装、无需部署，浏览器直接打开，45 个计算器与报告导出全部可用 |
 | `法律计算器大全_v1.6.0_20261120_(legal-calculator).zip` | 完整项目（`src/`、`skill/`、`dist/` 静态站点、`examples/`、配置与锁文件） | 源码交付 / 归档：`pnpm install` 后可运行网页与 CLI；`dist/` 可直接静态部署 |
 | `SHA256SUMS.txt` | 各包的 SHA-256 校验和 | 完整性核对 |
 | `archive/` | **历史版本**（上一版及更早，产品名为「法务计算器大全」） | 存档留查，**不作分发**；包名与内容保持当时原样，不随改名追溯修改 |
 
-### 装不上时：四档探针定位
+### 装不上时：`17416` 是重名，不是坏包
 
-平台上传属于客户端行为，沙箱里无法复现，所以把可疑变量拆成四个包（`release/upload/`，纯 ASCII 文件名），
-**按顺序各传一个，第一个失败的档位就是病因**：
+2026-12-03 拿到的报错原文：
 
-| 顺序 | 文件 | 体积 | 只测一件事 |
-| --- | --- | --- | --- |
-| 0 | `probe-min.zip` | 476 B | 平台通道与入口是否正常（只有 1 个 SKILL.md） |
-| 1 | `legal-calculator-cn-docs.zip` | 256 KB | 体积／文件数：无 `lib/`、无 `scripts/` |
-| 2 | `legal-calculator-cn-flat.zip` | 854 KB | 脚本与内核：`SKILL.md` 在包根 |
-| 3 | `legal-calculator-cn-wrapped.zip` | 856 KB | 目录层级：`<name>/SKILL.md`，目录名 = name |
+> `17416: ready skill "legal-calculator-cn" cannot be overwritten by legacy latest`
 
-判定：0 失败说明问题不在包（换入口／查账号），与内容无关；0 过、1 失败说明卡体积；1 过、2 失败说明卡
-脚本或内核文件；2 过、3 失败说明平台要「扁平 + 目录」之外的第三种层级，把报错原文给我即可定位。
+读法：技能库里已经有一个**同名**技能处于 `ready`（已就绪）状态，而 zip 上传走的是 `legacy`
+通道，**不允许覆盖它**。这是覆盖守卫，不是格式校验——格式问题报的是「上传的文件格式错误」。
 
-这一套与正式发布件的差异只有三处：文件名改为 ASCII、`name` 改为 `legal-calculator-cn`（本机已存在
-`legal-calculator` 两份，避开「技能名已被占用」）、frontmatter 只留 `name`／`description`／`metadata`。
-正文、`lib/`、`scripts/`、`assets/` 与正式包逐字节相同。生成命令：`node maint/tools/build-upload-set.mjs`。
+四个探针互相印证，唯一的差别就是名字是否已被占用：
+
+| 探针 | name | 结果 |
+| --- | --- | --- |
+| `probe-min.zip` | `legal-calculator-cn-probe`（新） | **装上了** |
+| `legal-calculator-cn-docs.zip` | `legal-calculator-cn`（新） | **装上了** |
+| `legal-calculator-cn-flat.zip` | `legal-calculator-cn`（撞车） | 17416 |
+| `legal-calculator-cn-wrapped.zip` | `legal-calculator-cn`（撞车） | 17416 |
+
+也就是说，**旧探针集自己把自己堵死了**：四个包共用一个 name，第一个装成之后，后三个必然被拒。
+真正的病因不在体积、不在脚本、不在层级——那些包其实一个都没被格式校验卡住过。
+
+两条解法，任选一条：
+
+1. **先删后传**：在「个人技能库」里把同名的旧技能删掉（卸载记录），再传正式包。名字可以继续用中文。
+2. **换名直传**：用下面这套换了全新 name 的包，直接装，不用动旧记录。
+
+现行探针（`release/upload/`，三个包**名字互不相同**，且都不在技能库里，可任意顺序单独上传）：
+
+| 顺序 | 文件 | 体积 | name | 只测一件事 |
+| --- | --- | --- | --- | --- |
+| 0 | `probe-min2.zip` | 471 B | `lc-probe-min2` | 通道／入口／账号（只有 1 个 SKILL.md） |
+| 1 | `legal-calculator-suite.zip` | 854 KB | `legal-calculator-suite` | **主推**：完整功能，`SKILL.md` 在包根 |
+| 2 | `legal-calculator-suite-n.zip` | 856 KB | `legal-calculator-suite-n` | 备选：套 `<name>/`，目录名 = name（千问要） |
+
+判定：0 失败说明该入口通道不通（换入口／查账号），与包无关；0 过、1 失败且报错仍是 17416，
+说明「换名」这条也不成立，需查账号级技能库；1 过即装好，界面显示名仍是「法律计算器大全 · 一站式诉讼测算」
+（`name` 只是技术标识，不影响展示）。
+
+这一套与正式发布件的差异只有三处：ASCII 文件名、ASCII 且全新的 `name`、frontmatter 只留
+`name`／`description`／`license`／`version` + `metadata{}`。正文、`lib/`、`scripts/`、`assets/`
+与正式包逐字节相同。生成命令：`node maint/tools/build-upload-set.mjs`（脚本内含名字唯一性断言，
+撞上已安装的名字会直接报错，避免再造出「自己堵自己」的探针）。
 
 ```bash
 # 重新出包（一条命令产出全部发布件并重写 SHA256SUMS）
