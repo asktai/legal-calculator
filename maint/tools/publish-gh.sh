@@ -40,7 +40,10 @@ fi
 TOKEN="${1:-}"
 if [ "$TOKEN" = "--device" ] || [ -z "$TOKEN" ]; then
   [ -n "$CID" ] || { echo "MISSING IDE_EDITOR_SERVER_GITHUB_CLIENT_ID"; exit 13; }
-  resp=$(curl -m 45 -sS -X POST https://github.com/login/device/code \
+  # 本沙箱到 github.com 约 1/3 请求卡满超时，这里必须重试：一次失败就整轮报废，
+  # 而设备码 15 分钟窗口只够走一趟。超时压到 15s 让重试有机会发生。
+  resp=$(curl -m 15 --retry 4 --retry-delay 2 --retry-all-errors -sS \
+           -X POST https://github.com/login/device/code \
            -H "Accept: application/json" -H "User-Agent: $UA" \
            -d "client_id=$CID" -d "scope=repo") || exit 14
   device=$(printf '%s' "$resp" | python3 -c 'import sys,json;print(json.load(sys.stdin)["device_code"])')
@@ -52,7 +55,10 @@ if [ "$TOKEN" = "--device" ] || [ -z "$TOKEN" ]; then
   deadline=$(( $(date +%s) + exp - 15 ))
   while [ "$(date +%s)" -lt "$deadline" ]; do
     sleep "$iv"
-    tr=$(curl -m 30 -sS -X POST https://github.com/login/oauth/access_token \
+    # 超时从 30s 收到 12s 并重试 2 次：本沙箱到 github.com 约 1/3 请求会卡满超时，
+    # 卡一次就白等 30 秒，设备码 15 分钟窗口里经不起这么耗。
+    tr=$(curl -m 12 --retry 2 --retry-delay 1 --retry-all-errors -sS \
+           -X POST https://github.com/login/oauth/access_token \
            -H "Accept: application/json" -H "User-Agent: $UA" \
            -d "client_id=$CID" -d "device_code=$device" \
            -d "grant_type=urn:ietf:params:oauth:grant-type:device_code")
@@ -79,6 +85,11 @@ git push "$PUSH_URL" "$TAG" > /tmp/push-tag.log 2>&1
 sed -i -E 's#x-access-token:[^@]*@#***@#g' /tmp/push-tag.log
 echo "PUSH_TAG=$?  $(tail -1 /tmp/push-tag.log)"
 
+# 历史 tag 一并补推：只推当前版本会让 Releases 页缺档（v1.6.0 / v1.7.0 之类凭空消失）
+git push "$PUSH_URL" --tags > /tmp/push-tags.log 2>&1
+sed -i -E 's#x-access-token:[^@]*@#***@#g' /tmp/push-tags.log
+echo "PUSH_ALL_TAGS=$?  $(tail -2 /tmp/push-tags.log | tr '\n' ' ')"
+
 # ── 资产准备（ASCII 名，避开 GitHub 对中文括号的 URL 转义） ──
 rm -rf "$STAGE"; mkdir -p "$STAGE"
 cp "release/${BASE}.skill"   "$STAGE/${ASCII}.skill"
@@ -89,9 +100,13 @@ cp "release/${BASE}-src.zip" "$STAGE/${ASCII}-src.zip"
 # ── Release ──
 NOTES="release/RELEASE_NOTES-${TAG}.md"
 [ -f "$NOTES" ] || NOTES=/tmp/release-notes.md
+# 标题取发布说明的一级标题；缺失则退化为「vX.Y.Z（日期）」。
+# 原先是写死的「诉讼成本测算单定稿」——那是上一版的内容，每版沿用会把 Release 标题变成谎话。
+REL_TITLE=$(sed -n 's/^# //p' "$NOTES" 2>/dev/null | head -1)
+[ -n "$REL_TITLE" ] || REL_TITLE="${TAG}（${DATE:0:4}-${DATE:4:2}-${DATE:6:2}）"
 GH_TOKEN="$TOKEN" gh release create "$TAG" \
   --repo "$REPO" \
-  --title "${TAG}（${DATE:0:4}-${DATE:4:2}-${DATE:6:2}）诉讼成本测算单定稿" \
+  --title "$REL_TITLE" \
   --notes-file "$NOTES" \
   "$STAGE/${ASCII}.skill" "$STAGE/${ASCII}.zip" "$STAGE/${ASCII}.html" \
   "$STAGE/${ASCII}-src.zip" > /tmp/release-gh.log 2>&1

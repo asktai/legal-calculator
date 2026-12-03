@@ -12,6 +12,7 @@
  */
 import { money, percent } from './format';
 import { getCalculator, defaultValues } from './calculators';
+import { lawyerFee, briefBasis } from './lawyerFee';
 import { PRODUCT_NAME, VERSION, AUTHOR } from './version';
 
 /* ───────────────────────── 数据模型 ───────────────────────── */
@@ -50,6 +51,12 @@ export interface CostSheetInput {
   second: CostLine[];
   /** 备注 */
   notes?: string;
+  /**
+   * 律师费取数口径（自动测算时才有值）。
+   * 单独存一份而不是只塞进 CostLine.hint：hint 要压在一行内，
+   * 完整的「按哪一省、什么效力、什么文号」写在这里，给 MD 末尾与 A4 页脚用。
+   */
+  lawyerRule?: string;
   /** 测算日期 YYYY-MM-DD */
   date: string;
 }
@@ -116,18 +123,40 @@ export function buildCostSheet(flags: Record<string, string>, date: string): Cos
   const lawyerCustom = lawyerRate !== undefined || lawyerMin !== undefined;
   const courtFee = courtFeeV === undefined ? calcFee('civil-fee', amount) : courtFeeV;
   const preservation = preservationV === undefined ? calcFee('preservation-fee', amount) : preservationV;
+
+  /* 律师费三层取数（此前是全国一刀切 5%，见 lawyerFee.ts 文件头）：
+     手填金额 → 手填费率 → 省级规则优先、省级无规则适用全国参考档 */
+  const jurisdiction = flags.jurisdiction ?? flags['管辖地'] ?? flags['诉讼管辖地'];
+  const lawyerAuto = lawyerFee(amount, jurisdiction);
   const lawyer =
     lawyerV !== undefined
       ? lawyerV
       : lawyerCustom
         ? Math.max(Math.round(((amount * (lawyerRate ?? 5)) / 100) * 100) / 100, lawyerMin ?? 5000)
-        : calcFee('lawyer-fee', amount);
+        : lawyerAuto.fee;
+  /* 一行内说清依据：文号太长会撑破 A4，正文只留「哪一级 + 什么效力」，
+     完整文号与档位表另存 lawyerRule，进 MD 末尾与 A4 页脚 */
+  const lawyerHint =
+    lawyerV !== undefined
+      ? undefined
+      : lawyerCustom
+        ? `按约定费率 ${lawyerRate ?? 5}% 测算，最低 ${money(lawyerMin ?? 5000)} 元`
+        : lawyerAuto.level === 'province'
+          ? /* 一行内只说「哪一级、什么效力」——文号写进 hint 会折行，
+               把表格撑高 2px 顶破一页 A4（实测过）。完整文号在 lawyerRule 里，
+               随简版「测算口径」区块与完整版法律依据段给出。 */
+            lawyerAuto.rule.status === 'gov'
+            ? `${lawyerAuto.province}省现行政府指导价分段累计，最低 ${money(lawyerAuto.rule.min)} 元`
+            : lawyerAuto.rule.status === 'guide'
+              ? `${lawyerAuto.province}省行业指导价分段累计，最低 ${money(lawyerAuto.rule.min)} 元`
+              : `${lawyerAuto.province}省已放开为市场调节价，参照原指导价分段累计`
+          : '未收录该省现行标准，按全国通行水平参考档分段累计';
 
   const first: CostLine[] = [
     { label: '法院诉讼费（案件受理费）', value: courtFee, hint: courtFeeV === undefined ? '按普通程序全额计，简易程序、调解或撤诉结案可减半' : undefined },
     { label: '财产保全费', value: preservation, hint: preservationV === undefined ? '按保全数额累进自动测算' : undefined },
     { label: '保全保险费', value: insurance, hint: insuranceV === undefined ? '市场费率 1‰—3‰/年，默认按 2.5‰ 计，不足最低保费按 500 元计，以承保机构报价为准' : undefined },
-    { label: '律师费', value: lawyer, hint: lawyerV === undefined ? '按标的额比例测算，低于律所最低收费按最低收费计' : undefined },
+    { label: '律师费', value: lawyer, hint: lawyerHint },
     { label: '公告费', value: parseFee(flags, 'announcementFee', 'announcement-fee') ?? null },
     { label: '公证费', value: parseFee(flags, 'notarizationFee', 'notarization-fee') ?? null },
     { label: '差旅费', value: parseFee(flags, 'travelFee', 'travel-fee') ?? null },
@@ -157,7 +186,7 @@ export function buildCostSheet(flags: Record<string, string>, date: string): Cos
     defendant: flags.defendant ?? '（未填写）',
     caseNo: flags['case-no'] ?? flags.caseNo,
     caseType: flags['case-type'] ?? flags.caseType ?? flags['案件类型'],
-    jurisdiction: flags.jurisdiction ?? flags['管辖地'] ?? flags['诉讼管辖地'],
+    jurisdiction,
     owner: flags.owner ?? flags['负责人'],
     agent: flags.agent ?? flags['代理人'],
     amount,
@@ -166,6 +195,7 @@ export function buildCostSheet(flags: Record<string, string>, date: string): Cos
     first,
     second,
     notes: flags.notes,
+    lawyerRule: lawyerV !== undefined || lawyerCustom ? undefined : lawyerAuto.basis,
     date: flags.date ?? flags['测算日期'] ?? date,
   };
 }
@@ -220,8 +250,9 @@ function lineMd(l: CostLine, amount: number): string {
 
 /**
  * 紧凑可复制版：呈批单直接粘贴用，无多余修辞。
- * 刻意不用 `#` 与 `**` 等 Markdown 强语法——不少编辑器会把一级标题渲染成超大字、
- * 把整行粗体放大，粘贴后字号忽大忽小反而难读；全纯文本 + ◆ 前缀分级，字号统一。
+ * 不用 `#` 标题——不少编辑器会把一级标题渲染成超大字，粘贴后字号忽大忽小；
+ * 分级靠 ◆ / ★ 前缀。合计行保留 `**`：那是全单唯一需要一眼看到数的地方。
+ * 要连 `**` 也不要（微信、短信、纯文本邮件），用 costSheetSimple。
  */
 export function costSheetMd(s: CostSheetInput): string {
   const { total, ratio } = costRatio(s);
@@ -262,6 +293,17 @@ export function costSheetMd(s: CostSheetInput): string {
   return L.join('\n');
 }
 
+/**
+ * 简单版：整份测算单**不带任何 Markdown 记号**，纯文本。
+ *
+ * 与 costSheetMd 同源同内容，只去掉 `**`——粘到微信、短信、纯文本邮件、
+ * 不支持 Markdown 的审批系统时，星号会原样显示成 `**8,057.00 元**`，
+ * 比不加粗还难读。两版共用一份构建逻辑，改口径不会漏改另一版。
+ */
+export function costSheetSimple(s: CostSheetInput): string {
+  return costSheetMd(s).replace(/\*\*/g, '');
+}
+
 /* ───────────────────────── 一页 A4 HTML ───────────────────────── */
 
 const A4_WIDTH = 900;
@@ -300,21 +342,28 @@ const st = (o: Record<string, string | number>): string =>
     .map(([k, v]) => `${k.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase())}:${v}`)
     .join(';');
 
-function feeRow2(l: CostLine, amount: number): string {
+/**
+ * @param scale 行高与字号缩放。完整版内容多，用 1（紧凑）；简版内容少，用 1.2 撑起版面，
+ *              否则一整页 A4 只填了四分之三，打印出来像少了一页。
+ */
+function feeRow2(l: CostLine, amount: number, scale = 1): string {
+  const pad = `${Math.round(6 * scale)}px ${Math.round(8 * scale)}px`;
+  const fs = `${(11.5 * scale).toFixed(1)}px`;
+  const hintFs = `${(9.5 * scale).toFixed(1)}px`;
   const hint = l.hint
-    ? `<div style="${st({ fontSize: '9.5px', color: CS.text3, lineHeight: '1.4', marginTop: '1px' })}">${esc(l.hint)}</div>`
+    ? `<div style="${st({ fontSize: hintFs, color: CS.text3, lineHeight: '1.4', marginTop: '1px' })}">${esc(l.hint)}</div>`
     : '';
   /* 空项：金额与占比都以「—」示，样式转灰；不参与合计 */
   if (l.value === null) {
     return `<tr>
-    <td style="${st({ padding: '6px 8px', borderBottom: `1px solid ${CS.border}`, fontSize: '11.5px', color: CS.text3, verticalAlign: 'top' })}">${esc(l.label)}${hint}</td>
-    <td style="${st({ padding: '6px 8px', borderBottom: `1px solid ${CS.border}`, fontSize: '11.5px', textAlign: 'right', whiteSpace: 'nowrap', color: CS.text3 })}">—</td>
-    <td style="${st({ padding: '6px 8px', borderBottom: `1px solid ${CS.border}`, fontSize: '11.5px', textAlign: 'right', whiteSpace: 'nowrap', color: CS.text3 })}">—</td>
+    <td style="${st({ padding: pad, borderBottom: `1px solid ${CS.border}`, fontSize: fs, color: CS.text3, verticalAlign: 'top' })}">${esc(l.label)}${hint}</td>
+    <td style="${st({ padding: pad, borderBottom: `1px solid ${CS.border}`, fontSize: fs, textAlign: 'right', whiteSpace: 'nowrap', color: CS.text3 })}">—</td>
+    <td style="${st({ padding: pad, borderBottom: `1px solid ${CS.border}`, fontSize: fs, textAlign: 'right', whiteSpace: 'nowrap', color: CS.text3 })}">—</td>
   </tr>`;
   }
   const pct = amount > 0 ? `${percent((l.value / amount) * 100)}%` : '—';
   return `<tr>
-    <td style="${st({ padding: '6px 8px', borderBottom: `1px solid ${CS.border}`, fontSize: '11.5px', color: CS.text, verticalAlign: 'top' })}">${esc(l.label)}${hint}</td>
+    <td style="${st({ padding: pad, borderBottom: `1px solid ${CS.border}`, fontSize: fs, color: CS.text, verticalAlign: 'top' })}">${esc(l.label)}${hint}</td>
     <td style="${st({ padding: '6px 8px', borderBottom: `1px solid ${CS.border}`, fontSize: '11.5px', textAlign: 'right', whiteSpace: 'nowrap', fontWeight: 600, color: CS.text })}">${esc(money(l.value))}</td>
     <td style="${st({ padding: '6px 8px', borderBottom: `1px solid ${CS.border}`, fontSize: '11.5px', textAlign: 'right', whiteSpace: 'nowrap', color: CS.text2 })}">${esc(pct)}</td>
   </tr>`;
@@ -325,13 +374,14 @@ function feeTable(
   amount: number,
   title: string,
   subtotal: number,
-  opts: { subtotalLabel?: string; highlight?: boolean } = {},
+  opts: { subtotalLabel?: string; highlight?: boolean; scale?: number } = {},
 ): string {
-  const rows = lines.map((l) => feeRow2(l, amount)).join('');
+  const scale = opts.scale ?? 1;
+  const rows = lines.map((l) => feeRow2(l, amount, scale)).join('');
   /* 一审合计费用醒目行：琥珀橙色块 + 加黑加粗加大，与底部蓝色总计带区分。
    * 橙色分隔线压在色块下方（borderBottom）——与紧随其后的二审表隔开，视觉不误导 */
   const hl = !!opts.highlight;
-  const subPad = hl ? '9px 8px' : '6px 8px';
+  const subPad = hl ? `${Math.round(9 * scale)}px ${Math.round(8 * scale)}px` : `${Math.round(6 * scale)}px ${Math.round(8 * scale)}px`;
   const topBorder = `2px solid ${CS.border}`;
   const bottomBorder = hl ? `2px solid ${CS.accentLine}` : '';
   const labelCell = `<td style="${st({ padding: subPad, background: hl ? CS.accentBg : 'transparent', fontSize: hl ? '13px' : '11.5px', fontWeight: 800, color: hl ? CS.accent : CS.text, borderTop: topBorder, borderBottom: bottomBorder })}">${esc(opts.subtotalLabel ?? '小计')}</td>`;
@@ -344,9 +394,9 @@ function feeTable(
     marginTop: '6px',
   })}">
     <tr>
-      <th style="${st({ padding: '6px 8px', background: CS.head, fontSize: '10.5px', color: CS.text2, textAlign: 'left', fontWeight: 600, borderBottom: `1px solid ${CS.border}`, width: '52%' })}">${esc(title)}</th>
-      <th style="${st({ padding: '6px 8px', background: CS.head, fontSize: '10.5px', color: CS.text2, textAlign: 'right', fontWeight: 600, borderBottom: `1px solid ${CS.border}` })}">金额（元）</th>
-      <th style="${st({ padding: '6px 8px', background: CS.head, fontSize: '10.5px', color: CS.text2, textAlign: 'right', fontWeight: 600, borderBottom: `1px solid ${CS.border}`, width: '14%' })}">占标的比</th>
+      <th style="${st({ padding: `${Math.round(6 * scale)}px ${Math.round(8 * scale)}px`, background: CS.head, fontSize: `${(10.5 * scale).toFixed(1)}px`, color: CS.text2, textAlign: 'left', fontWeight: 600, borderBottom: `1px solid ${CS.border}`, width: '52%' })}">${esc(title)}</th>
+      <th style="${st({ padding: `${Math.round(6 * scale)}px ${Math.round(8 * scale)}px`, background: CS.head, fontSize: `${(10.5 * scale).toFixed(1)}px`, color: CS.text2, textAlign: 'right', fontWeight: 600, borderBottom: `1px solid ${CS.border}` })}">金额（元）</th>
+      <th style="${st({ padding: `${Math.round(6 * scale)}px ${Math.round(8 * scale)}px`, background: CS.head, fontSize: `${(10.5 * scale).toFixed(1)}px`, color: CS.text2, textAlign: 'right', fontWeight: 600, borderBottom: `1px solid ${CS.border}`, width: '14%' })}">占标的比</th>
     </tr>
     ${rows}
     <tr>${labelCell}${valueCell}${pctCell}</tr>
@@ -380,6 +430,130 @@ function ratioChart(lines: CostLine[], amount: number): string {
     <div style="${st({ fontSize: '11px', fontWeight: 700, color: CS.text, marginBottom: '4px' })}">各费用项成本占比（占涉案标的额）</div>
     ${baseRow}${rows}
   </div>`;
+}
+
+/**
+ * 简版一页 A4 HTML —— 默认输出。
+ *
+ * ── 与完整版（costSheetHtml）的区别 ──────────────────────────────────
+ * 完整版：标题栏 + 信息 + 标的 + 两张表 + 总计带 + **各费用占比条形图** + **法律依据全文**。
+ * 简版：同样两张表、同样合计口径，去掉图表与法条尾巴，只留一行文号出处。
+ *
+ * 为什么默认是简版：这张单子的用途是「一页纸告诉当事人要花多少钱」。占比条形图
+ * 与法条全文是给内部复核、应诉质证用的，塞进给当事人的那页纸只会把真正的数字
+ * 挤小。要看图表和法条就显式 `--full`。
+ *
+ * 版式与 content 一一对应上传样例（标题 → 当事人 → 案件类型/管辖地 → 标的 →
+ * 一审清单 → 二审清单 → 两个合计 → 总计），改字段时两边必须一起改。
+ */
+export function costSheetSimpleHtml(s: CostSheetInput): string {
+  const { total, ratio } = costRatio(s);
+  const firstSum = sumLines(s.first);
+  const secondSum = sumLines(s.second);
+  const all = [...s.first, ...s.second];
+  const cats = feeCategorySums(all, s.amount);
+
+  /* 信息行：两行四列，比完整版的八格更紧凑，也让数字区上移、字号能放大 */
+  const infoRow = (pairs: Array<[string, string]>): string =>
+    `<div style="${st({ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '14px', marginTop: '14px' })}">${pairs
+      .map(
+        ([k, v]) =>
+          `<div>
+            <div style="${st({ fontSize: '10px', color: CS.text3 })}">${esc(k)}</div>
+            <div style="${st({ fontSize: '13px', fontWeight: 600, color: CS.text, lineHeight: '1.45' })}">${esc(v || '—')}</div>
+          </div>`,
+      )
+      .join('')}</div>`;
+
+  const sumRow = (label: string, v: number | null, pctText: string, note: string): string =>
+    `<div style="${st({ display: 'flex', alignItems: 'baseline', gap: '10px', marginTop: '6px', paddingTop: '6px', borderTop: `1px solid ${CS.border}` })}">
+      <div style="${st({ fontSize: '12px', fontWeight: 700, color: CS.text })}">${esc(label)}</div>
+      <div style="${st({ fontSize: '13px', fontWeight: 800, color: CS.text, whiteSpace: 'nowrap' })}">${esc(v === null ? '—' : money(v))}<span style="${st({ fontSize: '9.5px', fontWeight: 400, color: CS.text2, marginLeft: '2px' })}">元</span></div>
+      ${v === null ? '' : `<div style="${st({ fontSize: '11px', color: CS.text2, whiteSpace: 'nowrap' })}">${esc(pctText)}</div>`}
+      <div style="${st({ fontSize: '9.5px', color: CS.text3, marginLeft: 'auto' })}">${esc(note)}</div>
+    </div>`;
+
+  const foot = [
+    `本单由${PRODUCT_NAME}（作者：${AUTHOR}）v${VERSION} 生成（${s.date}），仅供参考，不构成法律意见。`,
+    '缺项以「—」示，实际以票据与委托合同为准。',
+  ]
+    .filter(Boolean)
+    .join('　');
+
+  return `<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>${esc(s.title)}</title></head>
+<body style="${st({ margin: '0', padding: '0', background: '#fff' })}">
+<div id="report-root" style="${st({
+    width: `${A4_WIDTH}px`,
+    minHeight: `${A4_HEIGHT}px`,
+    boxSizing: 'border-box',
+    padding: '26px 34px 18px',
+    background: '#fff',
+    color: CS.text,
+    fontFamily: FONT,
+    /* 竖排撑满：内容不足一页时把余量留在总计带与页脚之间，
+       而不是整块空白堆在纸张底部——那样打印出来像少了一页 */
+    display: 'flex',
+    flexDirection: 'column',
+  })}">
+  <!-- 抬头：不用满色块，简版靠字号和一道竖线立骨架，省下的高度给表格 -->
+  <div style="${st({ borderLeft: `5px solid ${CS.primary}`, paddingLeft: '12px' })}">
+    <div style="${st({ fontSize: '22px', fontWeight: 800, letterSpacing: '0.5px' })}">【诉讼成本测算单】${esc(s.title === '诉讼成本测算单' ? '' : esc(s.title))}</div>
+    <div style="${st({ fontSize: '11.5px', color: CS.text2, marginTop: '4px' })}">${esc(s.plaintiff)} 诉 ${esc(s.defendant)}　·　单页简版</div>
+  </div>
+
+  ${infoRow([
+    ['原告（我方）', s.plaintiff],
+    ['被告（对方）', s.defendant],
+    ['项目负责人', s.owner || '—'],
+    ['代理人', s.agent || '—'],
+  ])}
+  ${infoRow([
+    ['案件类型', s.caseType || '—'],
+    ['诉讼管辖地', s.jurisdiction || '—'],
+    ['案号', s.caseNo || '—'],
+    ['测算日期', s.date],
+  ])}
+
+  <!-- 标的：全单最重要的数，单独一行放大 -->
+  <div style="${st({ display: 'flex', alignItems: 'baseline', gap: '12px', marginTop: '14px', padding: '12px 16px', background: CS.head, border: `1px solid ${CS.border}`, borderRadius: '6px' })}">
+    <div style="${st({ fontSize: '10.5px', color: CS.text3 })}">涉案标的金额</div>
+    <div style="${st({ fontSize: '23px', fontWeight: 800, color: CS.primary, whiteSpace: 'nowrap' })}">${esc(money(s.amount))}<span style="${st({ fontSize: '11px', fontWeight: 400, color: CS.text2, marginLeft: '3px' })}">元</span></div>
+    <div style="${st({ fontSize: '10.5px', color: CS.text2, marginLeft: 'auto' })}">本金 ${esc(s.principal === null ? '—' : money(s.principal))}　利息 ${esc(s.interest === null ? '—' : money(s.interest))}</div>
+  </div>
+
+  ${feeTable(s.first, s.amount, '一审费用', firstSum, { subtotalLabel: '一审合计费用', highlight: true, scale: 1.14 })}
+  ${feeTable(s.second, s.amount, '二审费用（若有）', secondSum, { subtotalLabel: '二审小计', scale: 1.14 })}
+
+  <!-- 两个合计：诉讼费与律师费必须分开——性质不同，能否转嫁也不同 -->
+  <div style="${st({ marginTop: '14px' })}">
+    ${sumRow('合计诉讼费用', cats.court.v, cats.court.pct, '法院诉讼费 + 财产保全费 + 保全保险费（一审 + 二审）')}
+    ${sumRow('合计律师费用', cats.lawyer.v, cats.lawyer.pct, '一审 + 二审律师费')}
+  </div>
+
+  <!-- 总计带 -->
+  <div style="${st({ display: 'flex', alignItems: 'center', gap: '16px', marginTop: '12px', padding: '14px 18px', background: CS.primarySoft, borderRadius: '8px' })}">
+    <div style="${st({ fontSize: '11px', color: CS.text2 })}">总计</div>
+    <div style="${st({ fontSize: '24px', fontWeight: 800, color: CS.primary, whiteSpace: 'nowrap' })}">${esc(money(total))}<span style="${st({ fontSize: '11px', fontWeight: 400, color: CS.text2, marginLeft: '3px' })}">元</span></div>
+    <div style="${st({ fontSize: '11px', color: CS.text2 })}">诉讼成本占比</div>
+    <div style="${st({ fontSize: '16px', fontWeight: 800, color: CS.text, whiteSpace: 'nowrap' })}">${esc(percent(ratio * 100))}%</div>
+    <div style="${st({ fontSize: '9.5px', color: CS.text3, marginLeft: 'auto', textAlign: 'right', maxWidth: '300px', lineHeight: '1.5' })}">诉讼费按普通程序全额计，简易程序、调解或撤诉结案可减半；二审律师费按一审标准减半</div>
+  </div>
+
+  ${s.notes ? `<div style="${st({ fontSize: '10px', color: CS.text2, marginTop: '8px', lineHeight: '1.6' })}">备注：${esc(s.notes)}</div>` : ''}
+
+  <!-- 测算口径：三行，只写「这几个数怎么来的」，不是法律依据全文（全文在 --full 版） -->
+  <div style="${st({ marginTop: '14px', padding: '9px 14px', background: CS.head, border: `1px solid ${CS.border}`, borderRadius: '6px', fontSize: '9.8px', lineHeight: '1.62', color: CS.text2 })}">
+    <div style="${st({ fontWeight: 700, color: CS.text, marginBottom: '3px' })}">◆ 测算口径</div>
+    <div>法院诉讼费：《诉讼费用交纳办法》（国务院令第 481 号）第十三条、第十四条，按标的额超额累进；一审、上诉均<b>按普通程序全额计</b>，简易程序、调解或撤诉结案减半（第十五条、第十六条）。</div>
+    <div>律师费：${esc(s.lawyerRule ?? '按委托合同约定')}；二审按曾代理一审再代理二审的通行做法，以一审标准减半。</div>
+    <div>保全保险费为市场调节价，费率以承保机构实际报价为准；公告费、公证费、差旅费以实际发生额为准。</div>
+  </div>
+
+  <div style="${st({ flex: '1 1 auto', minHeight: '12px' })}"></div>
+  <div style="${st({ marginTop: '12px', paddingTop: '8px', borderTop: `1px solid ${CS.border}`, fontSize: '9px', lineHeight: '1.55', color: CS.text3 })}">${esc(foot)}</div>
+</div>
+</body></html>`;
 }
 
 /**
@@ -425,13 +599,12 @@ export function costSheetHtml(s: CostSheetInput): string {
     : '';
 
   /* 法律依据：只列诉讼费与律师费两类——诉讼费按全国规定；律师费全国规定 + 管辖地地方标准 */
-  const localBasis = s.jurisdiction
-    ? `<b style="color:${CS.text2}">地方标准（管辖地：${esc(s.jurisdiction)}）：</b>${
-        s.jurisdiction.includes('广东')
-          ? '《广东省定价目录（2022 年版）》——律师服务收费在广东省实行市场调节价，由律师事务所与委托人协商确定；广东省律师协会收费指引可作参照。'
-          : '按管辖地所在省份现行律师服务收费管理规定及律师协会收费指引执行。'
-      }<br>`
-    : '';
+  /* 这里只放一句：完整版的法律依据段已经很密，整段 lawyerRule 会把 A4 顶破 2px。
+     完整说明在简版的「测算口径」区块里。 */
+  const localBasis = s.jurisdiction ? (() => {
+    const r = lawyerFee(s.amount, s.jurisdiction);
+    return `<b style="color:${CS.text2}">地方标准（管辖地：${esc(s.jurisdiction)}）：</b>${esc(briefBasis(r))}<br>`;
+  })() : '';
   const basis = `<div style="${st({
     marginTop: '8px',
     paddingTop: '6px',

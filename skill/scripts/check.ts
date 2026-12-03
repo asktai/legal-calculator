@@ -9,6 +9,8 @@
  *   npx tsx skill/scripts/check.ts --package      # 只校验发布包与源码一致
  *   npx tsx skill/scripts/check.ts --statutory    # 只校验法条时效与参考价
  *   npx tsx skill/scripts/check.ts --bump         # 只校验「改了代码有没有升版本」
+ *   npx tsx skill/scripts/check.ts --cost-sheet   # 只校验测算单（简版无图表 / 与 md 同源 / 口径齐全）
+ *   npx tsx skill/scripts/check.ts --lawyer-fee   # 只校验律师费省级规则表（结构 / 单调 / 口径回归 / 时效）
  *
  * 设计原则：校验规则与"锚点清单"同源，新增锚点只需在 ANCHORS 里加一行。
  */
@@ -313,6 +315,205 @@ function findSkillPackage(): { file: string; full: string } | null {
   return cands[0] ?? null;
 }
 
+/**
+ * 【5】测算单两种版式 —— 简单版里不许出现 Markdown 记号
+ *
+ * 为什么单查这一项：简单版与单图版共用 costSheetMd，唯一差别是「去掉 **」。
+ * 这个差别极容易被后续改动吃掉——某次给合计行换一种强调写法，单图版看不出问题，
+ * 简单版粘到微信里就变成 `**12,312.00 元**`，比不加粗还难看。
+ * 所以不看代码怎么写，直接拿一组固定输入跑一遍，检查产出里有没有记号、两版是否同源。
+ */
+/**
+ * 【6】律师费规则表 —— 省级优先、全国兜底
+ *
+ * 为什么单列一项：这张表是「一张单子里的一个数字」背后的全部依据，也是最容易
+ * 悄悄错的地方——档位写错、费率写成递增、最低收费比测算值还高，界面上都看不出来，
+ * 只有当事人拿着单子问「凭什么这么多」时才暴露。所以这里用结构断言 + 数字回归双重兜。
+ *
+ * 断言分四类：
+ *   1. 结构：档位升序、末档 Infinity、费率不增、必填字段齐
+ *   2. 单调：标的额越大，律师费不可能越少（写反了就是算错）
+ *   3. 回归：78,200 元在几个代表省份的测算值钉死，改表必须同步改这里
+ *   4. 时效：复核期过期 WARN
+ */
+function checkLawyerFee(): void {
+  const LF = loadFirst<typeof import('../../src/core/lawyerFee')>(CORE_CANDIDATES('lawyerFee'));
+  const rules = LF.PROVINCE_RULES;
+
+  /* 收录数量：删省不报错的话，某次重构把表清空也一路绿灯 */
+  if (rules.length < 20) {
+    fail('src/core/lawyerFee.ts', `省级规则只有 ${rules.length} 条，少于 20 条（被误删？未收录的省要走全国参考档，但不能批量消失）`);
+  }
+
+  const seen = new Set<string>();
+  for (const r of rules) {
+    const at = `lawyerFee.ts／${r.province}`;
+    if (!r.province) fail('lawyerFee.ts', '存在没有省份名的规则');
+    if (seen.has(r.province)) fail(at, '省份重复——同省两条规则时只会命中第一条，后一条形同虚设');
+    seen.add(r.province);
+    if (!r.doc || r.doc.length < 8) fail(at, '缺依据文号（doc 写「有关规定」等于没依据）');
+    if (!/^\d{4}-\d{2}$/.test(r.review)) fail(at, `复核期格式应为 YYYY-MM，实际「${r.review}」`);
+    if (!r.tiers.length) fail(at, '档位为空');
+    if (r.min < 0) fail(at, '最低收费为负');
+
+    /* 档位结构 */
+    let lower = 0;
+    let prevRate = Infinity;
+    for (let i = 0; i < r.tiers.length; i++) {
+      const t = r.tiers[i];
+      const last = i === r.tiers.length - 1;
+      if (last && t.upTo !== Infinity) fail(at, '最后一档必须是 Infinity（否则超出最高档的标的额算不出钱）');
+      if (!last && t.upTo === Infinity) fail(at, '只有最后一档可以是 Infinity');
+      if (!last && t.upTo <= lower) fail(at, `第 ${i + 1} 档上限 ${t.upTo} 未大于上一档 ${lower}（档位未升序）`);
+      if (t.rate < 0 || t.rate > 1) fail(at, `第 ${i + 1} 档费率 ${t.rate} 超出 0—1`);
+      /* 首档常是「免收」或「按件定额」（rate 0，广东 5 万以下免加收、重庆 10 万以下按件），
+         它不参与费率递减比较——拿 0% 和下一档 4% 比，只会得出一堆假警报 */
+      if (t.rate > 0) {
+        if (t.rate > prevRate) fail(at, `第 ${i + 1} 档费率 ${(t.rate * 100).toFixed(2)}% 高于上一档——标的额越大费率反而越高，不合常理`);
+        prevRate = t.rate;
+      }
+      lower = t.upTo;
+    }
+
+    /* 单调性：六个量级上测，任何一处下降都是逻辑错 */
+    const probes = [1000, 100000, 500000, 1000000, 10000000, 100000000];
+    let prevFee = 0;
+    for (const a of probes) {
+      const f = LF.feeByRule(a, r);
+      if (f < prevFee) fail(at, `标的额 ${a.toLocaleString('zh-CN')} 元算出 ${f}，少于更小额标的的 ${prevFee}（收费必须随标的额单调不减）`);
+      prevFee = f;
+    }
+  }
+
+  /* 全国参考档必须在，且不能比所有省都低（那样就是「兜底兜成了最便宜」） */
+  const nat = LF.lawyerFee(78200, '新疆乌鲁木齐市');
+  if (nat.level !== 'national') fail('lawyerFee.ts', '未收录的省份没有回落到全国参考档');
+  if (nat.fee <= 0) fail('lawyerFee.ts', '全国参考档算出 0 元');
+
+  /* 省份识别回归：写法千变，认错省等于用错规则 */
+  const cases: Array<[string, string | null]> = [
+    ['广东省中山市', '广东'],
+    ['中山市', '广东'],
+    ['北京市朝阳区', '北京'],
+    ['江苏省南京市鼓楼区', '江苏'],
+    ['浙江杭州', '浙江'],
+    ['四川省成都市武侯区', '四川'],
+    ['乌鲁木齐市天山区', null],
+    ['', null],
+  ];
+  for (const [input, want] of cases) {
+    const got = LF.provinceOf(input);
+    if (got !== want) fail('lawyerFee.ts', `省份识别「${input}」得到 ${got ?? '空'}，应为 ${want ?? '空'}`);
+  }
+
+  /* 口径回归：78,200 元（含二审前的单审级）钉死几个代表省。
+     改表时这里会红——红了先确认真是要改，再改这两处，不要只改一边。 */
+  const golden: Array<[string, number]> = [
+    ['广东', 6756],
+    ['北京', 7820],
+    ['江苏', 4433],
+    ['重庆', 6000],
+  ];
+  for (const [prov, want] of golden) {
+    const got = LF.lawyerFee(78200, prov).fee;
+    if (Math.abs(got - want) > 0.01) {
+      fail('lawyerFee.ts', `${prov} 78,200 元测算 ${got}，应为 ${want}——若是有意调整档位，请同步改 check.ts 的 golden`);
+    }
+  }
+
+  /* 文本输出：简版与完整版都要能拿到一句话依据 */
+  const brief = LF.briefBasis(LF.lawyerFee(78200, '广东'));
+  if (!brief.includes('广东')) fail('lawyerFee.ts', 'briefBasis 未带省份，法律依据段看不出用的是哪一省');
+  if (/\n/.test(brief)) fail('lawyerFee.ts', 'briefBasis 含换行——它要压在一行里');
+
+  console.log(`  [律师费] 收录 ${rules.length} 省：${rules.map((r) => r.province).join('、')}`);
+
+  /* 时效 */
+  const nowYm = new Date().toISOString().slice(0, 7);
+  for (const r of rules) {
+    if (nowYm >= r.review) warn(`lawyerFee.ts／${r.province}`, `律师费标准登记复核期 ${r.review} 已到——省级收费标准可能已修订或放开，数字过期比算错更危险`);
+  }
+}
+
+function checkCostSheet(): void {
+  /* 格式标准文件：它同时是人看的模板，结构被改坏比代码出错更难发现 */
+  const tpl = read('skill/templates/cost-sheet-simple.md');
+  if (!tpl) {
+    fail('skill/templates/cost-sheet-simple.md', '简单版测算单的格式标准缺失（--simple 有实现但这张单子的形状没留下依据）');
+  } else {
+    for (const k of ['◆ 一审费用', '★ 一审合计费用：**', '◆ 二审费用', '◆ 二审小计', '◆ 合计诉讼费用', '◆ 合计律师费用', '◆ 总计', '不构成法律意见']) {
+      if (!tpl.includes(k)) fail('skill/templates/cost-sheet-simple.md', `格式标准缺关键行「${k}」`);
+    }
+    /* 律师费口径是这一版新增的硬要求：没有口径的律师费数字，在当事人面前没法解释 */
+    if (!tpl.includes('{{律师费口径')) fail('skill/templates/cost-sheet-simple.md', '格式标准缺「律师费口径」占位（律师费一行必须带口径括号）');
+  }
+
+  const COST = loadFirst<typeof import('../../src/core/costSheet')>(CORE_CANDIDATES('costSheet'));
+  if (typeof COST.costSheetSimple !== 'function') {
+    fail('src/core/costSheet.ts', '缺少 costSheetSimple()——简单版没有实现，--simple 会直接报错');
+    return;
+  }
+
+  /* 固定输入回归：改动格式时这里会立刻变红，不必等人粘到微信才发现 */
+  const sheet = COST.buildCostSheet(
+    {
+      amount: '78200',
+      principal: '61200',
+      interest: '17000',
+      plaintiff: '甲公司',
+      defendant: '乙公司',
+      owner: '负责人',
+      'case-type': '买卖合同纠纷（货款催收）',
+      jurisdiction: '广东省中山市',
+      'lawyer-fee': '5000',
+      'si-lawyer-fee': '2500',
+    },
+    '2026-12-03',
+  );
+  const simple = COST.costSheetSimple(sheet);
+  const md = COST.costSheetMd(sheet);
+
+  /* 1) 不许有 Markdown 记号：星号、井号标题、链接语法都会原样显示 */
+  if (/\*\*/.test(simple)) fail('costSheet.ts', '简单版产出含 ** 加粗记号，粘到微信/审批系统会原样显示');
+  if (/^#/m.test(simple)) fail('costSheet.ts', '简单版产出含 # 标题，粘贴后字号会突兀变大');
+  if (/\]\(/.test(simple)) fail('costSheet.ts', '简单版产出含 Markdown 链接语法，纯文本环境下会露出方括号与括号');
+
+  /* 2) 两版必须同源：简单版 === md 去掉 **，否则说明有人单独维护了一份 */
+  if (simple !== md.replace(/\*\*/g, '')) {
+    fail('costSheet.ts', '简单版与 md 版不同源（不只是少了 **），口径有分叉风险');
+  }
+
+  /* 3) 结构齐不齐 */
+  for (const k of ['【诉讼成本测算单】', '◆ 一审费用', '★ 一审合计费用', '◆ 二审费用', '◆ 总计：', '不构成法律意见']) {
+    if (!simple.includes(k)) fail('costSheet.ts', `简单版产出缺「${k}」`);
+  }
+
+  /* 4) 口径回归：受理费 1,755 / 保全费 802 / 保全险 500 → 一审 8,057；总计 12,312（占比 15.74%）。
+     数字变了要么是法定标准改了（那就该改 audit），要么是算错了。 */
+  if (!simple.includes('12,312.00 元；诉讼成本占比：15.74%')) {
+    fail('costSheet.ts', '简单版合计口径变了：期望「总计 12,312.00 元；诉讼成本占比 15.74%」，请核对受理费/保全费标准');
+  }
+
+  /* 5) 简版一页 A4：默认输出的那一版，必须真的排得下、且不带图表 */
+  if (typeof COST.costSheetSimpleHtml !== 'function') {
+    fail('src/core/costSheet.ts', '缺少 costSheetSimpleHtml()——默认输出的一页 A4 简版没有实现');
+  } else {
+    const html = COST.costSheetSimpleHtml(sheet);
+    if (!html.includes('id="report-root"')) fail('costSheet.ts', '简版 HTML 缺 report-root，截图管线取不到节点');
+    if (!html.includes(`min-height:${COST.A4_HEIGHT}px`)) fail('costSheet.ts', `简版 HTML 未按 A4 高度（${COST.A4_HEIGHT}px）排版`);
+    /* 简版刻意不算占比条形图——那是 --full 的东西；混进来就会把数字挤小 */
+    if (html.includes('各费用项成本占比')) fail('costSheet.ts', '简版 HTML 混入了占比条形图（那是 --full 的内容）');
+    /* 律师费口径必须出现在简版上：这张纸是要给当事人看的，数字得有出处 */
+    if (!html.includes('律师费：')) fail('costSheet.ts', '简版 HTML 的「测算口径」区块缺律师费说明');
+  }
+
+  /* 6) CLI 入口还在：--simple 被删掉时，文档与模板会一起变成空话 */
+  const cli = read('skill/scripts/cli.ts') ?? '';
+  if (!/simple\s*\?\s*'txt'/.test(cli)) {
+    fail('skill/scripts/cli.ts', '--simple 分支丢失（应映射到 txt 格式）');
+  }
+}
+
 function checkPackage(): void {
   const pkg = findSkillPackage();
   if (!pkg) {
@@ -455,7 +656,7 @@ if (!DEV_MODE) {
   BASE = PKG; // 装包后所有相对路径以技能包根为基准（ROOT 在安装位置指向包外，会误报"全都缺"）
   console.log(`包内自检 · 当前版本 v${VERSION}（安装形态，无 src/）\n`);
   const have = (rel: string): boolean => fs.existsSync(path.join(BASE, rel));
-  const must = ['SKILL.md', 'CARD.md', 'VERSION.md', 'HELP.md', 'LICENSE.md', 'references/DEV_SPEC.md', 'lib/calculators.mjs', 'lib/report.mjs', 'lib/version.mjs'];
+  const must = ['SKILL.md', 'CARD.md', 'VERSION.md', 'HELP.md', 'LICENSE.md', 'references/DEV_SPEC.md', 'templates/cost-sheet-simple.md', 'lib/calculators.mjs', 'lib/costSheet.mjs', 'lib/report.mjs', 'lib/version.mjs'];
   const miss = must.filter((r) => !have(r));
   for (const r of miss) console.log(`✗ [FAIL] 包结构 — 缺少 ${r}；重出包请先跑 build-skill-bundles.mjs`);
 
@@ -563,6 +764,14 @@ if (want('--statutory')) {
 if (want('--bump')) {
   console.log('【4】版本迭代纪律');
   checkBump();
+}
+if (want('--cost-sheet')) {
+  console.log('【5】测算单版式（简版无图表、两版同源、口径齐全）');
+  checkCostSheet();
+}
+if (want('--lawyer-fee')) {
+  console.log('【6】律师费规则表（省级优先、全国兜底）');
+  checkLawyerFee();
 }
 
 const fails = findings.filter((f) => f.level === 'FAIL');

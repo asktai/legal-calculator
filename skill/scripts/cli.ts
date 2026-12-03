@@ -120,7 +120,8 @@ function printHelpFull(): void {
       items[].parties[] 支持 short 简称字段用于命名，重名自动追加 -2 / -3。
       Excel 导出需 xlsx 依赖（技能目录 npm i xlsx）；缺省时其它格式照常导出。
       PNG 导出为整页长图（需本机 Chromium；找不到浏览器时降级为同名 .shot.html）。
-  cost-sheet                      一页 A4 诉讼成本测算单（一审二审分列 + 成本占比图表 + 法律依据；--case-type 案件类型 / --jurisdiction 管辖地）
+  cost-sheet                      诉讼成本测算单（一审二审分列）：默认简版＝一页 A4 图 + 可复制 MD；
+                                  --full 出含占比图表与法律依据的完整版；--simple 出纯文本
       --amount=元                 必填：涉案标的金额
       --title --plaintiff --defendant --owner --agent --case-no
                                   标题、原告、被告、项目负责人、代理人、案号（可空）
@@ -132,7 +133,11 @@ function printHelpFull(): void {
       --si-court-fee --si-lawyer-fee --si-other-fee
                                   二审费用手填；受理费不填则按一审同标准预估（第十七条）
       --notes 备注                备注文字
-      --format md|html|png        紧凑可复制 MD + 一页 A4 PNG（上文字下图表，法律依据在底部）
+      --format md|txt|html|png    md＝可复制的单页文本（默认）；txt＝纯文本无 Markdown 记号；
+                                  html/png＝一页 A4 版式
+      --full                      完整版：一页 A4 加各费用占比条形图与法律依据全文（默认是简版：
+                                  同样两张表与合计口径，去掉图表与法条尾巴，只留一行文号出处）
+      --simple                    只出纯文本（无 ** 记号）并直接打印到终端，粘微信／短信用
       --out <文件或目录>
       示例：cost-sheet --amount=55821 --plaintiff=甲公司 --defendant=乙公司 --case-type=合同纠纷--货款催收 --jurisdiction=广东中山市 --format md,png
   --help                       显示本帮助
@@ -729,13 +734,13 @@ async function runReport(jsonPath: string, formatSpec: string, out?: string): Pr
 }
 
 /* ── cost-sheet 子命令：一页 A4 诉讼成本测算单（上文字 + 下图表 + 法律依据） ── */
-function runCostSheet(flags: Record<string, string>, formatSpec: string, out?: string): void {
+function runCostSheet(flags: Record<string, string>, formatSpec: string, out?: string, stdoutOnly = false, full = false): void {
   const fmts = (formatSpec || 'md,png')
     .split(',')
     .map((s) => s.trim().toLowerCase())
     .filter(Boolean);
-  if (fmts.some((f) => !['md', 'html', 'png'].includes(f))) {
-    console.error('cost-sheet 支持 md | html | png（可逗号分隔多选），如 --format md,png');
+  if (fmts.some((f) => !['md', 'txt', 'html', 'png'].includes(f))) {
+    console.error('cost-sheet 支持 md | txt | html | png（可逗号分隔多选），如 --format md,png');
     process.exit(1);
   }
 
@@ -762,21 +767,33 @@ function runCostSheet(flags: Record<string, string>, formatSpec: string, out?: s
         const md = COST.costSheetMd(sheet);
         fs.writeFileSync(path.resolve(target), md);
         results.push({ f, file: target, ok: md.length > 120 && /【.+】/.test(md), note: `紧凑可复制版（${md.length} 字符）` });
+      } else if (f === 'txt') {
+        /* 简单版：纯文本、无 ** 记号。--simple 且未给 --out 时直接打到终端，
+           省掉「先落文件再打开」这一步——微信/邮件粘贴只要那几行字。 */
+        const txt = COST.costSheetSimple(sheet);
+        if (stdoutOnly) {
+          console.log('\n' + txt);
+          results.push({ f, file: '(直接输出)', ok: txt.length > 120, note: `简单版（${txt.length} 字符，未写文件）` });
+        } else {
+          const target = at('txt');
+          fs.writeFileSync(path.resolve(target), txt);
+          results.push({ f, file: target, ok: txt.length > 120 && !/\*\*/.test(txt), note: `简单版纯文本（${txt.length} 字符，无 Markdown 记号）` });
+        }
       } else if (f === 'html') {
         const target = at('html');
-        const html = COST.costSheetHtml(sheet);
+        const html = full ? COST.costSheetHtml(sheet) : COST.costSheetSimpleHtml(sheet);
         fs.writeFileSync(path.resolve(target), html);
-        results.push({ f, file: target, ok: /<\/html>/i.test(html), note: '一页 A4 版式 HTML（浏览器打开可另存为 PDF）' });
+        results.push({ f, file: target, ok: /<\/html>/i.test(html), note: `${full ? '完整版' : '简版'}一页 A4 HTML（浏览器打开可另存为 PDF）` });
       } else if (f === 'png') {
         const target = at('png');
         const shotHtml = String(target).replace(/\.png$/i, '.shot.html');
-        fs.writeFileSync(path.resolve(shotHtml), COST.costSheetHtml(sheet));
+        fs.writeFileSync(path.resolve(shotHtml), full ? COST.costSheetHtml(sheet) : COST.costSheetSimpleHtml(sheet));
         const r = shotToPng(path.resolve(shotHtml), path.resolve(target), { minHeight: COST.A4_HEIGHT });
         if (r.ok) {
           fs.unlinkSync(path.resolve(shotHtml));
           const h = r.contentHeight ?? 0;
           const a4ok = h > 0 && h <= COST.A4_HEIGHT;
-          results.push({ f, file: target, ok: true, note: `1800×${(r.height ?? h) * 2}px · ${a4ok ? `一页 A4 ✓（${h}/${COST.A4_HEIGHT} CSS px）` : `超出 A4 一页（${h} / ${COST.A4_HEIGHT} CSS px），请精简缺项或备注`}` });
+          results.push({ f, file: target, ok: true, note: `${full ? '完整版' : '简版'} 1800×${(r.height ?? h) * 2}px · ${a4ok ? `一页 A4 ✓（${h}/${COST.A4_HEIGHT} CSS px）` : `超出 A4 一页（${h} / ${COST.A4_HEIGHT} CSS px），请精简缺项或备注`}` });
         } else {
           results.push({ f, file: r.fallback ?? target, ok: false, note: '未找到 Chromium/Chrome，已降级输出同名 .shot.html' });
         }
@@ -785,6 +802,9 @@ function runCostSheet(flags: Record<string, string>, formatSpec: string, out?: s
       results.push({ f, file: '', ok: false, note: String(e) });
     }
   }
+
+  /* 简单版已把整份单子打到终端，再补一段摘要等于同一件事说两遍 */
+  if (stdoutOnly) return;
 
   console.log(`\n【${sheet.title}】`);
   console.log(`  原告（我方）：${sheet.plaintiff}　被告（对方）：${sheet.defendant}`);
@@ -880,7 +900,12 @@ async function main(): Promise<void> {
   /* cost-sheet 子命令：一页 A4 诉讼成本测算单（费用缺项可空） */
   if (arg[0] === 'cost-sheet') {
     const flags = collectFlags(arg.slice(1));
-    runCostSheet(flags, pick('format') ?? 'md,png', pick('out'));
+    const simple = 'simple' in flags;
+    /* 默认简版：一页 A4 图 + 可复制 MD（内容与格式见 templates/cost-sheet-simple.md）。
+       --full 才出完整版（加各费用占比条形图与法律依据全文）；--simple 出纯文本粘微信。 */
+    const full = 'full' in flags;
+    const out = pick('out');
+    runCostSheet(flags, simple ? 'txt' : pick('format') ?? 'md,png', out, simple && !out, full);
     return;
   }
 
