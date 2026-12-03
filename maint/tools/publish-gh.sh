@@ -42,7 +42,7 @@ if [ "$TOKEN" = "--device" ] || [ -z "$TOKEN" ]; then
   [ -n "$CID" ] || { echo "MISSING IDE_EDITOR_SERVER_GITHUB_CLIENT_ID"; exit 13; }
   # 本沙箱到 github.com 约 1/3 请求卡满超时，这里必须重试：一次失败就整轮报废，
   # 而设备码 15 分钟窗口只够走一趟。超时压到 15s 让重试有机会发生。
-  resp=$(curl -m 15 --retry 4 --retry-delay 2 --retry-all-errors -sS \
+  resp=$(curl --http1.1 -m 15 --retry 4 --retry-delay 2 --retry-all-errors -sS \
            -X POST https://github.com/login/device/code \
            -H "Accept: application/json" -H "User-Agent: $UA" \
            -d "client_id=$CID" -d "scope=repo") || exit 14
@@ -57,7 +57,7 @@ if [ "$TOKEN" = "--device" ] || [ -z "$TOKEN" ]; then
     sleep "$iv"
     # 超时从 30s 收到 12s 并重试 2 次：本沙箱到 github.com 约 1/3 请求会卡满超时，
     # 卡一次就白等 30 秒，设备码 15 分钟窗口里经不起这么耗。
-    tr=$(curl -m 12 --retry 2 --retry-delay 1 --retry-all-errors -sS \
+    tr=$(curl --http1.1 -m 12 --retry 2 --retry-delay 1 --retry-all-errors -sS \
            -X POST https://github.com/login/oauth/access_token \
            -H "Accept: application/json" -H "User-Agent: $UA" \
            -d "client_id=$CID" -d "device_code=$device" \
@@ -77,16 +77,16 @@ fi
 
 # ── 推送 ──
 PUSH_URL="https://x-access-token:${TOKEN}@github.com/${REPO}.git"
-git push "$PUSH_URL" main > /tmp/push-main.log 2>&1
+git -c http.version=HTTP/1.1 push --force "$PUSH_URL" main > /tmp/push-main.log 2>&1
 sed -i -E 's#x-access-token:[^@]*@#***@#g' /tmp/push-main.log
 echo "PUSH_MAIN=$?  $(tail -1 /tmp/push-main.log)"
 
-git push "$PUSH_URL" "$TAG" > /tmp/push-tag.log 2>&1
+git -c http.version=HTTP/1.1 push "$PUSH_URL" "$TAG" > /tmp/push-tag.log 2>&1
 sed -i -E 's#x-access-token:[^@]*@#***@#g' /tmp/push-tag.log
 echo "PUSH_TAG=$?  $(tail -1 /tmp/push-tag.log)"
 
 # 历史 tag 一并补推：只推当前版本会让 Releases 页缺档（v1.6.0 / v1.7.0 之类凭空消失）
-git push "$PUSH_URL" --tags > /tmp/push-tags.log 2>&1
+git -c http.version=HTTP/1.1 push "$PUSH_URL" --tags > /tmp/push-tags.log 2>&1
 sed -i -E 's#x-access-token:[^@]*@#***@#g' /tmp/push-tags.log
 echo "PUSH_ALL_TAGS=$?  $(tail -2 /tmp/push-tags.log | tr '\n' ' ')"
 
