@@ -42,7 +42,8 @@
 | `legal-calculator_v1.6.0_20261120.skill.zip` | 同上，仅扩展名为 `.zip`——上传框只让选 zip 时用这个 |
 | `legal-calculator_v1.6.0_20261120.zip` | 完整工程（含 src / dist / examples / skill，解压约 7 MiB，**不要**用于技能库导入） |
 | `legal-calculator_v1.6.0_20261120.html` | 自包含单文件网页版（离线可用） |
-| `legal-calculator_v1.6.0_20261120-qwen.zip` | **千问工作版**：与 `.skill` 同源，仅 `SKILL.md` 的 `name` 改为 `legal-calculator`（该平台只认 ASCII 技能名，顶层目录须与 name 一致） |
+| `legal-calculator_v1.6.0_20261120-doubao.zip` | **豆包版**：`SKILL.md` 位于包根，frontmatter 只留 `name`（ASCII）/`description`/`license`/`metadata`，展示信息按平台规范放进 `metadata` |
+| `legal-calculator_v1.6.0_20261120-qwen.zip` | **千问版**：frontmatter 同豆包版，文件装进顶层目录 `legal-calculator/`（该平台要求目录名 = name） |
 
 校验值见 Release 正文末尾与仓库 `release/SHA256SUMS.txt`。
 

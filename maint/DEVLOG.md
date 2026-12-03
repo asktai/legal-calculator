@@ -1385,3 +1385,59 @@ SHA 5/5、unzip 5/5、渲染质检（含窄屏断言）PASS；两份包 diff 仅
 
 **遗留提示（非本轮引入）**：check 现有 WARN 2 项——LPR 当期值与公告／公证／鉴定／评估参考价的
 复核期已到 2026-12，需联网核对最新数据后更新；本轮只做文档账，未动计算口径。
+
+**平台适配（2026-12-03）｜ 豆包装不上：三处硬冲突，凭官方规范定位**
+
+用户报「计算器在豆包和前文（千问）上无法安装」，截图是豆包「上传技能」弹窗：
+「上传的文件格式错误 / 压缩包或文件夹需包含 SKILL.md 文件 / SKILL.md 需包含 YAML 格式的
+技能名称和描述」。据此查豆包开放平台官方文档（open.doubao.com/document/plugin-docs-center/
+01-skills/integration-and-development-spec），逐条比对，确认是**三处硬冲突**，不是包损坏：
+
+| 平台要求 | 我们此前的包 | 后果 |
+|---|---|---|
+| `name` 只能 a-z／0-9／-，1—64 字符，首尾与连续连字符均不许 | `name: 法律计算器大全` | 中文名预检即判格式错误 |
+| `SKILL.md` 必须位于 ZIP 根目录 | 压了一层 `legal-calculator/` | 平台在根目录找不到 SKILL.md |
+| 展示信息必须在 `metadata` 下（display_name ≤128、display_description ≤1024、icon 相对路径、512×512 PNG/JPG ≤500 KB） | `display_name`／`icon`／`banner`／`tags`／`slug`／`allowed-tools` 全是顶层键 | 严格校验器视为非法扩展键 |
+
+**处置：不另立工程，出包时多产一个变体（沿用既有思路）**
+
+`maint/tools/build-release.mjs` 新增 `compatSkillMd()` 与 `zipFlat()`，一条 `npm run release`
+现在产出 6 件。变体的 `SKILL.md` 只重写 frontmatter：
+
+```yaml
+name: legal-calculator            # ASCII 技术标识，同时满足「目录名 = name」
+description: <原文照搬，378 字符>
+license: 专有许可（…）
+metadata:
+  display_name: 法律计算器大全 · 一站式诉讼测算
+  display_description: 45 个法律计算器：诉讼费、律师费、保全费与担保费…
+  version: "1.6.0"
+  author: 胡皓
+  icon: ./assets/icon.png
+```
+
+正文与 `assets/`、`lib/`、`scripts/`、`CARD.md`、`VERSION.md`、`LICENSE.md`、`references/`
+**逐字节不变**（脚本内断言：变体正文与真源正文 `===`，实测 True）。
+
+两种封装形状，对应两个平台的相反要求：
+- `-豆包版.zip`：**扁平**，`SKILL.md` 在压缩包根（豆包「必须位于 ZIP 根目录」）。
+- `-千问版.zip`：**套目录**，顶层 `legal-calculator/` = `name`（千问「顶层目录须与 name 一致」）。
+  若豆包扁平包仍被拒（个别入口按目录名判），此包 frontmatter 完全相同，可直接顶上。
+
+**四道自检（任一不过 exit 1、不写校验和）**
+1. 技能库解压 ≤5 MiB；2. 千问包 ≤10 MiB；3. 千问包顶层目录唯一且 = name、name 读回比对；
+4. 豆包包根有 `SKILL.md`、name = 技术标识、`metadata` 的 display_name／display_description／
+   icon 三件套齐全、且**顶层不得残留** slug/display_name/banner/tags/allowed-tools 扩展键。
+
+**check.ts 连带改动**：包内自检原先只认顶层 `version:` 与 `display_name:`，变体把二者放进
+metadata 后会静默跳过断言（假绿）。改为两种位置都认，并反向验证——把 metadata 版本改成
+1.5.9 后自检立刻报 2 项 FAIL（SKILL.md 版本 ≠ lib、CARD.md 版本 ≠ SKILL.md），确认未假绿。
+
+**验证**：豆包版包内 check FAIL 0 / smoke 45/45 / audit 70/70；千问版包内同样 FAIL 0 / 45/45 /
+70/70；WorkBuddy 主包 `name: 法律计算器大全` 未动、包内 FAIL 0；开发侧 check FAIL 0、dev-rules
+全过；YAML 用 PyYAML 实解双包 frontmatter，`metadata` 值全为字符串；SHA256SUMS 6/6、包结构抽查
+（豆包根含 SKILL.md、千问根只有 legal-calculator/）；体积：豆包 0.83 MiB、千问 0.84 MiB（上限
+10 MiB），解压 2.49 MiB（技能库上限 5 MiB）。
+
+**踩坑**：① 变体正文多出一个前导空行（`'---'` 行与 body 各自带换行），改为 `head + '\n\n' +
+body.replace(/^\n+/,'')` 后逐字节相同；② README 里写了圆圈数字 ①②③，撞上仓库禁用字符规则。

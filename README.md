@@ -129,13 +129,20 @@ skill/
 
 > **上传技能库选哪个**：`.skill` 或 `.skill.zip`（解压约 2.5 MiB）。`.zip` 是完整工程（解压约 7 MiB），导入接口对解压总量有 **5 MiB（5,242,880 B）** 上限，传它会报 `total unzip size exceeds 5242880`。
 >
-> **千问工作版（通义千问 Skill 平台）**：传 `-千问版.zip`。该平台要求 `SKILL.md` 的 `name` 只能是**小写字母、数字、连字符**（≤64 字符），且**压缩包顶层目录必须与 name 完全一致**；中文 `name` 会在预检阶段被判无效。变体包在出包时由 `maint/tools/build-release.mjs` 自动生成，**只把这一行 name 换成 `legal-calculator`**，其余 20 个文件与 `.skill` 逐字节相同——不是专版，真源仍是中文。
+> **豆包（豆包开放平台 Skills）**：传 `-豆包版.zip`。该平台的硬要求与我们原先的包有三处冲突——(1) `name` 只能 `a-z`／`0-9`／`-`（1—64 字符，首尾与连续连字符都不许），中文 `name` 直接判格式错误；(2) **`SKILL.md` 必须位于 ZIP 根目录**，我们原包套了一层 `legal-calculator/`，它找不到文件；(3) 展示信息必须写在 `metadata` 下（`display_name` ≤128、`display_description` ≤1024、`icon` 为相对路径如 `./assets/icon.png`，512×512 PNG／JPG ≤500 KB），我们原先的 `display_name`／`icon`／`banner` 都是顶层键，严格校验器会当作非法扩展键。
+>
+> **千问工作版（通义千问 Skill 平台）**：传 `-千问版.zip`。该平台要求 ASCII `name`，且**压缩包顶层目录必须与 name 完全一致**——所以它是唯一还带外层目录的包。
+>
+> 两个变体都由 `maint/tools/build-release.mjs` 出包时自动生成，**不是专版**：正文（`SKILL.md` 的 frontmatter 之后）、`assets/`、`lib/`、`scripts/`、`CARD.md` 等与 `.skill` 逐字节相同，唯一差异是 `SKILL.md` 的 frontmatter——`name` 换成技术标识 `legal-calculator`、展示信息搬进 `metadata`、去掉平台不认的顶层扩展键。真源仍是中文，WorkBuddy 侧行为不变。
+>
+> 若豆包的扁平包仍被拒（个别入口按「目录名 = name」判），改传 `-千问版.zip`——它的 frontmatter 与豆包版完全相同，只是把文件装进名为 `legal-calculator/` 的顶层目录，正好满足「目录名与 name 一致」。
 
 | 文件 | 内容 | 用途 |
 | --- | --- | --- |
 | `法律计算器大全_v1.6.0_20261120_(legal-calculator).skill` | `skill/` 全部内容（SKILL.md、CARD.md、VERSION.md、LICENSE.md、references/、assets/、scripts/、lib/） | **技能发布包（默认格式）/ 更新源**：解压即技能（自带 `lib/`，装到任意目录都能跑 CLI 与自检）；或作为 `version.ts --watch / --upgrade` 的更新源 |
 | `法律计算器大全_v1.6.0_20261120_(legal-calculator).skill.zip` | 与 `.skill` **逐字节相同**，仅扩展名不同 | **技能库上传用**：部分上传框只让选 `.zip`，选这个不会因「解压总量超 5 MiB」被拒 |
-| `法律计算器大全-千问版_v1.6.0_20261120_(legal-calculator).zip` | 与 `.skill` 同源，**仅 `SKILL.md` 的 `name` 由中文改为 `legal-calculator`**（顶层目录同名） | **千问工作版导入用**：该平台只认 ASCII 技能名，中文 `name` 会被预检拒绝；≤10 MB、解压约 2.5 MiB |
+| `法律计算器大全-豆包版_v1.6.0_20261120_(legal-calculator).zip` | 与 `.skill` 同源；`SKILL.md` **在压缩包根**，frontmatter 仅 `name`（ASCII）/ `description` / `license` / `metadata{display_name, display_description, version, author, icon}` | **豆包导入用**：中文 `name`、缺 `metadata`、`SKILL.md` 不在包根，三者任一都会报「上传的文件格式错误」 |
+| `法律计算器大全-千问版_v1.6.0_20261120_(legal-calculator).zip` | 同豆包版 frontmatter，但文件装进顶层目录 `legal-calculator/`（= `name`） | **千问导入用**（顶层目录须与 name 一致）；豆包扁平包被拒时也可改传此包 |
 | `法律计算器大全_v1.6.0_20261120_(legal-calculator).html` | **单文件网页版**（JS/CSS/xlsx 全内联，约 800KB） | **双击即用的离线完整版**：无需安装、无需部署，浏览器直接打开，45 个计算器与报告导出全部可用 |
 | `法律计算器大全_v1.6.0_20261120_(legal-calculator).zip` | 完整项目（`src/`、`skill/`、`dist/` 静态站点、`examples/`、配置与锁文件） | 源码交付 / 归档：`pnpm install` 后可运行网页与 CLI；`dist/` 可直接静态部署 |
 | `SHA256SUMS.txt` | 各包的 SHA-256 校验和 | 完整性核对 |

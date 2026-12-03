@@ -339,7 +339,11 @@ if (!DEV_MODE) {
   for (const r of miss) console.log(`✗ [FAIL] 包结构 — 缺少 ${r}；重出包请先跑 build-skill-bundles.mjs`);
 
   /* 版本一致性：SKILL.md frontmatter ＝ CARD.md 注册块 ＝ lib/version.mjs（bundle 派生物） */
-  const fmVer = (read('SKILL.md').match(/^version:\s*([\d.]+)/m) ?? [])[1] ?? '';
+  /* 平台变体包（豆包／千问）的 frontmatter 只保留开放规范认可的键，version 与 display_name
+     嵌在 metadata 下；两种位置都要认，否则变体包自检恒报「读不到版本」。 */
+  const pkgMd = read('SKILL.md');
+  const fmVer =
+    (pkgMd.match(/^version:\s*["']?([\d.]+)/m) ?? pkgMd.match(/^\s+version:\s*["']?([\d.]+)/m) ?? [])[1] ?? '';
   const cardVer = (read('CARD.md').match(/^version:\s*([\d.]+)/m) ?? [])[1] ?? '';
   const libVer = (read('lib/version.mjs').match(/VERSION = ['"]([^'"]+)['"]/) ?? [])[1] ?? '';
   let verFails = 0;
@@ -362,7 +366,8 @@ if (!DEV_MODE) {
   }
   /* 命名真源（DEV_SPEC「技能命名纪律」）：frontmatter display_name 必须等于中文产品名真源，
      防止包内文档改名漂移（12.3.4 的 display_name 分支在包内也兜住） */
-  const fmDisplay = (read('SKILL.md').match(/^display_name:\s*(.+)$/m) ?? [])[1]?.trim() ?? '';
+  const fmDisplay =
+    (pkgMd.match(/^display_name:\s*(.+)$/m) ?? pkgMd.match(/^\s+display_name:\s*(.+)$/m) ?? [])[1]?.trim() ?? '';
   if (fmDisplay && libVer && fmDisplay !== DISPLAY_NAME) {
     verFails++;
     console.log(`✗ [FAIL] 包内一致性 — SKILL.md display_name="${fmDisplay}" ≠ 中文显示名真源 "${DISPLAY_NAME}"`);

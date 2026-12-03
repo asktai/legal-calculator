@@ -9,9 +9,11 @@
  *   2. <产品>_v<版本>_<日期>_(<slug>).skill.zip   与 .skill 逐字节相同，供只认 .zip 的上传框
  *   3. <产品>_v<版本>_<日期>_(<slug>).zip         完整工程，白名单打包（开发者用，勿传技能库）
  *   4. <产品>_v<版本>_<日期>_(<slug>).html        单文件网页版（dist-single 原样）
- *   5. <产品>-千问版_v<版本>_<日期>_(<slug>).zip  千问工作版变体：只把 SKILL.md 的 name 改成 slug
+ *   5. <产品>-千问版_v<版本>_<日期>_(<slug>).zip  千问：顶层 <slug>/、name=slug
+ *   6. <产品>-豆包版_v<版本>_<日期>_(<slug>).zip  豆包：SKILL.md 在包根、metadata 三件套齐全
  *
- * 变体包不是专版：内容与 .skill 同源同字节，唯一差异是 frontmatter 的一行 name。
+ * 变体包不是专版：正文与 assets/lib/scripts 与 .skill 同源同字节，唯一差异是 SKILL.md 的
+ * frontmatter（name 改技术标识、展示信息搬进 metadata、去掉平台不认的顶层扩展键）。
  * 真源（skill/SKILL.md）保持中文 name，WorkBuddy 侧行为不变，也不维护第二套工程。
  *
  * 用法：node maint/tools/build-release.mjs
@@ -40,12 +42,56 @@ const DATE = pick('RELEASE_DATE').replace(/-/g, '');
 
 const base = `${PRODUCT}_v${VERSION}_${DATE}_(${SLUG})`;
 const qwenBase = `${PRODUCT}-千问版_v${VERSION}_${DATE}_(${SLUG})`;
+const doubaoBase = `${PRODUCT}-豆包版_v${VERSION}_${DATE}_(${SLUG})`;
 
 const kb = (n) => `${(n / 1024).toFixed(1)} KB`;
 const mib = (n) => `${(n / 1048576).toFixed(2)} MiB`;
 
 function sh(cmd, args, cwd) {
   execFileSync(cmd, args, { cwd, stdio: ['ignore', 'ignore', 'inherit'] });
+}
+
+/* 平台变体用的简介（豆包 metadata.display_description 必填；真源的 description 太长不适合展示位） */
+const SHORT_DESC =
+  '45 个法律计算器：诉讼费、律师费、保全费与担保费、利息违约金、劳动争议、税务与法务成本，可汇总为可导出报告。';
+
+/**
+ * 生成平台通用的最小 frontmatter。
+ * 真源 frontmatter 面向 WorkBuddy（顶层 display_name / slug / tags / icon / banner / allowed-tools），
+ * 豆包开放平台只认 name / description / metadata{display_name,display_description,icon}，
+ * 千问只认 ASCII name；顶层多余键在严格校验器下会被判「格式错误」。
+ * 这里只保留规范内的键，name 固定为技术标识，展示名放进 metadata——正文与其余文件逐字节不变。
+ */
+function compatSkillMd(raw) {
+  if (!raw.startsWith('---')) throw new Error('SKILL.md 未以 frontmatter 开头');
+  const end = raw.indexOf('\n---', 3);
+  if (end < 0) throw new Error('SKILL.md frontmatter 未闭合');
+  const fm = raw.slice(3, end);
+  const body = raw.slice(end + 4).replace(/^\n+/, ''); // 闭括号之后的正文，去掉前导空行
+  const get = (k) => (fm.match(new RegExp(`^${k}:\\s*(.+)$`, 'm')) ?? [])[1]?.trim() ?? '';
+  const desc = get('description');
+  const license = get('license');
+  if (!desc) throw new Error('SKILL.md frontmatter 缺少 description（平台必填）');
+  const head = [
+    '---',
+    `name: ${SLUG}`,
+    `description: ${desc}`,
+    ...(license ? [`license: ${license}`] : []),
+    'metadata:',
+    `  display_name: ${get('display_name') || PRODUCT}`,
+    `  display_description: ${SHORT_DESC}`,
+    `  version: "${VERSION}"`,
+    `  author: ${get('author') || ''}`,
+    '  icon: ./assets/icon.png',
+    '---',
+  ].join('\n');
+  return `${head}\n\n${body}`;
+}
+
+/** 打包目录内容到压缩包根部（不套一层目录）——豆包要求 SKILL.md 位于 ZIP 根 */
+function zipFlat(dir, outPath) {
+  if (fs.existsSync(outPath)) fs.unlinkSync(outPath);
+  sh('zip', ['-r', '-X', '-q', outPath, ...fs.readdirSync(dir)], dir);
 }
 
 /** 打包：把 srcParent/<dirName> 压成 outPath，压缩包顶层即 dirName */
@@ -76,6 +122,30 @@ function verifyVariant(zipPath, expectName) {
   const name = (md.match(/^name:\s*(.+)$/m) ?? [])[1]?.trim();
   if (name !== expectName) throw new Error(`变体包 SKILL.md 的 name 为「${name}」，应为 ${expectName}`);
   return { top, name };
+}
+
+/** 校验扁平包：SKILL.md 在包根、无外层目录、name=技术标识、metadata 三件套齐全（豆包要求） */
+function verifyFlat(zipPath, expectName) {
+  const entries = execFileSync('unzip', ['-Z1', zipPath], { encoding: 'utf8' })
+    .split('\n')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (!entries.includes('SKILL.md')) {
+    const tops = [...new Set(entries.map((p) => p.split('/')[0]))];
+    throw new Error(`扁平包根目录缺 SKILL.md（实际顶层：${tops.slice(0, 4).join(', ')}）`);
+  }
+  const md = execFileSync('unzip', ['-p', zipPath, 'SKILL.md'], { encoding: 'utf8' });
+  const fm = md.slice(0, md.indexOf('\n---', 3));
+  const name = (fm.match(/^name:\s*(.+)$/m) ?? [])[1]?.trim();
+  if (name !== expectName) throw new Error(`扁平包 name=${name}，应为 ${expectName}`);
+  for (const k of ['display_name', 'display_description', 'icon']) {
+    if (!new RegExp(`^\\s+${k}:\\s*\\S`, 'm').test(fm)) throw new Error(`扁平包 metadata 缺 ${k}（豆包必填）`);
+  }
+  const bad = ['slug', 'display_name', 'banner', 'tags', 'allowed-tools'].filter((k) =>
+    new RegExp(`^${k}:`, 'm').test(fm),
+  );
+  if (bad.length) throw new Error(`扁平包 frontmatter 仍有顶层扩展键：${bad.join('、')}`);
+  return { name };
 }
 
 fs.mkdirSync(REL, { recursive: true });
@@ -116,27 +186,34 @@ const htmlPath = path.join(REL, `${base}.html`);
 fs.copyFileSync(single, htmlPath);
 rows.push({ name: `${base}.html`, file: htmlPath, note: '单文件网页版' });
 
-/* 5) -千问版.zip —— 只改 name，其余同源 */
+/* 5) -千问版.zip —— 顶层目录 = 技能名（千问硬要求），frontmatter 只留规范字段 */
 const qStage = path.join(TMP, 'qwen');
 const qDir = path.join(qStage, SLUG);
 fs.cpSync(path.join(ROOT, 'skill'), qDir, { recursive: true });
-const qSkillMd = path.join(qDir, 'SKILL.md');
-const raw = fs.readFileSync(qSkillMd, 'utf8');
-const patched = raw.replace(/^name:.*$/m, `name: ${SLUG}`);
-if (patched === raw) throw new Error('变体包未改到 name 行，检查 SKILL.md frontmatter');
-fs.writeFileSync(qSkillMd, patched);
+const rawSkillMd = fs.readFileSync(path.join(qDir, 'SKILL.md'), 'utf8');
+fs.writeFileSync(path.join(qDir, 'SKILL.md'), compatSkillMd(rawSkillMd));
 const qwenZip = path.join(REL, `${qwenBase}.zip`);
 zipDir(qStage, SLUG, qwenZip);
-rows.push({ name: `${qwenBase}.zip`, file: qwenZip, note: `千问工作版（name: ${SLUG}）` });
+rows.push({ name: `${qwenBase}.zip`, file: qwenZip, note: `千问（顶层 ${SLUG}/ · name: ${SLUG}）` });
+
+/* 6) -豆包版.zip —— SKILL.md 位于压缩包根（豆包硬要求），其余文件同级平铺 */
+const dStage = path.join(TMP, 'doubao');
+fs.cpSync(path.join(ROOT, 'skill'), dStage, { recursive: true });
+fs.writeFileSync(path.join(dStage, 'SKILL.md'), compatSkillMd(rawSkillMd));
+const doubaoZip = path.join(REL, `${doubaoBase}.zip`);
+zipFlat(dStage, doubaoZip);
+rows.push({ name: `${doubaoBase}.zip`, file: doubaoZip, note: '豆包（SKILL.md 在包根 · metadata 齐全）' });
 
 /* ── 体积与合规自检 ── */
 const skillTotal = unzipTotal(skillPath);
 const qwenTotal = unzipTotal(qwenZip);
 const variant = verifyVariant(qwenZip, SLUG);
+const flat = verifyFlat(doubaoZip, SLUG);
 const limits = [
   { what: '技能库解压上限', limit: 5242880, got: skillTotal, unit: mib },
   { what: '千问 zip 包上限', limit: 10 * 1048576, got: fs.statSync(qwenZip).size, unit: mib },
   { what: '千问解压合规（无硬上限，仅记录）', limit: Infinity, got: qwenTotal, unit: mib },
+  { what: '豆包 zip 包上限（按 10 MiB 预留）', limit: 10 * 1048576, got: fs.statSync(doubaoZip).size, unit: mib },
 ];
 
 /* ── 校验和 ── */
@@ -154,7 +231,8 @@ for (const l of limits) {
   const cap = Number.isFinite(l.limit) ? l.limit.toLocaleString('en-US') : '—';
   console.log(`  ${mark} ${l.what}：${l.unit(l.got)}（上限 ${cap}）`);
 }
-console.log(`  OK   变体包结构：顶层 ${variant.top}/ · SKILL.md name=${variant.name}`);
+console.log(`  OK   千问包结构：顶层 ${variant.top}/ · SKILL.md name=${variant.name}`);
+console.log(`  OK   豆包包结构：SKILL.md 在包根 · name=${flat.name} · metadata 三件套齐全`);
 
 const over = limits.filter((l) => l.got > l.limit);
 if (over.length) {
