@@ -1557,3 +1557,37 @@ sha256 相同（`0a1d7d7c…`，33,304 B），另两份都是 1.6.0 定稿前的
 
 **必须说清的一点**：脚本清的是**本机落盘副本**，云端「个人技能库」里的就绪记录是另一层，
 本地删干净不等于云端腾出名字——真正解除 17416 要在客户端删除那条记录，或改传新名字的包。
+
+---
+
+**2026-12-03 ｜ 千问实测通过：重名结论成立，平台 name 统一为 `legal-calculator-suite`**
+
+用户回执：「`legal-calculator-suite.zip`、`legal-calculator-suite-n.zip` 在千问上可以成功安装」。
+
+**一次装成，三件事同时被证实**：
+
+1. `17416` 的病因就是重名——内容一字未改，只换 name 就通了；
+2. 包内容没问题——854 KB／解压 2.49 MiB／25—26 项／含 `lib/` 与 `scripts/`，全量可装；
+3. 千问对**扁平与套目录两种层级都接受**（原先以为它硬性要求「顶层目录 = name」，实测是"也接受"）。
+
+**决策：平台侧 name 统一为 `legal-calculator-suite`。** 理由不是它好听，而是它**已被证明能装**，
+且用户机器上已经装着这份——正式件沿用它，"已装的那份"与"以后发的新版"就是同一个身份，
+升级只走「删旧 → 传新」，不会每版多出一个名字，也不会再出现「探针能装、正式包不能装」。
+
+**改动** `maint/tools/build-release.mjs`：
+
+- 新增常量 `SKILL_NAME = 'legal-calculator-suite'`，只用于变体 frontmatter 的 `name` 与千问顶层目录；
+  `SLUG`（`legal-calculator`）继续管文件名第三段——交付标识要稳定，平台标识受占用约束会变，两者分开；
+- 变体 frontmatter 补顶层 `version`（原先只有 `metadata.version`），与已验证可装的探针包对齐；
+- `verifyVariant` / `verifyFlat` 的期望值从 `SLUG` 改为 `SKILL_NAME`。
+
+**验证**：重出 6 件；体积自检 5 项全 OK；千问包顶层 `legal-calculator-suite/`、`name` 同名；
+豆包扁平包 `name=legal-calculator-suite`、metadata 三件套齐全；两份变体经官方 `quick_validate.py`
+判 valid；豆包版包内 `check` FAIL 0、`smoke` 45/45；`SHA256SUMS.txt` 6 行且 `sha256sum -c` 6/6 OK；
+开发侧 `check` FAIL 0、`dev-rules` 全过。与用户已装那份相比，正文与全部资源逐字节相同，只有
+`display_description` 多一句"可汇总为可导出报告"。
+
+**文档**：README 资产表两行改写（千问版顶层目录、豆包版 name）、变体说明加「为什么平台名不叫
+legal-calculator」、`17416` 节加回执与三平台对照表；DEV_SPEC 第一行「现状」改为中文真源 + 平台变体名。
+
+**待回执**：WorkBuddy（中文 name）与豆包各一次实传结果。千问已可结案。

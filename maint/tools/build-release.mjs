@@ -44,6 +44,21 @@ const base = `${PRODUCT}_v${VERSION}_${DATE}_(${SLUG})`;
 const qwenBase = `${PRODUCT}-千问版_v${VERSION}_${DATE}_(${SLUG})`;
 const doubaoBase = `${PRODUCT}-豆包版_v${VERSION}_${DATE}_(${SLUG})`;
 
+/**
+ * 平台侧的技能标识（写进变体包 frontmatter 的 name）。
+ *
+ * 为什么不直接用 SLUG：平台把 name 当**全局唯一的技能身份**，同名再传会被拒
+ * （`17416: ready skill "X" cannot be overwritten by legacy latest`），而 zip 上传
+ * 只能新建、不能覆盖。本机历史上的 legal-calculator / legal-calculator-cn 都已占位，
+ * 2026-12-03 实测 `legal-calculator-suite` 在千问可装，故平台侧统一用它——
+ * 让「已经装上的那份」与「以后发的正式件」是同一个身份，升级只需删旧传新，
+ * 不会每版多出一个名字、也不会出现「探针能装、正式包不能装」。
+ *
+ * SLUG 仍然管文件名第三段与主包顶层目录（交付标识），两者刻意分开：
+ * name 受平台占用约束、会变；文件名标识要稳定、便于归档核对。
+ */
+const SKILL_NAME = 'legal-calculator-suite';
+
 const kb = (n) => `${(n / 1024).toFixed(1)} KB`;
 const mib = (n) => `${(n / 1048576).toFixed(2)} MiB`;
 
@@ -74,8 +89,9 @@ function compatSkillMd(raw) {
   if (!desc) throw new Error('SKILL.md frontmatter 缺少 description（平台必填）');
   const head = [
     '---',
-    `name: ${SLUG}`,
+    `name: ${SKILL_NAME}`,
     `description: ${desc}`,
+    `version: "${VERSION}"`,
     ...(license ? [`license: ${license}`] : []),
     'metadata:',
     `  display_name: ${get('display_name') || PRODUCT}`,
@@ -188,13 +204,13 @@ rows.push({ name: `${base}.html`, file: htmlPath, note: '单文件网页版' });
 
 /* 5) -千问版.zip —— 顶层目录 = 技能名（千问硬要求），frontmatter 只留规范字段 */
 const qStage = path.join(TMP, 'qwen');
-const qDir = path.join(qStage, SLUG);
+const qDir = path.join(qStage, SKILL_NAME);
 fs.cpSync(path.join(ROOT, 'skill'), qDir, { recursive: true });
 const rawSkillMd = fs.readFileSync(path.join(qDir, 'SKILL.md'), 'utf8');
 fs.writeFileSync(path.join(qDir, 'SKILL.md'), compatSkillMd(rawSkillMd));
 const qwenZip = path.join(REL, `${qwenBase}.zip`);
-zipDir(qStage, SLUG, qwenZip);
-rows.push({ name: `${qwenBase}.zip`, file: qwenZip, note: `千问（顶层 ${SLUG}/ · name: ${SLUG}）` });
+zipDir(qStage, SKILL_NAME, qwenZip);
+rows.push({ name: `${qwenBase}.zip`, file: qwenZip, note: `千问（顶层 ${SKILL_NAME}/ · name: ${SKILL_NAME}）` });
 
 /* 6) -豆包版.zip —— SKILL.md 位于压缩包根（豆包硬要求），其余文件同级平铺 */
 const dStage = path.join(TMP, 'doubao');
@@ -207,8 +223,8 @@ rows.push({ name: `${doubaoBase}.zip`, file: doubaoZip, note: '豆包（SKILL.md
 /* ── 体积与合规自检 ── */
 const skillTotal = unzipTotal(skillPath);
 const qwenTotal = unzipTotal(qwenZip);
-const variant = verifyVariant(qwenZip, SLUG);
-const flat = verifyFlat(doubaoZip, SLUG);
+const variant = verifyVariant(qwenZip, SKILL_NAME);
+const flat = verifyFlat(doubaoZip, SKILL_NAME);
 const limits = [
   { what: '技能库解压上限', limit: 5242880, got: skillTotal, unit: mib },
   { what: '千问 zip 包上限', limit: 10 * 1048576, got: fs.statSync(qwenZip).size, unit: mib },

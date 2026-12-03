@@ -9,7 +9,7 @@
 
 | 官方要求 | 本技能现状 | 状态 |
 | --- | --- | --- |
-| `SKILL.md` 必需，frontmatter 必含 `name` + `description` | `name: legal-calculator`；`description` 详列 45 个计算器触发场景 | ✅ |
+| `SKILL.md` 必需，frontmatter 必含 `name` + `description` | 真源 `name: 法律计算器大全`（中文，面板显示）；出包时平台变体替换为 `legal-calculator-suite`；`description` 详列 45 个计算器触发场景 | ✅ |
 | `description` 具体说明功能与使用场景 | 覆盖全部计算器名 + 报告导出场景，含触发词 | ✅ |
 | `scripts/` 放可执行代码 | cli / version / audit / check / smoke / core-loader / make-assets 共 7 个（`.ts` 6 ＋ `.py` 1；计数口径同 `version.ts`，不含 `.mjs` 打包脚本） | ✅ |
 | `assets/` 放输出用资源 | icon.png / icon-128.png / icon.svg / banner.png | ✅ |
