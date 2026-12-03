@@ -188,6 +188,24 @@ skill/
 说明「换名」这条也不成立，需查账号级技能库；1 过即装好，界面显示名仍是「法律计算器大全 · 一站式诉讼测算」
 （`name` 只是技术标识，不影响展示）。
 
+### 升级怎么走（每次发版都要过一次）
+
+因为 zip 上传不能覆盖同名技能，**「上传」只能新建、不能升级**。所以每次发版是：
+
+1. 技能库里删掉旧版（同名那条）——这是"卸载"，不是"覆盖"；
+2. 再上传新包。
+
+本机若留有多份同名落盘副本（历次导入的残留），先清掉再操作：
+
+```bash
+npx tsx maint/tools/clean-dupe-skills.ts          # 干跑，看会保留哪份、移出哪些
+npx tsx maint/tools/clean-dupe-skills.ts --apply  # 执行，移到 ../skills-archive-YYYYMMDD/
+```
+
+保留规则：同名组里优先留与 `skill/` **逐字节一致**的那份，都不一致时留 mtime 最新的；
+移出的是移动不是删除，`mv` 回去即可回滚。注意它只清本机落盘副本，**云端「个人技能库」里的
+同名记录仍需在客户端解除**——两者是不同的东西，本地删干净不等于云端腾出名字。
+
 这一套与正式发布件的差异只有三处：ASCII 文件名、ASCII 且全新的 `name`、frontmatter 只留
 `name`／`description`／`license`／`version` + `metadata{}`。正文、`lib/`、`scripts/`、`assets/`
 与正式包逐字节相同。生成命令：`node maint/tools/build-upload-set.mjs`（脚本内含名字唯一性断言，
