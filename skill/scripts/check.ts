@@ -376,7 +376,9 @@ if (!DEV_MODE) {
      千问工作版只接受小写字母／数字／连字符且不超过 64 字符，变体包在出包时只改这一行，
      其余文件与真源逐字节相同，故包内自检须放过 slug 形态，否则变体包恒报 FAIL。 */
   const fmName = (read('SKILL.md').match(/^name:\s*(.+)$/m) ?? [])[1]?.trim() ?? '';
-  const nameIsSlug = fmName === SLUG && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(fmName) && fmName.length <= 64;
+  /* 只要形态合法即可：平台变体为避开「技能名已被占用」，可能给 name 加后缀（如 -cn），
+     仍属同一技能，不应判 FAIL；开发侧断言依旧严格要求等于中文产品名。 */
+  const nameIsSlug = /^[a-z0-9]+(-[a-z0-9]+)*$/.test(fmName) && fmName.length <= 64;
   if (fmName && libVer && fmName !== PRODUCT_NAME && !nameIsSlug) {
     verFails++;
     console.log(`✗ [FAIL] 包内一致性 — SKILL.md name="${fmName}" 既非中文产品名 "${PRODUCT_NAME}"，也非技术标识 "${SLUG}"`);

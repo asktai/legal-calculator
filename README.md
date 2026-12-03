@@ -148,6 +148,25 @@ skill/
 | `SHA256SUMS.txt` | 各包的 SHA-256 校验和 | 完整性核对 |
 | `archive/` | **历史版本**（上一版及更早，产品名为「法务计算器大全」） | 存档留查，**不作分发**；包名与内容保持当时原样，不随改名追溯修改 |
 
+### 装不上时：四档探针定位
+
+平台上传属于客户端行为，沙箱里无法复现，所以把可疑变量拆成四个包（`release/upload/`，纯 ASCII 文件名），
+**按顺序各传一个，第一个失败的档位就是病因**：
+
+| 顺序 | 文件 | 体积 | 只测一件事 |
+| --- | --- | --- | --- |
+| 0 | `probe-min.zip` | 476 B | 平台通道与入口是否正常（只有 1 个 SKILL.md） |
+| 1 | `legal-calculator-cn-docs.zip` | 256 KB | 体积／文件数：无 `lib/`、无 `scripts/` |
+| 2 | `legal-calculator-cn-flat.zip` | 854 KB | 脚本与内核：`SKILL.md` 在包根 |
+| 3 | `legal-calculator-cn-wrapped.zip` | 856 KB | 目录层级：`<name>/SKILL.md`，目录名 = name |
+
+判定：0 失败说明问题不在包（换入口／查账号），与内容无关；0 过、1 失败说明卡体积；1 过、2 失败说明卡
+脚本或内核文件；2 过、3 失败说明平台要「扁平 + 目录」之外的第三种层级，把报错原文给我即可定位。
+
+这一套与正式发布件的差异只有三处：文件名改为 ASCII、`name` 改为 `legal-calculator-cn`（本机已存在
+`legal-calculator` 两份，避开「技能名已被占用」）、frontmatter 只留 `name`／`description`／`metadata`。
+正文、`lib/`、`scripts/`、`assets/` 与正式包逐字节相同。生成命令：`node maint/tools/build-upload-set.mjs`。
+
 ```bash
 # 重新出包（一条命令产出全部发布件并重写 SHA256SUMS）
 node maint/tools/build-release.mjs

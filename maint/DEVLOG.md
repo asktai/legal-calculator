@@ -1441,3 +1441,47 @@ metadata 后会静默跳过断言（假绿）。改为两种位置都认，并�
 
 **踩坑**：(1) 变体正文多出一个前导空行（`'---'` 行与 body 各自带换行），改为 `head + '\n\n' +
 body.replace(/^\n+/,'')` 后逐字节相同；(2) README 里写了圆圈数字（U+2460 起），撞上仓库禁用字符规则。
+
+**排障（2026-12-03）｜ 三平台都装不上：先证伪「包坏了」，再做四档探针**
+
+用户报「WorkBuddy 导入自己的计算器都失败，豆包版和千问版也是如此」。三个平台同时失败，
+先怀疑共性问题，逐项取证而不是继续改包：
+
+1. **官方校验器**（本机 `skill-creator` 自带 `quick_validate.py`，Anthropic 同源规则）：
+   主包 `name: 法律计算器大全` 被判 `should be hyphen-case`——**这是主包唯一的客观违规**；
+   豆包版、千问版均 `Skill is valid!`。
+2. **目录名是否必须等于 name**：统计本机 130 个已装技能，目录名 ≠ name 的有 **83 个**，
+   其中 23 个 `name` 是中文（含「眼镜选购评测助手」「深知公文写作」）——WorkBuddy 对中文
+   `name` 与目录名不一致都是宽容的，故「中文名」不是 WorkBuddy 的拦截点。
+3. **文件类型/体积是否被拦**：已装技能里存在 `.ts`、`.mjs`，甚至有 1 MB+ 单文件
+   （`mermaid.min.js`、`templates-b64.json`），我们 `lib/report.mjs` 1.59 MB 并非孤例。
+4. **本机已装我们两份**：`7d538b70…`（name=legal-calculator）与 `2700577a…`
+   （name=法律计算器大全），说明这个包**曾经被平台接受过**。
+
+结论：包本身没有能复现的硬缺陷，问题更可能在上传这一步的三个变量——**文件名含中文**
+（multipart 里的 filename 常见截断源）、**技能重名**（本机已有两份同名）、**层级判定**
+（扁平 vs 套目录，两种说法在网上互相矛盾，官方文档未写明）。
+
+**做法：不猜，做四档探针**（新增 `maint/tools/build-upload-set.mjs` → `release/upload/`）
+
+| 档 | 文件 | 体积 | 隔离的变量 |
+|---|---|---|---|
+| 0 | `probe-min.zip` | 476 B | 通道与入口（1 个 SKILL.md） |
+| 1 | `legal-calculator-cn-docs.zip` | 256 KB | 体积／文件数（无 lib/scripts） |
+| 2 | `legal-calculator-cn-flat.zip` | 854 KB | 脚本与内核（SKILL.md 在包根） |
+| 3 | `legal-calculator-cn-wrapped.zip` | 856 KB | 目录层级（`<name>/`，目录名=name） |
+
+三处刻意差异：ASCII 文件名、`name` 改 `legal-calculator-cn`（避重名）、frontmatter 只留
+`name`/`description`/`metadata`；正文与 `lib/`、`scripts/`、`assets/` 与正式包逐字节相同。
+
+**check.ts 连带**：包内 name 断言原为「中文产品名 或 固定 SLUG」，`-cn` 后缀会误判 FAIL；
+改为「中文产品名 或 任意 kebab-case（≤64）」，理由写进注释（为避重名加后缀仍属同一技能）。
+开发侧断言不动，仍严格要求等于中文产品名。
+
+**验证**：四档包 frontmatter 经 PyYAML 实解通过；docs/flat/wrapped 三包内 `check` FAIL 0、
+`smoke` 45/45、`audit` 70/70；两份（扁平/套目录）经官方 `quick_validate.py` 判 valid；
+正式包未动，主包内 `check` 仍 FAIL 0；`release/SHA256SUMS.txt` 6 行不变，
+探针另有 `release/upload/SHA256SUMS-upload.txt` 4 行。
+
+**待用户回执**：四档中第一个失败的档位就是病因。若第 0 档也失败，则与包无关（入口／账号），
+需报错原文再定位。
