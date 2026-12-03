@@ -257,7 +257,7 @@ function lineMd(l: CostLine, amount: number): string {
  * 要连 `**` 也不要（微信、短信、纯文本邮件），用 costSheetSimple。
  */
 export function costSheetMd(s: CostSheetInput): string {
-  const { total, ratio } = costRatio(s);
+  const { total } = costRatio(s);
   const cats = feeCategorySums([...s.first, ...s.second], s.amount);
   const firstSum = sumLines(s.first);
   const secondSum = sumLines(s.second);
