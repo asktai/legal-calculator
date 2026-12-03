@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
-import { REUSABLE_AMOUNT_KEYS } from '../core/types';
+import { caseAmountField } from '../core/types';
 import type { CalcValues } from '../core/types';
-import { getCalculator, defaultValues, CATEGORIES } from '../core/calculators';
+import { getCalculator, defaultValues, CATEGORIES, ALL_CALCULATORS } from '../core/calculators';
 import { CalcForm } from './CalcForm';
 import { ResultView } from './ResultView';
 import { copyText, metaRows } from '../core/report';
@@ -9,7 +9,9 @@ import { money } from '../core/format';
 import type { CalcOption } from '../core/types';
 import { compareOptions, mergeValues } from '../core/compare';
 import { CompareView, makeOption } from './CompareView';
-import { ProjectMeta, type ProjectMetaValue } from './ProjectMeta';
+import type { ProjectMetaValue } from './ProjectMeta';
+import { MetaFold } from './MetaFold';
+import { AmountBar } from './AmountBar';
 
 interface Props {
   calcId: string;
@@ -17,18 +19,18 @@ interface Props {
   onAddToReport: (calcId: string, values: CalcValues, meta: ProjectMetaValue) => void;
   reportCount: number;
   onOpenReport: () => void;
-  /** 上一个计算器填过的主金额（null 表示没有） */
+  /** 案件标的额（null 表示尚未设定） */
   sharedAmount: number | null;
-  /** 本页主金额被改动时回写给上层，供下一个计算器复用 */
+  /** 标的额被改动时回写给上层 */
   onAmountChange: (amount: number | null) => void;
   /** 把多方案测算结果加入报告 */
   onAddCompareToReport: (calcId: string, options: CalcOption[], meta: ProjectMetaValue) => void;
 }
 
-/** 本页承接复用值时落在哪个键上（没有可复用主金额的页面返回 null） */
-function sharedKeyOf(base: CalcValues): string | null {
-  return REUSABLE_AMOUNT_KEYS.find((k) => k in base) ?? null;
-}
+/** 参与共用案件标的额的计算器数量（顶部工具条要说明「几处同步」） */
+const SHARED_AMOUNT_CALC_COUNT = ALL_CALCULATORS.filter((d) =>
+  d.fields.some((f) => f.isCaseAmount),
+).length;
 
 const SHOW_BASIS_STORE = 'legal-calculator.show-basis';
 
@@ -46,11 +48,14 @@ function loadShowBasis(): boolean {
   }
 }
 
-/** 把复用的金额铺到本页：仅当本页确有该字段、且上层记着一个正数时才覆盖 */
-function withSharedAmount(base: CalcValues, amount: number | null): CalcValues {
-  const k = sharedKeyOf(base);
-  if (amount === null || k === null) return base;
-  return { ...base, [k]: amount };
+/**
+ * 把顶部工具条的标的额铺到本页。
+ * 仅当本页确有声明了 isCaseAmount 的字段时才覆盖——
+ * 否则那些与标的额无关的页面（法定期间推算、差旅费…）不受影响。
+ */
+function withSharedAmount(base: CalcValues, amount: number | null, key: string | null): CalcValues {
+  if (amount === null || key === null) return base;
+  return { ...base, [key]: amount };
 }
 
 export function CalcPage({
@@ -88,10 +93,33 @@ export function CalcPage({
     [def, options, sharedParams],
   );
 
-  const sharedKey = sharedKeyOf(base);
+  /** 本页声明的案件标的额字段（没有则 null） */
+  const amountField = def ? caseAmountField(def) : null;
+  const amountKey = amountField?.key ?? null;
+
+  /**
+   * 顶部工具条显示的标的额。
+   *
+   * 全局值优先；全局还没设定时，用本页该字段的默认值顶上——
+   * 否则会出现「顶部空着、表单里写着 100 万」的自相矛盾：
+   * 用户看到顶部空框会以为这页没有标的额，而页脚却按 100 万在算。
+   * 显示默认值不改变任何计算结果（values 本来就用这个默认值），
+   * 只是让两处说同一个数。
+   */
+  const effectiveAmount = useMemo(() => {
+    if (sharedAmount !== null) return sharedAmount;
+    if (amountKey === null) return null;
+    const n = Number(base[amountKey]);
+    return Number.isFinite(n) && n > 0 ? n : null;
+  }, [sharedAmount, amountKey, base]);
+
+  /** 全局值与本页填的值不一致时，说明当前显示的是顶部的数 */
   const carried =
-    sharedAmount !== null && sharedKey !== null && Number(base[sharedKey]) !== sharedAmount;
-  const values = useMemo(() => withSharedAmount(base, sharedAmount), [base, sharedAmount]);
+    sharedAmount !== null && amountKey !== null && Number(base[amountKey]) !== sharedAmount;
+  const values = useMemo(
+    () => withSharedAmount(base, sharedAmount, amountKey),
+    [base, sharedAmount, amountKey],
+  );
 
   const output = useMemo(() => {
     if (!def) return null;
@@ -172,6 +200,30 @@ export function CalcPage({
         </div>
       </div>
 
+      {/* 案件标的额：常驻顶部，全站共用一个数。
+          放在这里而不是表单里，是因为同一案件的受理费、律师费、诉讼成本总览
+          都要用这个数——填一次就够，不必每页再填一遍。
+
+          比对模式下不显示：那里每个方案可以有各自的标的额（比的就是差异），
+          顶上摆一个「全站共用」的数会让人以为它能管住各方案，实际管不住——
+          不如不出现。 */}
+      {!compare && (
+        <AmountBar
+          amount={effectiveAmount}
+          onChange={(next) => {
+            onAmountChange(next);
+            // 顶部改动也要落到本页字段上：本页 base 与顶部是两份状态，
+            // 不同步的话，用户在顶部改了数，表单里还是旧值，看不出生效。
+            if (next !== null && amountKey !== null) {
+              setBase((prev) => ({ ...prev, [amountKey]: next }));
+            }
+          }}
+          appliesHere={amountKey !== null}
+          fieldLabel={amountField?.label ?? null}
+          sharedCount={SHARED_AMOUNT_CALC_COUNT}
+        />
+      )}
+
       <div className="calc-layout">
         <div>
           {compare ? (
@@ -197,28 +249,19 @@ export function CalcPage({
               {output?.main.unit ? <i>{output.main.unit}</i> : null}
             </b>
           </div>
-          <div style={{ marginBottom: 16 }}>
-            {/* ProjectMeta 发的是增量 patch（如只带 {title}），必须与既有值合并——
-                直接传 setMeta 会被 React 当整体替换，填时间即清空名称／当事人／经办人 */}
-            <ProjectMeta
-              value={meta}
-              onChange={(patch) => setMeta((prev) => ({ ...prev, ...patch }))}
-              fallbackTitle={def.name}
-            />
-          </div>
           <CalcForm
             def={def}
             values={values}
             onChange={(k, v) => {
               setBase((prev) => ({ ...prev, [k]: v }));
-              if (k === sharedKey) {
+              if (k === amountKey) {
                 const n = Number(v);
                 onAmountChange(Number.isFinite(n) && n > 0 ? n : null);
               }
             }}
             onReset={() => {
               setBase(defaultValues(def));
-              if (sharedKey !== null) onAmountChange(null);
+              if (amountKey !== null) onAmountChange(null);
             }}
             amountCarried={carried}
             onResetSharedAmount={() => {
@@ -240,6 +283,15 @@ export function CalcPage({
               报告中心{reportCount > 0 ? `（${reportCount}）` : ''}
             </button>
           </div>
+
+          {/* 项目档案放到最后：它是写报告用的元信息，不是算这笔账的输入。
+              放在最前面会把「计算参数」整个挤到屏幕以下，首屏看不到任何
+              计算结果，看着就不像个计算器。默认折叠，需要写报告时再展开。 */}
+          <MetaFold
+            value={meta}
+            onChange={(patch) => setMeta((prev) => ({ ...prev, ...patch }))}
+            fallbackTitle={def.name}
+          />
           </>
           )}
 

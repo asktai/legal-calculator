@@ -49,10 +49,13 @@ export function CalcForm({ def, values, onChange, onReset, amountCarried, onRese
     }
 
     return (
-      <div className={f.emphasis ? 'field field-emphasis' : 'field'} key={f.key}>
+      <div
+        className={`field${f.emphasis ? ' field-emphasis' : ''}${f.isCaseAmount ? ' field-case-amount' : ''}`}
+        key={f.key}
+      >
         <label className="field-label">
           {f.label}
-          {f.emphasis && <span className="field-badge">主参数</span>}
+          {f.emphasis && !f.isCaseAmount && <span className="field-badge">主参数</span>}
         </label>
         {f.type === 'select' ? (
           <div className="field-control">
@@ -82,32 +85,45 @@ export function CalcForm({ def, values, onChange, onReset, amountCarried, onRese
           </div>
         )}
         {f.hint && <div className="field-hint">{f.hint}</div>}
-        {f.emphasis && f.type === 'money' && (
-          <div className="quick-amounts">
-            <span className="qa-label">试算</span>
-            {QUICK_AMOUNT_PRESETS.map((p) => {
-              const active = Number(val) === p.value;
-              return (
-                <button
-                  type="button"
-                  key={p.value}
-                  className={`qa-chip${active ? ' on' : ''}`}
-                  title={`按 ${p.label} 元试算，看结果落在哪个档位`}
-                  onClick={() => onChange(f.key, p.value)}
-                >
-                  {p.label}
-                </button>
-              );
-            })}
+        {/* 案件标的额已在页面顶部的工具条里常驻显示。
+            这里再摆一排红框 + 快捷档位是重复：同一个数出现两处、
+            两个地方都能改，用户会不知道以哪个为准。
+            所以这一项降级为普通字段 + 一行同步说明。 */}
+        {f.isCaseAmount ? (
+          <div className="field-sync">
+            {amountCarried ? (
+              <>
+                当前显示的是顶部「案件标的额」的值，本页各处测算都用它
+                {onResetSharedAmount && (
+                  <button type="button" onClick={onResetSharedAmount}>
+                    改用本计算器默认值
+                  </button>
+                )}
+              </>
+            ) : (
+              '与顶部「案件标的额」是同一个数 · 改这里，顶部及其他计算器同步更新'
+            )}
           </div>
-        )}
-        {f.emphasis && amountCarried && (
-          <div className="field-carry">
-            <span>已沿用上一个计算器填写的标的额，本页各处测算都用它</span>
-            <button type="button" onClick={onResetSharedAmount}>
-              改回默认值
-            </button>
-          </div>
+        ) : (
+          f.emphasis && f.type === 'money' && (
+            <div className="quick-amounts">
+              <span className="qa-label">试算</span>
+              {QUICK_AMOUNT_PRESETS.map((p) => {
+                const active = Number(val) === p.value;
+                return (
+                  <button
+                    type="button"
+                    key={p.value}
+                    className={`qa-chip${active ? ' on' : ''}`}
+                    title={`按 ${p.label} 元试算，看结果落在哪个档位`}
+                    onClick={() => onChange(f.key, p.value)}
+                  >
+                    {p.label}
+                  </button>
+                );
+              })}
+            </div>
+          )
         )}
       </div>
     );

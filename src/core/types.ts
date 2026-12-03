@@ -62,20 +62,33 @@ export interface FieldDef {
    * 不是给普通字段随便加重的样式开关。
    */
   emphasis?: boolean;
+  /**
+   * 该字段是否就是「本案的争议标的额」——即同一案件在受理费、律师费、
+   * 保全费、诉讼成本总览各页里反复出现的那一个数。
+   *
+   * 标了这个字段，本页就与顶部标的额工具条联动：工具条改一处，各页同步。
+   *
+   * 为什么不用键名去猜（早期版本按 ['amount','principal','value',...] 判断）：
+   * 键名不承载语义。'value' 在评估费里是「评估值」（金额，该共享），
+   * 在法定期间推算里是「期间长度 15」（天数，绝不该被当成钱）——
+   * 同一键名两种量纲，按名字猜必然串味，且错的时候不报错、只是算错。
+   * 所以改成由计算器作者显式声明，口径由人负责。
+   */
+  isCaseAmount?: boolean;
 }
 
 /**
- * 跨计算器复用的「主金额」键：争议标的额、本金、财产／知识产权争议金额、鉴定与评估标的。
- * 值在浏览器本地暂存，换计算器仍带着；不纳入保全财产数额、申请执行金额、月工资——
- * 口径各不相同，混用只会把数填错。
+ * 找出该计算器里承载「本案争议标的额」的字段。
+ *
+ * 判定依据是字段自报家门（FieldDef.isCaseAmount），不是键名——
+ * 详见 isCaseAmount 的注释：键名不承载语义，按名字猜会串味。
+ *
+ * 一个计算器最多只应有一个这样的字段；返回 null 表示本页与案件标的额无关
+ * （如法定期间推算、差旅费），此时顶部工具条不与之联动。
  */
-export const REUSABLE_AMOUNT_KEYS: readonly string[] = [
-  'amount',
-  'principal',
-  'propertyAmount',
-  'ipAmount',
-  'value',
-];
+export function caseAmountField(def: CalculatorDef): FieldDef | null {
+  return def.fields.find((f) => f.isCaseAmount) ?? null;
+}
 
 /**
  * 主金额的五个快捷档位（元）。

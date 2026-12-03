@@ -31,7 +31,7 @@ export const legalCostCalculators: CalculatorDef[] = [
     summary: '外部律师费、诉讼费与内部人力时间成本的完整归集',
     keywords: ['案件成本', '法务成本', '诉讼预算', '内部人力'],
     fields: [
-      { key: 'amount', label: '争议标的额', type: 'money', unit: '元', emphasis: true, defaultValue: 2000000 },
+      { key: 'amount', label: '争议标的额', type: 'money', unit: '元', emphasis: true, defaultValue: 2000000, isCaseAmount: true },
       { key: 'lawyerFee', label: '外部律师费', type: 'money', unit: '元', defaultValue: 150000 },
       { key: 'courtFee', label: '法院收取费用（受理费 + 保全费等）', type: 'money', unit: '元', defaultValue: 0, hint: '填 0 时按标的额自动测算受理费' },
       { key: 'arbitrationFee', label: '仲裁费（如走仲裁）', type: 'money', unit: '元', defaultValue: 0 },
@@ -136,7 +136,7 @@ export const legalCostCalculators: CalculatorDef[] = [
     summary: '固定费、计时、风险代理三种方案的场景化对比与盈亏平衡点',
     keywords: ['律师费比选', '风险代理', '计时收费', '计费方案'],
     fields: [
-      { key: 'amount', label: '争议标的额', type: 'money', unit: '元', emphasis: true, defaultValue: 3000000 },
+      { key: 'amount', label: '争议标的额', type: 'money', unit: '元', emphasis: true, defaultValue: 3000000, isCaseAmount: true },
       { key: 'fixedFee', label: '方案 A：固定费用', type: 'money', unit: '元', defaultValue: 200000 },
       { key: 'hours', label: '方案 B：预计工作小时', type: 'number', unit: '小时', defaultValue: 120 },
       { key: 'hourlyRate', label: '方案 B：小时费率', type: 'money', unit: '元/小时', defaultValue: 2500 },
@@ -266,7 +266,7 @@ export const legalCostCalculators: CalculatorDef[] = [
     summary: '诉讼、仲裁、调解三种路径的成本与周期综合对比',
     keywords: ['诉讼', '仲裁', '调解', '争议解决', '成本对比'],
     fields: [
-      { key: 'amount', label: '争议标的额', type: 'money', unit: '元', emphasis: true, defaultValue: 5000000 },
+      { key: 'amount', label: '争议标的额', type: 'money', unit: '元', emphasis: true, defaultValue: 5000000, isCaseAmount: true },
       { key: 'lawyerFee', label: '律师费（各路径大致相同）', type: 'money', unit: '元', defaultValue: 250000 },
       {
         key: 'litigationMonths',

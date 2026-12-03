@@ -3,7 +3,8 @@ import type { CalculatorDef, CalcOption, CalcValues } from '../core/types';
 import { compareOptions, diffText, isSharedField, differingKeys, mergeValues } from '../core/compare';
 import { defaultValues } from '../core/calculators';
 import { CalcForm } from './CalcForm';
-import { ProjectMeta, type ProjectMetaValue } from './ProjectMeta';
+import { MetaFold } from './MetaFold';
+import type { ProjectMetaValue } from './ProjectMeta';
 
 /** 新建一个空方案：除共用参数外，其余取计算器默认值 */
 export function makeOption(def: CalculatorDef, index: number, base?: CalcValues, seed?: CalcValues): CalcOption {
@@ -78,10 +79,6 @@ export function CompareView({ def, options, onChange, shared, onSharedChange, me
 
   return (
     <div>
-      <div style={{ marginBottom: 16 }}>
-        <ProjectMeta value={meta} onChange={onMetaChange} fallbackTitle={def.name} />
-      </div>
-
       {sharedFields.length > 0 && (
         <div className="panel" style={{ marginBottom: 16 }}>
           <div className="panel-head">
@@ -269,17 +266,20 @@ export function CompareView({ def, options, onChange, shared, onSharedChange, me
                 </table>
               </div>
 
-              <div className="field-hint" style={{ marginTop: 10 }}>
-                {diffs.length === 0
-                  ? '各方案参数完全相同，仅并列展示。改动某一方案的参数即可看到差异。'
-                  : `差异项：${diffs.map((d) => d.label).join('、')}——其余参数各方案相同（灰显）。`}
-                {!rm.comparable && options.length >= 2 && ' 主结果不是金额，只并列展示、不比较大小。'}
-                {rm.uniform && rm.comparable && ' 各方案结果相同，无差额可比。'}
-              </div>
+          <div className="field-hint" style={{ marginTop: 10 }}>
+            {diffs.length === 0
+              ? '各方案参数完全相同，仅并列展示。改动某一方案的参数即可看到差异。'
+              : `差异项：${diffs.map((d) => d.label).join('、')}——其余参数各方案相同（灰显）。`}
+            {!rm.comparable && options.length >= 2 && ' 主结果不是金额，只并列展示、不比较大小。'}
+            {rm.uniform && rm.comparable && ' 各方案结果相同，无差额可比。'}
+          </div>
             </>
           )}
         </div>
       </div>
+
+      {/* 项目档案：写报告用的元信息，放最后并默认折叠（同单一测算模式） */}
+      <MetaFold value={meta} onChange={onMetaChange} fallbackTitle={def.name} />
     </div>
   );
 }

@@ -58,6 +58,7 @@ export const litigationCalculators: CalculatorDef[] = [
         placeholder: '如 500000',
         hint: '以起诉状主张的金钱给付总额为准',
         shared: true,
+        isCaseAmount: true,
       },
       { key: 'half', label: '减半情形', type: 'select', options: HALF_OPTIONS, defaultValue: 'none' },
       {
@@ -759,6 +760,7 @@ export const litigationCalculators: CalculatorDef[] = [
         unit: '元',
         defaultValue: 1000000,
         visibleWhen: (v) => ['proportion', 'contingency'].includes(toStr(v.mode)),
+        isCaseAmount: true,
       },
       {
         key: 'rate',
@@ -910,7 +912,7 @@ export const litigationCalculators: CalculatorDef[] = [
     summary: '一次性汇总受理费、保全费与保全担保费、律师费与公告费、公证费、鉴定费、评估费等全部投入',
     keywords: ['诉讼成本', '总成本', '起诉预算', '公告费', '公证费', '鉴定费', '评估费'],
     fields: [
-      { key: 'amount', label: '争议标的额', type: 'money', unit: '元', emphasis: true, defaultValue: 2000000 },
+      { key: 'amount', label: '争议标的额', type: 'money', unit: '元', emphasis: true, defaultValue: 2000000, isCaseAmount: true },
       { key: 'lawyerFee', label: '律师费', type: 'money', unit: '元', defaultValue: 100000 },
       { key: 'preserve', label: '是否申请财产保全', type: 'switch', defaultValue: true },
       {

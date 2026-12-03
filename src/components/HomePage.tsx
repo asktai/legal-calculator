@@ -1,13 +1,19 @@
 import { CATEGORIES, ALL_CALCULATORS, getByCategory } from '../core/calculators';
 import { PRODUCT_NAME } from '../core/version';
+import { AmountBar } from './AmountBar';
 
 interface Props {
   onSelect: (id: string) => void;
   onReport: () => void;
   reportCount: number;
+  /** 案件标的额（全站共用） */
+  caseAmount: number | null;
+  onCaseAmountChange: (amount: number | null) => void;
+  /** 参与共用的计算器数量 */
+  sharedCount: number;
 }
 
-export function HomePage({ onSelect, onReport, reportCount }: Props) {
+export function HomePage({ onSelect, onReport, reportCount, caseAmount, onCaseAmountChange, sharedCount }: Props) {
   return (
     <div>
       <div className="hero">
@@ -35,6 +41,16 @@ export function HomePage({ onSelect, onReport, reportCount }: Props) {
           </div>
         </div>
       </div>
+
+      {/* 先填案件标的额，再挑计算器——同一案件的受理费、律师费、诉讼成本总览
+          都要用这个数。放在首页最显眼处，是「填一次、处处可用」的入口。 */}
+      <AmountBar
+        amount={caseAmount}
+        onChange={onCaseAmountChange}
+        appliesHere={false}
+        fieldLabel={null}
+        sharedCount={sharedCount}
+      />
 
       <div className="section-title">
         <h3>选择分类</h3>

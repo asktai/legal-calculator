@@ -689,6 +689,47 @@ select {
   color: var(--danger);
 }
 
+/* 案件标的额已升到页面顶部的工具条，这里不再是「主入口量」，
+   红色大框会让人以为这里出了错——降为普通字段 + 一行同步说明。
+   完整的降级样式写在下方 .field-emphasis 各子规则之后（须靠后写才生效）。 */
+.field-case-amount.field-emphasis {
+  margin: 2px 0 18px;
+  padding: 0;
+  border-left: none;
+  border-radius: 0;
+  background: transparent;
+}
+
+.field-case-amount.field-emphasis .field-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.field-sync {
+  margin-top: 5px;
+  font-size: 12px;
+  color: var(--text-3);
+  line-height: 1.5;
+}
+
+.field-sync button {
+  margin-left: 8px;
+  padding: 1px 8px;
+  font-size: 12px;
+  color: var(--primary);
+  background: #fff;
+  border: 1px solid var(--primary);
+  border-radius: 10px;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.field-sync button:hover {
+  background: var(--primary);
+  color: #fff;
+}
+
 .field-badge {
   display: inline-block;
   margin-left: 8px;
@@ -721,6 +762,30 @@ select {
   font-weight: 700;
   color: var(--danger);
   border-left-color: rgba(217, 45, 32, 0.3);
+}
+
+/* 案件标的额：顶部工具条已是主视觉，表单里这一项降为普通字段。
+   放在 .field-emphasis 全部子规则之后，靠后写赢同权重的红框规则。 */
+.field-case-amount.field-emphasis .field-control {
+  border: 1px solid var(--border-strong);
+  background: #fff;
+}
+
+.field-case-amount.field-emphasis .field-control:focus-within {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-soft);
+}
+
+.field-case-amount.field-emphasis .field-control input {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.field-case-amount.field-emphasis .field-unit {
+  font-weight: 500;
+  color: var(--text-3);
+  border-left-color: var(--border);
 }
 
 .field-carry {
@@ -829,6 +894,239 @@ select {
 .btn-primary:hover {
   background: var(--primary-hover);
   border-color: var(--primary-hover);
+}
+
+/* ── 顶部案件标的额工具条 ──
+   标的是全站共用的那一个数：常驻页面顶部，改一处各计算器跟着变。
+   不参与本页计算时整条压暗（applies 缺席），免得以为本页会用到它。 */
+.amount-bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+  padding: 14px 18px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+  position: sticky;
+  top: 0;
+  z-index: 8;
+}
+
+/* 首页的工具条是「入口」不是「本页参数」，不吸顶——
+   吸住会挡住下面的分类卡片，而且首页没什么需要滚动回看的东西。 */
+.main-inner > .amount-bar {
+  position: static;
+}
+
+/* 首页版：紫色描边，和 hero 呼应，一眼看出这是「先填这个」 */
+.main-inner > .amount-bar {
+  border-color: var(--primary);
+  background: linear-gradient(180deg, var(--primary-soft) 0%, var(--surface) 70%);
+  padding: 16px 20px;
+}
+
+.amount-bar.applies {
+  border-color: var(--primary);
+  background: linear-gradient(180deg, var(--primary-soft) 0%, var(--surface) 62%);
+}
+
+.amount-bar-main {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.amount-bar-label {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.amount-bar-label b {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.2px;
+  white-space: nowrap;
+}
+
+.amount-bar-label span {
+  font-size: 12px;
+  color: var(--text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.amount-bar.applies .amount-bar-label b {
+  color: var(--primary);
+}
+
+.amount-bar-input {
+  display: flex;
+  align-items: center;
+  border: 2px solid var(--primary);
+  border-radius: var(--radius-sm);
+  background: #fff;
+  overflow: hidden;
+  min-width: 190px;
+  flex: 0 1 260px;
+}
+
+.amount-bar-input:focus-within {
+  box-shadow: 0 0 0 3px var(--primary-soft);
+}
+
+.amount-bar-input input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  padding: 8px 12px;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--primary);
+  font-variant-numeric: tabular-nums;
+  background: transparent;
+}
+
+.amount-bar-input input::placeholder {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-3);
+}
+
+.amount-bar-unit {
+  padding: 0 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--primary);
+  border-left: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.amount-bar-presets {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.amount-bar-clear {
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text-3);
+  border-radius: 13px;
+  padding: 3px 10px;
+  font-size: 12px;
+  line-height: 1.5;
+  cursor: pointer;
+  font-family: inherit;
+  transition: all 0.14s;
+}
+
+.amount-bar-clear:hover {
+  border-color: var(--danger);
+  color: var(--danger);
+  background: var(--danger-soft);
+}
+
+.amount-bar-note {
+  flex-basis: 100%;
+  font-size: 12px;
+  color: var(--text-3);
+  border-top: 1px dashed var(--border);
+  padding-top: 9px;
+}
+
+@media (max-width: 860px) {
+  .amount-bar {
+    top: 60px;
+    padding: 12px 14px;
+    gap: 12px;
+  }
+
+  .amount-bar-input {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+}
+
+/* ── 项目档案折叠区（放在计算参数之后，非核心输入） ── */
+.meta-fold {
+  margin-top: 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.meta-fold > summary {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 13px 18px;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+
+.meta-fold > summary::-webkit-details-marker {
+  display: none;
+}
+
+.meta-fold > summary::before {
+  content: '▸';
+  color: var(--text-3);
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.meta-fold[open] > summary::before {
+  content: '▾';
+}
+
+.meta-fold > summary:hover {
+  background: var(--surface-2);
+}
+
+.meta-fold-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  flex-shrink: 0;
+}
+
+.meta-fold-hint {
+  font-size: 12px;
+  color: var(--text-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.meta-fold-body {
+  border-top: 1px solid var(--border);
+  padding: 14px;
+}
+
+.meta-fold-body .panel {
+  border: none;
+  box-shadow: none;
+  background: transparent;
+}
+
+.meta-fold-body .panel-head {
+  display: none;
+}
+
+.meta-fold-body .panel-body {
+  padding: 0;
 }
 
 /* ── 结果 ── */

@@ -5,15 +5,19 @@ import { HomePage } from './components/HomePage';
 import { CalcPage } from './components/CalcPage';
 import { ReportBuilder, makeReportItem } from './components/ReportBuilder';
 import type { ProjectMetaValue } from './components/ProjectMeta';
-import { REUSABLE_AMOUNT_KEYS } from './core/types';
 import { mergeValues } from './core/compare';
 import type { CalcOption, CalcValues } from './core/types';
 import type { ReportItem } from './core/report';
-import { ALL_CALCULATORS } from './core/calculators';
+import { ALL_CALCULATORS, getCalculator } from './core/calculators';
+
+/** 参与共用案件标的额的计算器数量 */
+const SHARED_AMOUNT_CALC_COUNT = ALL_CALCULATORS.filter((d) =>
+  d.fields.some((f) => f.isCaseAmount),
+).length;
 
 const SHARED_AMOUNT_STORE = 'legal-calculator.shared-amount';
 
-/** 读回上次填写的争议标的额；读不到或非正数即视为没有（0 元标的额没有复用意义） */
+/** 读回上次填写的案件标的额；读不到或非正数即视为没有（0 元标的额没有复用意义） */
 function loadSharedAmount(): number | null {
   try {
     const raw = localStorage.getItem(SHARED_AMOUNT_STORE);
@@ -30,7 +34,7 @@ export default function App() {
   const [route, setRoute] = useState<string | null>(null);
   const [reportItems, setReportItems] = useState<ReportItem[]>([]);
   const [menuOpen, setMenuOpen] = useState(false);
-  /** 争议标的额跨计算器复用：各计算器的标的额是同一个数，不必到一页填一遍 */
+  /** 案件标的额跨计算器复用：同一案件的受理费、律师费、诉讼成本总览用的是同一个数 */
   const [sharedAmount, setSharedAmount] = useState<number | null>(loadSharedAmount);
 
   useEffect(() => {
@@ -42,16 +46,18 @@ export default function App() {
     }
   }, [sharedAmount]);
 
-  const rememberAmount = (v: CalcValues) => {
-    const k = [...REUSABLE_AMOUNT_KEYS].find((key) => key in v);
-    if (!k) return;
-    const n = Number(v[k]);
+  /** 把该计算器里的案件标的额记下来，供其他计算器复用 */
+  const rememberAmount = (calcId: string, v: CalcValues) => {
+    const def = getCalculator(calcId);
+    const f = def?.fields.find((x) => x.isCaseAmount);
+    if (!f) return;
+    const n = Number(v[f.key]);
     if (Number.isFinite(n) && n > 0) setSharedAmount(n);
   };
 
   const addToReport = (calcId: string, values: CalcValues, meta: ProjectMetaValue) => {
     setReportItems((prev) => [...prev, makeReportItem(calcId, values, meta)]);
-    rememberAmount(values);
+    rememberAmount(calcId, values);
   };
 
   /** 多方案比对加入报告：一项里装多套参数，报告侧出对比表 */
@@ -66,7 +72,7 @@ export default function App() {
     // 标题落盘：报告项名称就写「X 方案比对」，列表里一眼认出这是比对项
     const name = `${def?.name ?? calcId}（${mergedOptions.length} 方案比对）`;
     setReportItems((prev) => [...prev, { ...base, title: name, options: mergedOptions }]);
-    if (options[0]) rememberAmount(options[0].values);
+    if (options[0]) rememberAmount(calcId, options[0].values);
   };
 
   return (
@@ -100,7 +106,14 @@ export default function App() {
 
         <div className="main-inner">
           {route === null && (
-            <HomePage onSelect={setRoute} onReport={() => setRoute('__report__')} reportCount={reportItems.length} />
+            <HomePage
+              onSelect={setRoute}
+              onReport={() => setRoute('__report__')}
+              reportCount={reportItems.length}
+              caseAmount={sharedAmount}
+              onCaseAmountChange={setSharedAmount}
+              sharedCount={SHARED_AMOUNT_CALC_COUNT}
+            />
           )}
           {route === '__report__' && (
             <ReportBuilder items={reportItems} onChange={setReportItems} onBack={() => setRoute(null)} />
