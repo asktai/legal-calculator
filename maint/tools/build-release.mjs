@@ -5,16 +5,14 @@
  * 一条命令产出 release/ 下的全部发布件，并重写 SHA256SUMS.txt。
  *
  * 产物（版本号／日期／产品名从 src/core/version.ts 读取，不硬编码）：
- *   1. <产品>_v<版本>_<日期>_(<slug>).skill       技能包，顶层 <slug>/
- *   2. <产品>_v<版本>_<日期>_(<slug>).skill.zip   与 .skill 逐字节相同，供只认 .zip 的上传框
- *   3. <产品>_v<版本>_<日期>_(<slug>).zip         完整工程，白名单打包（开发者用，勿传技能库）
- *   4. <产品>_v<版本>_<日期>_(<slug>).html        单文件网页版（dist-single 原样）
- *   5. <产品>-千问版_v<版本>_<日期>_(<slug>).zip  千问：顶层 <slug>/、name=slug
- *   6. <产品>-豆包版_v<版本>_<日期>_(<slug>).zip  豆包：SKILL.md 在包根、metadata 三件套齐全
+ *   1. <产品>_v<版本>_<日期>_(<slug>).skill    技能包，顶层 <slug>/，完整真源 frontmatter
+ *   2. <产品>_v<版本>_<日期>_(<slug>).zip      扁平通用包，SKILL.md 在包根（WorkBuddy/豆包/千问通吃）
+ *   3. <产品>_v<版本>_<日期>_(<slug>)-src.zip  完整工程源码（归档，勿传技能库）
+ *   4. <产品>_v<版本>_<日期>_(<slug>).html     单文件网页版（dist-single 原样）
  *
- * 变体包不是专版：正文与 assets/lib/scripts 与 .skill 同源同字节，唯一差异是 SKILL.md 的
- * frontmatter（name 改技术标识、展示信息搬进 metadata、去掉平台不认的顶层扩展键）。
- * 真源（skill/SKILL.md）保持中文 name，WorkBuddy 侧行为不变，也不维护第二套工程。
+ * 不再有平台专版。一个包同时满足两种显示：行内名 name 是 ASCII 技术标识（千问等按它显示英文），
+ * 顶层 display_name 是中文（WorkBuddy 面板按它显示中文）。同样的正文与 assets/lib/scripts，
+ * 不做第二套工程。
  *
  * 用法：node maint/tools/build-release.mjs
  * 前置：npm run build && SINGLE=1 npx vite build（需有 dist-single/index.html）
@@ -41,7 +39,6 @@ const SLUG = pick('SLUG');
 const DATE = pick('RELEASE_DATE').replace(/-/g, '');
 
 const base = `${PRODUCT}_v${VERSION}_${DATE}_(${SLUG})`;
-const qwenBase = `${PRODUCT}-千问版_v${VERSION}_${DATE}_(${SLUG})`;
 
 /**
  * 出包清单（2026-12-03 定版）：
@@ -49,10 +46,9 @@ const qwenBase = `${PRODUCT}-千问版_v${VERSION}_${DATE}_(${SLUG})`;
  *   <base>.zip              扁平通用包，SKILL.md 在包根，compat frontmatter —— WorkBuddy / 豆包 / 千问 都能装
  *   <base>-src.zip          完整工程源码 —— 归档，勿传技能库
  *   <base>.html             单文件网页版 —— 双击即用
- *   <qwenBase>.zip          千问版，顶层目录 = SLUG，compat frontmatter —— 千问要求「目录名 = name」
  *
- * 豆包不出专版：它的硬要求（SKILL.md 在包根、metadata 齐全、ASCII name）正是扁平 .zip 的形态，
- * 2026-12-03 实测可直接安装；少一个变体，就少一处"改了一处忘了另一处"。
+ * 豆包、千问都不出专版：它们的硬要求（SKILL.md 在包根、metadata 齐全、ASCII name）正是扁平 .zip
+ * 的形态，2026-12-03 用户在两平台实测均装成；少一个变体，就少一处"改了一处忘了另一处"。
  */
 
 const kb = (n) => `${(n / 1024).toFixed(1)} KB`;
@@ -121,24 +117,6 @@ function unzipTotal(zipPath) {
   return Number(last.trim().split(/\s+/)[0]) || 0;
 }
 
-/** 校验变体包：顶层目录名与 name 一致（千问要求）、且顶层 display_name 为中文（WorkBuddy 面板读取） */
-function verifyVariant(zipPath, expectName) {
-  /* -Z1 只列路径，每行一个，不受列宽对齐影响（-l 的 Name 列会因数值位数漂移） */
-  const entries = execFileSync('unzip', ['-Z1', zipPath], { encoding: 'utf8' })
-    .split('\n')
-    .map((s) => s.trim())
-    .filter(Boolean);
-  const tops = new Set(entries.map((p) => p.split('/')[0]));
-  if (tops.size !== 1) throw new Error(`变体包顶层目录应唯一，实际：${[...tops].join(', ')}`);
-  const [top] = [...tops];
-  if (top !== expectName) throw new Error(`变体包顶层目录 ${top} ≠ 技能名 ${expectName}`);
-  const md = execFileSync('unzip', ['-p', zipPath, `${top}/SKILL.md`], { encoding: 'utf8' });
-  const name = (md.match(/^name:\s*(.+)$/m) ?? [])[1]?.trim();
-  if (name !== expectName) throw new Error(`变体包 SKILL.md 的 name 为「${name}」，应为 ${expectName}`);
-  assertDisplayName(md, '变体包');
-  return { top, name };
-}
-
 /**
  * 顶层 display_name 必须是中文且与 metadata.display_name 一致。
  *
@@ -174,12 +152,12 @@ function verifyFlat(zipPath, expectName) {
   for (const k of ['display_name', 'display_description', 'icon']) {
     if (!new RegExp(`^\\s+${k}:\\s*\\S`, 'm').test(fm)) throw new Error(`扁平包 metadata 缺 ${k}（豆包必填）`);
   }
-  assertDisplayName(md, '扁平包');
+  const displayName = assertDisplayName(md, '扁平包');
   /* slug / banner / tags / allowed-tools 仍视为严格校验器可能拒收的扩展键；
      display_name 已改为白名单（WorkBuddy 面板靠它） */
   const bad = ['slug', 'banner', 'tags', 'allowed-tools'].filter((k) => new RegExp(`^${k}:`, 'm').test(fm));
   if (bad.length) throw new Error(`扁平包 frontmatter 仍有顶层扩展键：${bad.join('、')}`);
-  return { name };
+  return { name, displayName };
 }
 
 fs.mkdirSync(REL, { recursive: true });
@@ -224,28 +202,17 @@ const htmlPath = path.join(REL, `${base}.html`);
 fs.copyFileSync(single, htmlPath);
 rows.push({ name: `${base}.html`, file: htmlPath, note: '单文件网页版' });
 
-/* 5) -千问版.zip —— 顶层目录 = 技能名（千问硬要求），frontmatter 只留规范字段 */
-const qStage = path.join(TMP, 'qwen');
-const qDir = path.join(qStage, SLUG);
-fs.cpSync(path.join(ROOT, 'skill'), qDir, { recursive: true });
-fs.writeFileSync(path.join(qDir, 'SKILL.md'), compatSkillMd(rawSkillMd));
-const qwenZip = path.join(REL, `${qwenBase}.zip`);
-zipDir(qStage, SLUG, qwenZip);
-rows.push({ name: `${qwenBase}.zip`, file: qwenZip, note: `千问（顶层 ${SLUG}/ · name: ${SLUG}）` });
-
-/* 豆包不再出专版：第 2 件那个扁平 .zip 它直接能用（2026-12-03 实测），少一个变体少一处走样 */
+/* 豆包、千问都不再出专版：第 2 件那个扁平 .zip 它们直接能用（2026-12-03 用户实测两平台均装成），
+   少一个变体少一处走样。同一个包在 WorkBuddy 显示中文（读 display_name）、在千问显示英文（读 name）——
+   靠字段分工而不是靠拆包。 */
 
 /* ── 体积与合规自检 ── */
 const skillTotal = unzipTotal(skillPath);
 const flatTotal = unzipTotal(flatZip);
-const qwenTotal = unzipTotal(qwenZip);
-const variant = verifyVariant(qwenZip, SLUG);
 const flat = verifyFlat(flatZip, SLUG);
 const limits = [
   { what: '技能库解压上限（.skill）', limit: 5242880, got: skillTotal, unit: mib },
   { what: '技能库解压上限（.zip 通用包）', limit: 5242880, got: flatTotal, unit: mib },
-  { what: '千问 zip 包上限', limit: 10 * 1048576, got: fs.statSync(qwenZip).size, unit: mib },
-  { what: '千问解压合规（无硬上限，仅记录）', limit: Infinity, got: qwenTotal, unit: mib },
 ];
 
 /* ── 校验和 ── */
@@ -263,8 +230,8 @@ for (const l of limits) {
   const cap = Number.isFinite(l.limit) ? l.limit.toLocaleString('en-US') : '—';
   console.log(`  ${mark} ${l.what}：${l.unit(l.got)}（上限 ${cap}）`);
 }
-console.log(`  OK   千问包结构：顶层 ${variant.top}/ · SKILL.md name=${variant.name}`);
-console.log(`  OK   通用包结构：SKILL.md 在包根 · name=${flat.name} · metadata 三件套齐全`);
+console.log(`  OK   通用包结构：SKILL.md 在包根 · name=${flat.name}（千问显示此英文）`);
+console.log(`  OK   显示名双写：顶层 display_name=${flat.displayName}（WorkBuddy 显示此中文）`);
 
 const over = limits.filter((l) => l.got > l.limit);
 if (over.length) {

@@ -139,22 +139,28 @@ skill/
 > 中文名根本过不了那关。所以中文只能放在 `display_name`，这也解释了为什么改 `name` 不影响界面。
 >
 > 各平台的读取位置不同：WorkBuddy 读 **frontmatter 顶层** `display_name`，豆包／千问读
-> **`metadata.display_name`**。正式件三处都写：`.skill` 用完整真源（顶层有 `display_name`），
-> 扁平 `.zip` 与 `-千问版.zip` 顶层与 `metadata` **双写**同一串中文。出包脚本有硬断言——
-> 顶层缺 `display_name`、不含中文、或与 `metadata` 不一致，构建直接失败。
+> **`metadata.display_name`**。扁平 `.zip` 顶层与 `metadata` **双写**同一串中文，`.skill` 用完整
+> 真源（本身就有顶层 `display_name`）。出包脚本有硬断言——顶层缺 `display_name`、不含中文、
+> 或与 `metadata` 不一致，构建直接失败。
+>
+> **同一个包，两个平台显示不同语言**，这靠字段分工而不是靠拆包：
+> `name: legal-calculator-suite` 是 ASCII 技术标识（千问按它显示英文），
+> `display_name: 法律计算器大全 · 一站式诉讼测算` 是中文显示名（WorkBuddy 按它显示中文）。
+> 同一份 `SKILL.md` 同时写着这两个字段，所以**只出一个 zip 就够**，不再需要千问版。
 
-> **传哪个**：WorkBuddy 传 `.skill`（原生形态，含完整 frontmatter）；其余一律传扁平 `.zip`——
-> WorkBuddy、豆包、千问都认，解压 2.49 MiB，离技能库 5 MiB 上限还很远。千问若要严格满足
-> 「顶层目录名 = name」，改传 `-千问版.zip`。`-src.zip` 是源码归档（解压约 7 MiB），**不要传技能库**。
+> **传哪个**：**一个扁平 `.zip` 全平台通用**——WorkBuddy、豆包、千问都认，解压 2.49 MiB，
+> 离技能库 5 MiB 上限还很远。`.skill` 是 WorkBuddy 原生形态与更新源；`-src.zip` 是源码归档
+> （解压约 7 MiB），**不要传技能库**。
 >
 > **报 `17416 ... cannot be overwritten by legacy latest`**：不是包坏了，是**同名技能已存在**、
-> zip 上传不许覆盖。先在「个人技能库」删掉同名旧技能再传。详见下文「装不上时」一节。
+> zip 上传不许覆盖。两条路：在客户端删掉同名旧技能再传；或直接跑
+> `node maint/tools/install-local.mjs --apply` 走文件层安装（自动归档同名旧目录，一步到位，
+> 不经过上传通道）。详见下文「装不上时」一节。
 
 | 文件 | 形态 | 传哪里 |
 | --- | --- | --- |
 | `法律计算器大全_v1.6.0_20261120_(legal-calculator-suite).skill` | 顶层 `legal-calculator-suite/`，`skill/` 全部内容（SKILL.md、CARD.md、VERSION.md、LICENSE.md、references/、assets/、scripts/、lib/），**真源完整 frontmatter** | **WorkBuddy 技能包 / 更新源**：解压即技能，自带 `lib/`；也是 `version.ts --watch / --upgrade` 的输入 |
-| `法律计算器大全_v1.6.0_20261120_(legal-calculator-suite).zip` | **扁平**：`SKILL.md` 在包根；frontmatter 为 `name: legal-calculator-suite` / `display_name`（顶层，WorkBuddy 面板读它）/ `description` / `version` / `license` / `metadata{display_name, display_description, version, author, icon}`（豆包、千问读这里，与顶层同值） | **通用安装包**：WorkBuddy、豆包、千问都能装（豆包的硬要求正是这个形态，2026-12-03 实测通过） |
-| `法律计算器大全-千问版_v1.6.0_20261120_(legal-calculator-suite).zip` | 同上的 frontmatter，文件装进顶层目录 `legal-calculator-suite/`（= `name`） | **千问**：它要求「顶层目录名 = name」；扁平包被拒时也改传这个 |
+| `法律计算器大全_v1.6.0_20261120_(legal-calculator-suite).zip` | **扁平**：`SKILL.md` 在包根；frontmatter 为 `name: legal-calculator-suite` / `display_name`（顶层，WorkBuddy 面板读它）/ `description` / `version` / `license` / `metadata{display_name, display_description, version, author, icon}`（豆包、千问读这里，与顶层同值） | **通用安装包（只传这一个）**：WorkBuddy 显示中文、千问显示英文，豆包与千问均已实测可装 |
 | `法律计算器大全_v1.6.0_20261120_(legal-calculator-suite).html` | **单文件网页版**（JS/CSS/xlsx 全内联，约 800 KB） | **双击即用**：无需安装、无需部署，45 个计算器与报告导出全可用 |
 | `法律计算器大全_v1.6.0_20261120_(legal-calculator-suite)-src.zip` | 完整工程（`src/`、`skill/`、`dist/` 静态站点、`examples/`、配置与锁文件） | 源码交付 / 归档：`pnpm install` 后可跑网页与 CLI；**解压约 7 MiB，勿传技能库** |
 | `SHA256SUMS.txt` | 各包的 SHA-256 校验和 | 完整性核对 |
@@ -188,11 +194,13 @@ skill/
 于是处置定版：**平台侧 name 全线统一为 `legal-calculator-suite`**，中文只作 `display_name` 与包名第一段。
 你已装的那份与以后发的正式件是同一身份，升级走「删旧传新」，不会再多出第二种名字。
 
-| 场景 | 传哪个 | 前置动作 |
-| --- | --- | --- |
-| WorkBuddy | `…(legal-calculator-suite).skill` | 库里若有旧的中文同名技能，先删（那是最早的安装记录） |
-| 豆包 | `…(legal-calculator-suite).zip`（扁平） | 无，实测直接可装 |
-| 千问 | `…-千问版…zip`（顶层目录同名） | 库里若留着早期探针 `legal-calculator-suite-n`，先删 |
+| 场景 | 传哪个 | 显示名 | 前置动作 |
+| --- | --- | --- | --- |
+| WorkBuddy | 扁平 `.zip`（或 `.skill`） | **中文**「法律计算器大全 · 一站式诉讼测算」 | 库里已有同名 `legal-calculator-suite` 时先删，或改用 `install-local.mjs` |
+| 豆包 | 同一个扁平 `.zip` | 中文（读 `metadata.display_name`） | 无，实测直接可装 |
+| 千问 | 同一个扁平 `.zip` | **英文** `legal-calculator-suite`（读 `name`） | 无 |
+
+**只出一个 zip 就够**——中文名在 `display_name`、英文名在 `name`，同一份 `SKILL.md` 同时写着两者。
 
 `release/upload/` 只留一个 `probe-min2.zip`（471 B，name `lc-probe-min2`）——它回答唯一还值得问的
 问题：**这个入口／账号到底能不能导入任何技能**。能装 → 通道正常，问题在包或重名；也装不上 →
@@ -200,10 +208,19 @@ skill/
 
 ### 升级怎么走（每次发版都要过一次）
 
-因为 zip 上传不能覆盖同名技能，**「上传」只能新建、不能升级**。所以每次发版是：
+因为 zip 上传不能覆盖同名技能，**「上传」只能新建、不能升级**。两条路，选一条：
 
-1. 技能库里删掉旧版（同名那条）——这是"卸载"，不是"覆盖"；
-2. 再上传新包。
+**A. 走文件层（推荐，一步到位）**：直接解压到技能目录，跳过上传通道，同名旧目录自动归档。
+
+```bash
+node maint/tools/install-local.mjs           # 干跑：显示会归档哪些同名旧副本、装到哪里
+node maint/tools/install-local.mjs --apply   # 执行
+```
+
+它做三件事：解压 `release/` 的扁平 `.zip` → 把同名旧目录移到 `~/.codebuddy/skills-archive-YYYYMMDD/`
+→ 装到 `~/.codebuddy/skills/<name>/` 并回读校验。归档是移动不是删除，可回滚。
+
+**B. 走客户端上传**：先在技能库里删掉旧版（同名那条，是"卸载"不是"覆盖"），再上传新包。
 
 本机若留有多份同名落盘副本（历次导入的残留），先清掉再操作：
 

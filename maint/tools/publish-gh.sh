@@ -20,7 +20,6 @@ TAG="v$VER"
 # 技能标识真源：src/core/version.ts 的 SLUG（2026-12-03 起 legal-calculator-suite）
 SLUG=$(grep -oP "SLUG = '\K[^']+" "$WORK/src/core/version.ts")
 BASE="${PRODUCT}_v${VER}_${DATE}_(${SLUG})"
-QWEN="${PRODUCT}-千问版_v${VER}_${DATE}_(${SLUG})"
 ASCII="${SLUG}_v${VER}_${DATE}"
 STAGE=/tmp/publish-gh-$VER
 UA='legal-calculator-release'
@@ -29,7 +28,7 @@ CID="${IDE_EDITOR_SERVER_GITHUB_CLIENT_ID:-}"
 cd "$WORK" || exit 1
 
 # ── 前置自检 ──
-for f in "${BASE}.skill" "${BASE}.zip" "${BASE}.html" "${BASE}-src.zip" "${QWEN}.zip"; do
+for f in "${BASE}.skill" "${BASE}.zip" "${BASE}.html" "${BASE}-src.zip"; do
   [ -f "release/${f}" ] || { echo "MISSING release/${f}"; exit 10; }
 done
 git rev-parse -q --verify "refs/tags/$TAG" > /dev/null || { echo "MISSING tag $TAG"; exit 11; }
@@ -86,7 +85,6 @@ cp "release/${BASE}.skill"   "$STAGE/${ASCII}.skill"
 cp "release/${BASE}.zip"     "$STAGE/${ASCII}.zip"
 cp "release/${BASE}.html"    "$STAGE/${ASCII}.html"
 cp "release/${BASE}-src.zip" "$STAGE/${ASCII}-src.zip"
-cp "release/${QWEN}.zip"     "$STAGE/${ASCII}-qwen.zip"
 
 # ── Release ──
 NOTES="release/RELEASE_NOTES-${TAG}.md"
@@ -96,7 +94,7 @@ GH_TOKEN="$TOKEN" gh release create "$TAG" \
   --title "${TAG}（${DATE:0:4}-${DATE:4:2}-${DATE:6:2}）诉讼成本测算单定稿" \
   --notes-file "$NOTES" \
   "$STAGE/${ASCII}.skill" "$STAGE/${ASCII}.zip" "$STAGE/${ASCII}.html" \
-  "$STAGE/${ASCII}-src.zip" "$STAGE/${ASCII}-qwen.zip" > /tmp/release-gh.log 2>&1
+  "$STAGE/${ASCII}-src.zip" > /tmp/release-gh.log 2>&1
 rc=$?
 echo "RELEASE=$rc"; tail -8 /tmp/release-gh.log
 [ "$rc" -eq 0 ] && echo "OK https://github.com/${REPO}/releases/tag/${TAG}"

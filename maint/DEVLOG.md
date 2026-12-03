@@ -1682,3 +1682,41 @@ zip 版——zip 格式通用性好」。
 
 **README** 补「界面显示的中文名从哪来」一节，写清两处读取位置与双写的原因，避免以后有人
 把 `display_name` 当冗余删掉。
+
+---
+
+**2026-12-03 ｜ 一个包通吃：WorkBuddy 显示中文、千问显示英文，取消千问专版**
+
+用户要求：「同一个包，在 WorkBuddy 中显示中文名，在千问中显示英文名」。
+
+**这不是矛盾，是字段分工。** 一份 `SKILL.md` 同时写两个名字：
+
+| 字段 | 值 | 谁读它 |
+|---|---|---|
+| `name` | `legal-calculator-suite` | 千问（按技术标识显示英文） |
+| `display_name` | 法律计算器大全 · 一站式诉讼测算 | WorkBuddy 面板（显示中文） |
+
+于是**千问专版没有存在意义**——它与通用扁平包的差别只是「套一层目录」，而用户已实测
+扁平包在千问能装。发布件由 5 件降为 4 件：`.skill` / `.zip`（扁平通用）/ `.html` / `-src.zip`。
+
+**WorkBuddy 装不上的真正原因**（比"专版"重要得多）：技能库里 `legal-calculator-suite`
+有 **2 份同名**（`22ea2e12-…` 11:05 导入的那份 + 手工放的 `legal-calculator/`），另外还有
+`2700577a`（法律计算器大全）、`7d538b70`（legal-calculator）、`8190a7c0`（suite-n 探针）三份旧副本。
+zip 导入只能新建不能覆盖，所以每次传都被 `17416` 拦住——包里一个字都没错。
+
+**新增** `maint/tools/install-local.mjs`：走文件层安装，绕开上传通道。
+解压 `release/` 的扁平包 → 同名旧目录移到 `~/.codebuddy/skills-archive-YYYYMMDD/` →
+装到 `~/.codebuddy/skills/<name>/` → 回读 name 校验。默认干跑，`--apply` 才动。
+
+**本机已执行**：归档 5 份旧副本（2 份同名 suite + 3 份旧名/探针），装入一份新版
+（21 文件，与包内逐字节一致）。技能库里「计算器」类现在只有一条：
+`legal-calculator-suite` → 面板显示「法律计算器大全 · 一站式诉讼测算」。回滚：
+把归档目录里的子目录 `mv` 回 `~/.codebuddy/skills/` 即可。
+
+**验证**：四件重出；`quick_validate.py` 判 `Skill is valid!`；包内 `check` FAIL 0、
+`smoke` 45/45、`audit` 70/70；开发侧 `check` FAIL 0（2 项数据时效 WARN 照旧）、
+`dev-rules` 全过；`SHA256SUMS.txt` 4 行 `sha256sum -c` 4/4 OK；
+安装后实测 `preservation-fee 1000 万 → 5,000.00`、`cost-sheet 42.09 万 → 50,475.24（11.99%）`。
+
+**踩坑**：`install-local.mjs` 第一版遍历 skills 目录时对断链软链
+（`tencent-docs-routing`）调 `statSync` 抛 ENOENT，改用 `{ throwIfNoEntry: false }` 跳过。

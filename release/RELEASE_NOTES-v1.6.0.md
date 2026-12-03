@@ -39,14 +39,17 @@
 | 文件 | 说明 |
 |---|---|
 | `legal-calculator-suite_v1.6.0_20261120.skill` | 技能包（顶层 `legal-calculator-suite/`，解压约 2.5 MiB）——WorkBuddy 用这个 |
-| `legal-calculator-suite_v1.6.0_20261120.zip` | **通用安装包**（扁平，`SKILL.md` 在包根）——WorkBuddy／豆包／千问都能装 |
+| `legal-calculator-suite_v1.6.0_20261120.zip` | **通用安装包（只传这一个）**（扁平，`SKILL.md` 在包根）——WorkBuddy／豆包／千问都能装 |
 | `legal-calculator-suite_v1.6.0_20261120.html` | 自包含单文件网页版（离线可用） |
 | `legal-calculator-suite_v1.6.0_20261120-src.zip` | 完整工程源码（含 src / dist / examples / skill，解压约 7 MiB，**不要**传技能库） |
-| `legal-calculator-suite_v1.6.0_20261120-qwen.zip` | **千问版**：frontmatter 同通用包，文件装进顶层目录 `legal-calculator-suite/`（该平台要求顶层目录名 = name） |
 
 > 2026-12-03 起平台 `name` 全线统一为 `legal-calculator-suite`：平台按 `name` 判重名，
-> zip 上传只能新建、不能覆盖，同名再传会报 `17416`。中文「法律计算器大全」保留在
-> `display_name` 与包名第一段，界面显示不变。
+> zip 上传只能新建、不能覆盖，同名再传会报 `17416`——升级请用
+> `node maint/tools/install-local.mjs --apply`（文件层安装，自动归档同名旧目录）。
+>
+> **同一个包，两个平台显示不同语言**：`display_name` 是中文「法律计算器大全 · 一站式诉讼测算」
+> （WorkBuddy 面板读它），`name` 是 ASCII 的 `legal-calculator-suite`（千问读它，显示英文）。
+> 一份 `SKILL.md` 同时写着两者，所以不再需要平台专版。
 
 校验值见 Release 正文末尾与仓库 `release/SHA256SUMS.txt`。
 
