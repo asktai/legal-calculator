@@ -151,6 +151,12 @@ function checkAnchors(): void {
   const fmSlug = skillFm?.[1].match(/^slug:\s*(\S+)/m)?.[1] ?? '';
   if (fmSlug !== SKILL_ID)
     fail('skill/SKILL.md frontmatter', `slug=${fmSlug}，应为技术 ID ${SKILL_ID}（version.ts SLUG）`);
+
+  /* CLI 参数解析回归守卫：曾只认 `--k=v`，写成 `--k v` 时值被当成布尔 true，
+   * 金额字段收到 'true' 后静默算成 0（`preservation-fee --amount 10000000` 出 0.00）。
+   * 这类"不报错的错答案"比报错危险，用旧写法的指纹把它钉住。 */
+  if (/eq < 0 \? 'true'/.test(read('skill/scripts/cli.ts')))
+    fail('skill/scripts/cli.ts', '出现旧的「只认 --k=v」参数解析写法：`--k v` 会被当成 true，金额会静默算成 0');
   else if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(fmSlug))
     fail('skill/SKILL.md frontmatter', `slug=${fmSlug} 不是 kebab-case（小写字母数字、连字符分隔）`);
 

@@ -24,8 +24,14 @@
 **踩坑**：一度以为病因是体积／脚本／目录层级，造了四档探针逐个排除，结果四个包共用一个 name，
 第一个装成之后全被同一守卫挡住——探针自己把自己堵死。教训：**一包一名，且都不能是库里已有的名**。
 
+**顺带修复**：CLI 的 `--k v` 空格写法此前被解析成布尔 `true`，金额字段收到 `'true'` 后
+**不报错地算成 0**（`preservation-fee --amount 10000000` 输出 0.00）。现两种写法等价，
+并在 `check.ts` 加了指纹守卫，旧写法重现即 FAIL。
+
 **验证**：五件重出；`quick_validate.py` 对扁平包与千问版均判 valid；包内 `check` FAIL 0、
-`smoke` 45/45、`audit` 70/70；HTML 外链脚本 0；`SHA256SUMS.txt` 5 行 `sha256sum -c` 全 OK。
+`smoke` 45/45、`audit` 70/70；HTML 外链脚本 0；`SHA256SUMS.txt` 5 行 `sha256sum -c` 全 OK；
+空格写法实测：`preservation-fee --amount 10000000` → 保全财产数额 10,000,000.00、
+`cost-sheet --amount 420935.30 --insurance-rate 2.5` → 50,475.24（11.99%）。
 
 ---
 

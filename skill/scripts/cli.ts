@@ -724,6 +724,34 @@ async function main(): Promise<void> {
     return i >= 0 ? arg[i + 1] : undefined;
   };
 
+  /**
+   * 收集 `--k=v` 与 `--k v` 两种写法。此前只认等号形式，写成空格时值被当成 `'true'`：
+   * 金额字段收到 'true' → 解析成 NaN/0，**不报错地算出 0**，比报错更危险
+   * （`preservation-fee --amount 10000000` 会静默输出 0.00）。
+   * 这里统一按「下一个 token 不以 -- 开头就当作值」处理，两种写法结果一致。
+   */
+  const collectFlags = (args: string[]): Record<string, string> => {
+    const out: Record<string, string> = {};
+    for (let i = 0; i < args.length; i += 1) {
+      const a = args[i];
+      if (!a.startsWith('--')) continue;
+      const body = a.slice(2);
+      const eq = body.indexOf('=');
+      if (eq >= 0) {
+        out[body.slice(0, eq)] = body.slice(eq + 1);
+        continue;
+      }
+      const next = args[i + 1];
+      if (next !== undefined && !next.startsWith('--')) {
+        out[body] = next;
+        i += 1;
+      } else {
+        out[body] = 'true';
+      }
+    }
+    return out;
+  };
+
   if (arg[0] === '--report') {
     const jsonPath = pick('report') ?? arg[1];
     await runReport(jsonPath, pick('format') ?? 'md', pick('out'));
@@ -732,29 +760,13 @@ async function main(): Promise<void> {
 
   /* cost-sheet 子命令：一页 A4 诉讼成本测算单（费用缺项可空） */
   if (arg[0] === 'cost-sheet') {
-    const flags: Record<string, string> = {};
-    for (const a of arg.slice(1)) {
-      if (!a.startsWith('--')) continue;
-      const body = a.slice(2);
-      const eq = body.indexOf('=');
-      const key = eq < 0 ? body : body.slice(0, eq);
-      if (key === 'format' || key === 'out') continue;
-      flags[key] = eq < 0 ? 'true' : body.slice(eq + 1);
-    }
+    const flags = collectFlags(arg.slice(1));
     runCostSheet(flags, pick('format') ?? 'md,png', pick('out'));
     return;
   }
 
   const id = arg[0];
-  const flags: Record<string, string> = {};
-  for (const a of arg.slice(1)) {
-    if (!a.startsWith('--')) continue;
-    const body = a.slice(2);
-    const eq = body.indexOf('=');
-    if (eq < 0) flags[body] = 'true';
-    else flags[body.slice(0, eq)] = body.slice(eq + 1);
-  }
-  runOne(id, flags);
+  runOne(id, collectFlags(arg.slice(1)));
 }
 
 main().catch((e) => {

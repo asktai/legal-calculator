@@ -1624,3 +1624,20 @@ zip 版——zip 格式通用性好」。
 
 **注意**：本机 `~/.codebuddy/skills/legal-calculator/` 那份仍是中文 name（旧包），
 与新版 `name` 不一致；重装新版时会生成 `legal-calculator-suite` 目录，旧的按需删除。
+
+---
+
+**2026-12-03 ｜ 顺带修掉一个「静默算 0」的 CLI 缺陷**
+
+改包时顺手验证成品包，发现 `cli.ts preservation-fee --amount 10000000` 输出 **保全财产数额 0.00**，
+而 `--amount=10000000` 正常。原因：两个子命令的参数收集都只认 `--k=v`，写成 `--k v` 时值取不到，
+被填成字符串 `'true'`；金额解析对 `'true'` 返回 0，**不报错**。
+
+这比抛错危险得多——文档示例一直用 `--amount=` 所以没暴露，但使用者手打空格是常态。
+修法：抽出 `collectFlags()`，`--k=v` 与 `--k v` 等价（下一个 token 不以 `--` 开头即视为值），
+两处调用点统一改用它。并在 `check.ts` 加指纹守卫：`skill/scripts/cli.ts` 里若再出现
+`eq < 0 ? 'true'` 这种旧写法就 FAIL，避免回归。
+
+**验证**：`preservation-fee --amount 10000000` → 10,000,000.00 元／分段累计 50,520.00；
+`cost-sheet --amount 420935.30 --insurance-rate 2.5` → 总计 50,475.24、占比 11.99%、PNG 1800×2546 一页 A4；
+包内 `smoke` 45/45、`check` FAIL 0；五件重出、SHA 5/5、dev-rules 全过。
