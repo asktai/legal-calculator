@@ -36,6 +36,20 @@ if (!process.argv.includes('--no-bundles')) {
   console.log('');
 }
 
+/* ── 再重建网页版 ──
+ * `dist/` 与 `dist-single/` 是 vite 的产物，不在 git 里（.gitignore），所以每次出包都得现建。
+ * 漏这一步的后果很具体：v1.8.0 的包发出去，网页版却还是两周前 v1.7.0 的页面——
+ * 侧栏版本号写着 V1.7.6，用户拿到的包和打开的页面对不上，还以为是 bug。
+ * 网页版跟版本号绑定，必须跟着源码走。`--no-web` 可跳过（调试用）。 */
+if (!process.argv.includes('--no-web')) {
+  console.log('重建网页版（dist / dist-single）…');
+  const vite = path.join(ROOT, 'node_modules/.bin/vite');
+  if (!fs.existsSync(vite)) throw new Error('缺少 node_modules，先 npm install');
+  execFileSync(vite, ['build'], { cwd: ROOT, stdio: 'inherit', env: { ...process.env, SINGLE: '' } });
+  execFileSync(vite, ['build'], { cwd: ROOT, stdio: 'inherit', env: { ...process.env, SINGLE: '1' } });
+  console.log('');
+}
+
 /* ── 版本常量：正则解析，避免为读四个字符串而引 TS 运行时 ── */
 const verSrc = fs.readFileSync(path.join(ROOT, 'src/core/version.ts'), 'utf8');
 const pick = (key) => {
