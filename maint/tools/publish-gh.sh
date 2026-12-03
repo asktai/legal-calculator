@@ -45,7 +45,7 @@ if [ "$TOKEN" = "--device" ] || [ -z "$TOKEN" ]; then
   resp=$(curl --http1.1 -m 15 --retry 4 --retry-delay 2 --retry-all-errors -sS \
            -X POST https://github.com/login/device/code \
            -H "Accept: application/json" -H "User-Agent: $UA" \
-           -d "client_id=$CID" -d "scope=repo") || exit 14
+           -d "client_id=$CID" -d "scope=repo workflow") || exit 14
   device=$(printf '%s' "$resp" | python3 -c 'import sys,json;print(json.load(sys.stdin)["device_code"])')
   code=$(printf '%s' "$resp" | python3 -c 'import sys,json;print(json.load(sys.stdin)["user_code"])')
   iv=$(printf '%s' "$resp" | python3 -c 'import sys,json;print(json.load(sys.stdin).get("interval",5))')
