@@ -150,7 +150,9 @@ export function buildCostSheet(flags: Record<string, string>, date: string): Cos
             : lawyerAuto.rule.status === 'guide'
               ? `${lawyerAuto.province}省行业指导价分段累计，最低 ${money(lawyerAuto.rule.min)} 元`
               : `${lawyerAuto.province}省已放开为市场调节价，参照原指导价分段累计`
-          : '未收录该省现行标准，按全国通行水平参考档分段累计';
+          : lawyerAuto.province
+            ? `未收录${lawyerAuto.province}省现行标准，按全国通行水平参考档分段累计`
+            : '未提供管辖地，按全国通行水平参考档分段累计';
 
   const first: CostLine[] = [
     { label: '法院诉讼费（案件受理费）', value: courtFee, hint: courtFeeV === undefined ? '按普通程序全额计，简易程序、调解或撤诉结案可减半' : undefined },
