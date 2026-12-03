@@ -54,7 +54,56 @@ const {
 
 const arg = process.argv.slice(2);
 
+/**
+ * 使用者帮助（唤醒词 `？` `?` `help` `帮助` `说明` 与 `--help` 都走这里）
+ *
+ * 与 `printHelpFull()` 的分工：这里是**人话**——能算什么、要给我什么、怎么问、怎么导出；
+ * 参数细节收在 `--help=full`。此前唤醒词直接打印整张参数表，使用者说「帮助」
+ * 看到的是一屏 `--format` / `--out` 开关，等于让他先学命令再提问。
+ * 完整说明另见包内 `HELP.md`（同一份内容的可读版本）。
+ */
 function printHelp(): void {
+  const cats = CATEGORIES.map((c) => {
+    const n = ALL_CALCULATORS.filter((x) => x.category === c.id).length;
+    return `  ${pad(`${c.name}（${n}）`, 18)}${c.desc}`;
+  }).join('\n');
+
+  console.log(`${VERSION_LINE} · 共 ${ALL_CALCULATORS.length} 个计算器 / ${CATEGORIES.length} 大类
+
+说一句话就能算，结果带分步明细、法律依据与实务提示。
+
+【能算什么】
+${cats}
+
+【要给我什么】缺了会追问；能按默认值算的，会在结果里写明用了什么默认值
+  金额  标的额 / 本金 / 欠款 / 月薪
+  时间  起算日、截止日，或「至今」
+  期间  工作年限、入职离职日、伤残等级（1—10 级）、竞业限制月数
+  地区  律师费、差旅、社保基数的地方标准
+  程序  简易 / 普通、一审 / 二审、小额诉讼
+
+【怎么问】照抄就能用
+  100 万标的的买卖合同纠纷，一审受理费多少？走简易程序能省多少？
+  申请保全 500 万，保函 2.5‰/年、保 1 年，保全费加担保费一共多少？
+  月薪 2 万、2019 年 3 月入职，月底被违法辞退，2N 能主张多少？
+  本金 300 万、日万分之五，从 2025-01-01 拖到今天，违约金多少？会被调减吗？
+
+【命令行】
+  --list                列出全部计算器（含 id 与一句话说明）
+  --search <关键词>      按关键词找，如 --search 违约金
+  <id> --参数=值         直接算，如 civil-fee --amount=1000000
+  --report <json>       汇总报告；--format md|word|excel|html|pdf|png|txt 可逗号多选
+
+【导出】Markdown · Word · Excel · HTML · PDF · 纯文本 · PNG 长图
+
+完整说明：HELP.md        参数细节：--help=full
+
+「升包」不是唤醒词——它查更新并安装新版：升包 [源] [--apply]
+`);
+}
+
+/** 完整参数手册：`--help=full`（给需要精确开关的人；唤醒词不走这里） */
+function printHelpFull(): void {
   console.log(`${VERSION_LINE} · 共 ${ALL_CALCULATORS.length} 个计算器
 
 用法：
@@ -757,6 +806,12 @@ async function main(): Promise<void> {
   const UPGRADE_WORDS = ['升包', '升级', 'update'];
   if (arg[0] && UPGRADE_WORDS.includes(arg[0].toLowerCase())) {
     runUpgrade(arg.slice(1));
+    return;
+  }
+  /* 完整参数表要先判：`--help=full` 是独立字符串，不会被下面的 `--help` 命中，
+     但两个分支必须分开放，否则参数细节会跟着唤醒词一起打印出来 */
+  if (arg.includes('--help=full') || arg.includes('--help-full') || arg.includes('-H')) {
+    printHelpFull();
     return;
   }
   if (!arg.length || arg.includes('--help') || arg.includes('-h') || (arg[0] && HELP_WORDS.includes(arg[0].toLowerCase()))) {

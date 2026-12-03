@@ -122,6 +122,16 @@ function checkAnchors(): void {
     });
   }
 
+  /* lib/version.mjs 是出包桩（由 SKILL.md 生成）。开发侧也必须比：
+   * 升了版本没重建桩，包内自检会 FAIL——但那时包已经发出去了。
+   * 这个缺口真实发生过：bump 完直接 build-release，打出「SKILL.md 1.7.1 + lib 1.7.0」。 */
+  const libVerTxt = read('skill/lib/version.mjs');
+  if (libVerTxt) {
+    const lv = (libVerTxt.match(/VERSION = ['"]([^'"]+)['"]/) ?? [])[1] ?? '';
+    if (lv !== VERSION)
+      fail('skill/lib/version.mjs', `VERSION=${lv}，应为 ${VERSION}（出包桩是旧版，跑 build-skill-bundles.mjs）`);
+  }
+
   // package.json 单独判定
   try {
     const pkg = JSON.parse(read('package.json')) as { version?: string; license?: string };
@@ -182,6 +192,34 @@ function checkAnchors(): void {
     fail('skill/scripts/cli.ts', '缺少 HELP_WORDS 唤醒词分支：「帮助」「说明」「？」会被当成计算器 id 报未知');
   if (!/UPGRADE_WORDS/.test(cliSrc) || !/function runUpgrade/.test(cliSrc))
     fail('skill/scripts/cli.ts', '「升包」缺 runUpgrade 动作分支：要么被当成计算器 id，要么退化成只打印帮助');
+  /* 帮助说明（HELP.md）：说「帮助」时要有一份**完整**东西可给，而不是只有摘要。
+   * 校验四件事：文件在、七大类齐、45 个计算器 id 逐个登记、唤醒词与「升包」的区别写明。
+   * 最后一条最容易漏：新增计算器忘了写进帮助，使用者按分类找却找不到——
+   * 这种缺口不报错，只是「帮助里没有」，所以必须机器比。 */
+  const helpMd = read('skill/HELP.md');
+  if (!helpMd) {
+    fail('skill/HELP.md', '缺少完整帮助说明：唤醒词只能复述摘要，45 个计算器的清单与示例无处可看');
+  } else {
+    for (const cat of ['诉讼费用', '利息与违约金', '劳动争议', '时效与期限', '税务', '差旅费用', '法务成本']) {
+      if (!helpMd.includes(cat)) fail('skill/HELP.md', `缺少分类「${cat}」`);
+    }
+    for (const w of ['？', '?', 'help', '帮助', '说明']) {
+      if (!helpMd.includes('`' + w + '`')) fail('skill/HELP.md', `唤醒词「${w}」未在帮助说明中登记`);
+    }
+    if (!helpMd.includes('不是唤醒词'))
+      fail('skill/HELP.md', '未写明「升包不是唤醒词」：说「帮助」时容易把它一起当成帮助别名');
+    try {
+      const CAL = loadFirst<typeof import('../../src/core/calculators')>(CORE_CANDIDATES('calculators'));
+      const missing = CAL.ALL_CALCULATORS.filter((c) => !helpMd.includes('`' + c.id + '`')).map((c) => c.id);
+      if (missing.length)
+        fail('skill/HELP.md', `${missing.length} 个计算器未登记进帮助：${missing.slice(0, 5).join('、')}${missing.length > 5 ? ' …' : ''}`);
+    } catch {
+      /* 计算器注册表不可用时跳过（其余项已能覆盖帮助的基本完整性） */
+    }
+  }
+  if (!/function printHelpFull/.test(cliSrc) || !/--help=full/.test(cliSrc))
+    fail('skill/scripts/cli.ts', '缺少 `--help=full` 参数手册分支：唤醒词只出摘要，需要精确开关时无处可查');
+
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(fmSlug))
     fail('skill/SKILL.md frontmatter', `slug=${fmSlug} 不是 kebab-case（小写字母数字、连字符分隔）`);
 
@@ -417,7 +455,7 @@ if (!DEV_MODE) {
   BASE = PKG; // 装包后所有相对路径以技能包根为基准（ROOT 在安装位置指向包外，会误报"全都缺"）
   console.log(`包内自检 · 当前版本 v${VERSION}（安装形态，无 src/）\n`);
   const have = (rel: string): boolean => fs.existsSync(path.join(BASE, rel));
-  const must = ['SKILL.md', 'CARD.md', 'VERSION.md', 'LICENSE.md', 'references/DEV_SPEC.md', 'lib/calculators.mjs', 'lib/report.mjs', 'lib/version.mjs'];
+  const must = ['SKILL.md', 'CARD.md', 'VERSION.md', 'HELP.md', 'LICENSE.md', 'references/DEV_SPEC.md', 'lib/calculators.mjs', 'lib/report.mjs', 'lib/version.mjs'];
   const miss = must.filter((r) => !have(r));
   for (const r of miss) console.log(`✗ [FAIL] 包结构 — 缺少 ${r}；重出包请先跑 build-skill-bundles.mjs`);
 

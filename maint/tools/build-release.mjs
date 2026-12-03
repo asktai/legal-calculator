@@ -26,6 +26,16 @@ const ROOT = path.resolve(import.meta.dirname, '../..');
 const REL = path.join(ROOT, 'release');
 const TMP = path.join(ROOT, '.buildstage');
 
+/* ── 先重建 lib/ 派生物 ──
+ * `lib/version.mjs` 自 SKILL.md 生成、`lib/*.mjs` 自 src/core 打包。漏这一步会打出
+ * 「SKILL.md 1.7.1 + lib/version.mjs 1.7.0」的包，装上去包内自检才报错——包已经发出去了。
+ * 出包即重建，别让人记着先跑哪个。`--no-bundles` 可跳过（调试用）。 */
+if (!process.argv.includes('--no-bundles')) {
+  console.log('重建 lib/ 派生物…');
+  execFileSync('node', [path.join(ROOT, 'skill/scripts/build-skill-bundles.mjs')], { stdio: 'inherit' });
+  console.log('');
+}
+
 /* ── 版本常量：正则解析，避免为读四个字符串而引 TS 运行时 ── */
 const verSrc = fs.readFileSync(path.join(ROOT, 'src/core/version.ts'), 'utf8');
 const pick = (key) => {
