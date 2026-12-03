@@ -58,6 +58,9 @@ export interface LawyerFeeRule {
   base?: number;
   /** 该省特殊性说明，会出现在结果备注里 */
   note?: string;
+  /** 效力瑕疵（文件有效期已过、续期待核等）。会随口径一起印到单子上——
+   *  只写在代码注释里，看单子的人就不知道这个数凭什么是「现行」标准 */
+  caveat?: string;
   /** 复核期 YYYY-MM，过期 check.ts 会 WARN */
   review: string;
 }
@@ -197,6 +200,7 @@ export const PROVINCE_RULES: LawyerFeeRule[] = [
     min: 2500,
     base: 2750,
     note: '基础服务费 2,500—3,000 元取中值；1—10 万 6%—9%、10—50 万 5%—6%、50—100 万 4%—5%、100—500 万 3%—4%，500 万以上原文由双方协商，本表按 2.5% 参照；文件有效期至 2022-05-31，2022 年后是否续期或以行业标准替代待核',
+    caveat: '原文有效期至 2022-05-31，续期情况待核，签约前请向当地律协或律所核实',
     review: '2027-03',
   },
   {
@@ -546,7 +550,9 @@ export function lawyerFee(amount: number, jurisdiction?: string): LawyerFeeResul
           : rule.status === 'guide'
             ? `${province}省行业指导价/市场调节价参考标准（${rule.doc}）分段累计`
             : `${province}省已实行市场调节价，参照放开前指导价（${rule.doc}）分段累计`;
-      return { fee, level: 'province', rule, basis, province };
+      /* 效力瑕疵随口径一起出：一个说不清「现在还作不作数」的政府指导价，
+         比一个明说是参考档的数字更容易被当事人问住 */
+      return { fee, level: 'province', rule, basis: rule.caveat ? `${basis}；${rule.caveat}` : basis, province };
     }
   }
   return {

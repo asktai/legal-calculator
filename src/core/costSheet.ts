@@ -258,6 +258,10 @@ function lineMd(l: CostLine, amount: number): string {
  */
 export function costSheetMd(s: CostSheetInput): string {
   const { total, ratio } = costRatio(s);
+  const cats = feeCategorySums([...s.first, ...s.second], s.amount);
+  const firstSum = sumLines(s.first);
+  const secondSum = sumLines(s.second);
+  const pct = (v: number) => (s.amount > 0 ? `，占比 ${percent((v / s.amount) * 100)}%` : '');
   const L: string[] = [];
   L.push(`【诉讼成本测算单】${s.title}`);
   L.push('');
@@ -269,23 +273,18 @@ export function costSheetMd(s: CostSheetInput): string {
     `涉案标的金额：${money(s.amount)} 元（本金 ${s.principal === null ? '—' : money(s.principal)}；利息 ${s.interest === null ? '—' : money(s.interest)}）`,
   );
   L.push('');
-  L.push('◆ 一审费用');
-  for (const l of s.first) L.push(lineMd(l, s.amount));
-  const firstSum = sumLines(s.first);
-  L.push(
-    `★ 一审合计费用：**${money(firstSum)} 元${s.amount > 0 ? `，占比 ${percent((firstSum / s.amount) * 100)}%` : ''}**（多数案件到一审即结，此项为主要支出）`,
-  );
-  L.push('');
-  L.push('◆ 二审费用（若有）');
-  for (const l of s.second) L.push(lineMd(l, s.amount));
-  const secondSum = sumLines(s.second);
-  L.push(`◆ 二审小计：${money(secondSum)} 元${s.amount > 0 ? `，占比 ${percent((secondSum / s.amount) * 100)}%` : ''}`);
-  L.push('');
-  const cats = feeCategorySums([...s.first, ...s.second], s.amount);
+  /* 合计在前：读单子的人第一眼要的是「一共多少钱」，再往下才关心花在哪。
+     三级合计的顺序写死为 一审 + 二审 → 一审 → 一审明细 → 二审 → 二审明细，
+     与 HTML 版一致；改顺序时两边一起改。 */
   L.push(`◆ 合计诉讼费用：${cats.court.v === null ? '—' : `${money(cats.court.v)} 元${s.amount > 0 ? `，占比 ${cats.court.pct}` : ''}`}（法院诉讼费 + 财产保全费 + 保全保险费，一审 + 二审）`);
   L.push(`◆ 合计律师费用：${cats.lawyer.v === null ? '—' : `${money(cats.lawyer.v)} 元${s.amount > 0 ? `，占比 ${cats.lawyer.pct}` : ''}`}（一审 + 二审律师费）`);
+  L.push(`★ 一审 + 二审合计：**${money(total)} 元${pct(total)}**（二审发生时的全案成本）`);
   L.push('');
-  L.push(`◆ 总计：${money(total)} 元；诉讼成本占比：${percent(ratio * 100)}%`);
+  L.push(`◆ 一审合计：${money(firstSum)} 元${pct(firstSum)}（多数案件到一审即结，此项为主要支出）`);
+  for (const l of s.first) L.push(lineMd(l, s.amount));
+  L.push('');
+  L.push(`◆ 二审合计：${money(secondSum)} 元${pct(secondSum)}（若有；未发生则不计）`);
+  for (const l of s.second) L.push(lineMd(l, s.amount));
   if (s.notes) {
     L.push('');
     L.push(`备注：${s.notes}`);
@@ -376,7 +375,7 @@ function feeTable(
   amount: number,
   title: string,
   subtotal: number,
-  opts: { subtotalLabel?: string; highlight?: boolean; scale?: number } = {},
+  opts: { subtotalLabel?: string; highlight?: boolean; scale?: number; subtotalFirst?: boolean } = {},
 ): string {
   const scale = opts.scale ?? 1;
   const rows = lines.map((l) => feeRow2(l, amount, scale)).join('');
@@ -389,6 +388,9 @@ function feeTable(
   const labelCell = `<td style="${st({ padding: subPad, background: hl ? CS.accentBg : 'transparent', fontSize: hl ? '13px' : '11.5px', fontWeight: 800, color: hl ? CS.accent : CS.text, borderTop: topBorder, borderBottom: bottomBorder })}">${esc(opts.subtotalLabel ?? '小计')}</td>`;
   const valueCell = `<td style="${st({ padding: subPad, background: hl ? CS.accentBg : 'transparent', fontSize: hl ? '15px' : '11.5px', fontWeight: 800, color: hl ? CS.accent : CS.text, textAlign: 'right', borderTop: topBorder, borderBottom: bottomBorder, whiteSpace: 'nowrap' })}">${esc(money(subtotal))}</td>`;
   const pctCell = `<td style="${st({ padding: subPad, background: hl ? CS.accentBg : 'transparent', fontSize: hl ? '12.5px' : '11.5px', fontWeight: 700, textAlign: 'right', color: hl ? CS.accent : CS.text2, borderTop: topBorder, borderBottom: bottomBorder, whiteSpace: 'nowrap' })}">${esc(amount > 0 ? `${percent((subtotal / amount) * 100)}%` : '—')}</td>`;
+  /* 合计行放表首（subtotalFirst）：先给这一审级一共多少，再往下看花在哪。
+     放表尾时读者要滚到最后才知道总数，与「三级合计」的读法相反。 */
+  const subRow = `<tr>${labelCell}${valueCell}${pctCell}</tr>`;
   return `<table style="${st({
     width: '100%',
     borderCollapse: 'collapse',
@@ -400,8 +402,9 @@ function feeTable(
       <th style="${st({ padding: `${Math.round(6 * scale)}px ${Math.round(8 * scale)}px`, background: CS.head, fontSize: `${(10.5 * scale).toFixed(1)}px`, color: CS.text2, textAlign: 'right', fontWeight: 600, borderBottom: `1px solid ${CS.border}` })}">金额（元）</th>
       <th style="${st({ padding: `${Math.round(6 * scale)}px ${Math.round(8 * scale)}px`, background: CS.head, fontSize: `${(10.5 * scale).toFixed(1)}px`, color: CS.text2, textAlign: 'right', fontWeight: 600, borderBottom: `1px solid ${CS.border}`, width: '14%' })}">占标的比</th>
     </tr>
+    ${opts.subtotalFirst ? subRow : ''}
     ${rows}
-    <tr>${labelCell}${valueCell}${pctCell}</tr>
+    ${opts.subtotalFirst ? '' : subRow}
   </table>`;
 }
 
@@ -524,23 +527,24 @@ export function costSheetSimpleHtml(s: CostSheetInput): string {
     <div style="${st({ fontSize: '10.5px', color: CS.text2, marginLeft: 'auto' })}">本金 ${esc(s.principal === null ? '—' : money(s.principal))}　利息 ${esc(s.interest === null ? '—' : money(s.interest))}</div>
   </div>
 
-  ${feeTable(s.first, s.amount, '一审费用', firstSum, { subtotalLabel: '一审合计费用', highlight: true, scale: 1.14 })}
-  ${feeTable(s.second, s.amount, '二审费用（若有）', secondSum, { subtotalLabel: '二审小计', scale: 1.14 })}
-
-  <!-- 两个合计：诉讼费与律师费必须分开——性质不同，能否转嫁也不同 -->
-  <div style="${st({ marginTop: '14px' })}">
+  <!-- 合计在前：三级合计的顺序写死为 一审 + 二审 → 一审 → 一审明细 → 二审 → 二审明细，
+       与 MD 版一致。读单子的人第一眼要的是「一共多少」，不是「花在哪」。 -->
+  <div style="${st({ marginTop: '12px' })}">
     ${sumRow('合计诉讼费用', cats.court.v, cats.court.pct, '法院诉讼费 + 财产保全费 + 保全保险费（一审 + 二审）')}
     ${sumRow('合计律师费用', cats.lawyer.v, cats.lawyer.pct, '一审 + 二审律师费')}
   </div>
 
-  <!-- 总计带 -->
-  <div style="${st({ display: 'flex', alignItems: 'center', gap: '16px', marginTop: '12px', padding: '14px 18px', background: CS.primarySoft, borderRadius: '8px' })}">
-    <div style="${st({ fontSize: '11px', color: CS.text2 })}">总计</div>
+  <!-- 一审 + 二审合计带 -->
+  <div style="${st({ display: 'flex', alignItems: 'center', gap: '16px', marginTop: '10px', padding: '14px 18px', background: CS.primarySoft, borderRadius: '8px' })}">
+    <div style="${st({ fontSize: '11px', color: CS.text2 })}">一审 + 二审合计</div>
     <div style="${st({ fontSize: '24px', fontWeight: 800, color: CS.primary, whiteSpace: 'nowrap' })}">${esc(money(total))}<span style="${st({ fontSize: '11px', fontWeight: 400, color: CS.text2, marginLeft: '3px' })}">元</span></div>
     <div style="${st({ fontSize: '11px', color: CS.text2 })}">诉讼成本占比</div>
     <div style="${st({ fontSize: '16px', fontWeight: 800, color: CS.text, whiteSpace: 'nowrap' })}">${esc(percent(ratio * 100))}%</div>
     <div style="${st({ fontSize: '9.5px', color: CS.text3, marginLeft: 'auto', textAlign: 'right', maxWidth: '300px', lineHeight: '1.5' })}">诉讼费按普通程序全额计，简易程序、调解或撤诉结案可减半；二审律师费按一审标准减半</div>
   </div>
+
+  ${feeTable(s.first, s.amount, '一审费用', firstSum, { subtotalLabel: '一审合计', highlight: true, scale: 1.14, subtotalFirst: true })}
+  ${feeTable(s.second, s.amount, '二审费用（若有）', secondSum, { subtotalLabel: '二审合计', highlight: true, scale: 1.14, subtotalFirst: true })}
 
   ${s.notes ? `<div style="${st({ fontSize: '10px', color: CS.text2, marginTop: '8px', lineHeight: '1.6' })}">备注：${esc(s.notes)}</div>` : ''}
 
@@ -662,12 +666,8 @@ export function costSheetHtml(s: CostSheetInput): string {
       .join('')}
   </div>
 
-  <!-- 一审 / 二审 -->
-  ${feeTable(s.first, s.amount, '一审费用', firstSum, { subtotalLabel: '一审合计费用', highlight: true })}
-  ${feeTable(s.second, s.amount, '二审费用（若有）', secondSum)}
-
-  <!-- 总计带（4 列：合计诉讼费用 / 合计律师费用 / 总计 / 占比） -->
-  <div style="${st({ display: 'flex', alignItems: 'center', background: CS.primarySoft, borderRadius: '8px', padding: '12px 16px', marginTop: '14px', gap: '14px' })}">
+  <!-- 总计带（4 列：合计诉讼费用 / 合计律师费用 / 一审 + 二审合计 / 占比）——放表前，先给结论 -->
+  <div style="${st({ display: 'flex', alignItems: 'center', background: CS.primarySoft, borderRadius: '8px', padding: '12px 16px', marginTop: '10px', gap: '14px' })}">
     <div style="${st({ flex: '1.1' })}">
       <div style="${st({ fontSize: '10px', color: CS.text2 })}">合计诉讼费用（受理费 + 保全 + 保险）</div>
       <div style="${st({ fontSize: '13.5px', fontWeight: 800, color: CS.text, lineHeight: '1.3', whiteSpace: 'nowrap' })}">${esc(cats.court.v === null ? '—' : money(cats.court.v))} <span style="${st({ fontSize: '10px', fontWeight: 400, color: CS.text2 })}">元 · ${esc(cats.court.pct)}</span></div>
@@ -678,7 +678,7 @@ export function costSheetHtml(s: CostSheetInput): string {
     </div>
     <div style="${st({ width: '1px', alignSelf: 'stretch', background: CS.border })}"></div>
     <div>
-      <div style="${st({ fontSize: '10px', color: CS.text2 })}">诉讼相关费用总计（一审 + 二审）</div>
+      <div style="${st({ fontSize: '10px', color: CS.text2 })}">一审 + 二审合计</div>
       <div style="${st({ fontSize: '19px', fontWeight: 800, color: CS.primary, lineHeight: '1.2', whiteSpace: 'nowrap' })}">${esc(money(total))} <span style="${st({ fontSize: '11px', fontWeight: 400, color: CS.text2 })}">元</span></div>
     </div>
     <div style="${st({ textAlign: 'right' })}">
@@ -686,6 +686,10 @@ export function costSheetHtml(s: CostSheetInput): string {
       <div style="${st({ fontSize: '19px', fontWeight: 800, color: CS.primary, lineHeight: '1.2' })}">${esc(percent(ratio * 100))}%</div>
     </div>
   </div>
+
+  <!-- 一审 / 二审：合计行在表首，明细在其下 -->
+  ${feeTable(s.first, s.amount, '一审费用', firstSum, { subtotalLabel: '一审合计', highlight: true, subtotalFirst: true })}
+  ${feeTable(s.second, s.amount, '二审费用（若有）', secondSum, { subtotalLabel: '二审合计', highlight: true, subtotalFirst: true })}
 
   <!-- 图表区 -->
   <div style="${st({ marginTop: '12px' })}">

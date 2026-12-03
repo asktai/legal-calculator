@@ -8,5 +8,8 @@ release/archive/
 maint/scratch/
 *.log
 
-# 上传暂存区里的临时副本（ASCII 文件名为平台上传用，不进版本库）
-release/upload/*.zip
+# 上传暂存区只放文本清单，二进制产物一律不进版本库
+# （bundle 里裹着整份 git 历史，zip 里裹着示例数据——都是构建产物，
+#  提交进来等于把历史又复制一份，删都删不干净）
+release/upload/*
+!release/upload/SHA256SUMS-upload.txt
