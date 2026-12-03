@@ -1,4 +1,5 @@
 import { QUICK_AMOUNT_PRESETS } from '../core/types';
+import { AmountPresetPanel } from './AmountPresetPanel';
 
 interface Props {
   /** 当前案件标的额（元）；null = 尚未设定 */
@@ -68,12 +69,14 @@ export function AmountBar({ amount, onChange, appliesHere, fieldLabel, sharedCou
             type="button"
             key={p.value}
             className={`qa-chip${amount === p.value ? ' on' : ''}`}
-            title={`设为 ${p.label} 元`}
+            title={`设为 ${p.title}`}
             onClick={() => onChange(p.value)}
           >
             {p.label}
           </button>
         ))}
+        {/* 其余 31 档收进浮层：铺满会把 sticky 工具条撑到三行，首屏全被吃掉 */}
+        <AmountPresetPanel amount={amount} onPick={onChange} />
         {amount !== null && (
           <button type="button" className="amount-bar-clear" onClick={() => onChange(null)}>
             清除

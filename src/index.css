@@ -1503,3 +1503,102 @@ select {
   color: #fff;
   font-weight: 600;
 }
+
+/* ── 「更多档位」浮层面板 ──
+   38 档全铺在 sticky 工具条上要占三行，首屏被吃光、结果面板被顶到屏幕以下。
+   所以工具条只留 7 档常驻，其余的进这个浮层：覆盖在内容之上，不推走任何东西。 */
+.preset-more {
+  position: relative;
+  display: inline-flex;
+}
+
+.qa-more-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-style: dashed;
+}
+
+.qa-caret {
+  width: 0;
+  height: 0;
+  border-left: 3.5px solid transparent;
+  border-right: 3.5px solid transparent;
+  border-top: 4px solid currentColor;
+  opacity: 0.65;
+}
+
+.preset-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  /* 窄屏时「更多档位」按钮靠右，right:0 会把面板推出屏幕左侧（实测 left=-357）。
+     改为左对齐 + max-width 收窄，让面板始终落在可视区内。 */
+  left: 0;
+  z-index: 30;
+  width: min(520px, calc(100vw - 32px));
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  box-shadow: 0 10px 32px rgba(24, 16, 60, 0.18);
+  overflow: hidden;
+}
+
+/* 桌面端按钮在工具条右侧，面板左对齐会显得偏移——靠右对齐更贴合视觉 */
+@media (min-width: 900px) {
+  .preset-panel {
+    left: auto;
+    right: 0;
+  }
+}
+
+.preset-panel-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-2, #faf9ff);
+}
+
+.preset-panel-head b {
+  font-size: 13px;
+  color: var(--text);
+}
+
+.preset-panel-head span {
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+
+.preset-panel-body {
+  max-height: min(60vh, 460px);
+  overflow-y: auto;
+  padding: 10px 14px 14px;
+}
+
+/* 窄屏（手机）上 36 档全展开有 476px 高，超过半屏——
+   收紧到视口的 42%，让面板下方始终露得出内容，不会像遮罩。 */
+@media (max-width: 899px) {
+  .preset-panel-body {
+    max-height: 42vh;
+  }
+}
+
+.preset-group + .preset-group {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border);
+}
+
+.preset-group-title {
+  font-size: 11.5px;
+  color: var(--text-3);
+  margin-bottom: 6px;
+  letter-spacing: 0.02em;
+}
+
+.preset-group-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}

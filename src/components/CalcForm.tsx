@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { QUICK_AMOUNT_PRESETS } from '../core/types';
+import { AmountPresetPanel } from './AmountPresetPanel';
 import type { CalculatorDef, CalcValues, FieldDef } from '../core/types';
 
 interface Props {
@@ -115,13 +116,19 @@ export function CalcForm({ def, values, onChange, onReset, amountCarried, onRese
                     type="button"
                     key={p.value}
                     className={`qa-chip${active ? ' on' : ''}`}
-                    title={`按 ${p.label} 元试算，看结果落在哪个档位`}
+                    title={`按 ${p.title} 试算，看结果落在哪个档位`}
                     onClick={() => onChange(f.key, p.value)}
                   >
                     {p.label}
                   </button>
                 );
               })}
+              {/* 本金、评估值这类非标的额字段的量级与标的额不同，
+                  但档位表是同一张——放在同一个浮层里，不必各写一套。 */}
+              <AmountPresetPanel
+                amount={Number(val) || null}
+                onPick={(v) => onChange(f.key, v)}
+              />
             </div>
           )
         )}

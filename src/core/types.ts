@@ -91,21 +91,117 @@ export function caseAmountField(def: CalculatorDef): FieldDef | null {
 }
 
 /**
- * 主金额的五个快捷档位（元）。
+ * 快捷金额档位（元）。
  *
  * 用途不是「精确填写」，而是**先把量级摸清**：换了标的额，受理费、保全费、
- * 律师费的档位差异往往比小数点更重要。所以五档刻意跨越几个费率断点——
+ * 律师费的档位差异往往比小数点更重要。所以档位刻意跨越几个费率断点——
  * 1 万（小额诉讼区间）、10 万（保全费 0.5% 起征点即 10 万以上部分）、
  * 50 万与 100 万（受理费累进换档区间）、1000 万（保全费封顶早已触发）。
  *
  * 只给**金额型**字段提供快捷档位；百分比、天数、工资等量级完全不同的字段不适用。
  */
-export const QUICK_AMOUNT_PRESETS: readonly { value: number; label: string }[] = [
-  { value: 10_000, label: '1 万' },
-  { value: 100_000, label: '10 万' },
-  { value: 500_000, label: '50 万' },
-  { value: 1_000_000, label: '100 万' },
-  { value: 10_000_000, label: '1000 万' },
+export interface AmountPreset {
+  /** 金额（元） */
+  value: number;
+  /** 按钮上的文字，如「50 万」 */
+  label: string;
+  /** 无障碍/悬浮提示，如「500,000 元」 */
+  title: string;
+}
+
+/**
+ * 全量快捷档位，按量级分组。
+ *
+ * 分组不是为了好看，是**因为档位太多了**：38 个 chip 挤在一行里既读不出
+ * 量级递进，也没法扫视。律师看标的额时脑子里是分档的——「十万级」「百万级」
+ * 「千万级」——所以界面也按这个思路分档，一眼能看到递进关系。
+ *
+ * 档位取值以「万」为单位，覆盖 1 万 ~ 20000 万（2 亿）。选这些数不是随手凑，
+ * 而是对齐了实务里常见的费率断点与谈判心理价位（1/2/5/8/9、12/15/18/20、
+ * 25/30/40、100/120/150/200/300/400/500/600/800、1000/1500/2000/3000/
+ * 5000/8000/9000/10000/15000/20000 万）。
+ */
+export const AMOUNT_PRESET_GROUPS: readonly { group: string; items: AmountPreset[] }[] = [
+  {
+    group: '10 万以下',
+    items: [
+      { value: 10_000, label: '1 万', title: '10,000 元' },
+      { value: 20_000, label: '2 万', title: '20,000 元' },
+      { value: 50_000, label: '5 万', title: '50,000 元' },
+      { value: 60_000, label: '6 万', title: '60,000 元' },
+      { value: 80_000, label: '8 万', title: '80,000 元' },
+      { value: 90_000, label: '9 万', title: '90,000 元' },
+    ],
+  },
+  {
+    group: '10 万 – 100 万',
+    items: [
+      { value: 100_000, label: '10 万', title: '100,000 元' },
+      { value: 120_000, label: '12 万', title: '120,000 元' },
+      { value: 150_000, label: '15 万', title: '150,000 元' },
+      { value: 180_000, label: '18 万', title: '180,000 元' },
+      { value: 200_000, label: '20 万', title: '200,000 元' },
+      { value: 250_000, label: '25 万', title: '250,000 元' },
+      { value: 300_000, label: '30 万', title: '300,000 元' },
+      { value: 400_000, label: '40 万', title: '400,000 元' },
+      { value: 500_000, label: '50 万', title: '500,000 元' },
+      { value: 600_000, label: '60 万', title: '600,000 元' },
+      { value: 800_000, label: '80 万', title: '800,000 元' },
+    ],
+  },
+  {
+    group: '100 万 – 1000 万',
+    items: [
+      { value: 1_000_000, label: '100 万', title: '1,000,000 元' },
+      { value: 1_200_000, label: '120 万', title: '1,200,000 元' },
+      { value: 1_500_000, label: '150 万', title: '1,500,000 元' },
+      { value: 2_000_000, label: '200 万', title: '2,000,000 元' },
+      { value: 3_000_000, label: '300 万', title: '3,000,000 元' },
+      { value: 4_000_000, label: '400 万', title: '4,000,000 元' },
+      { value: 5_000_000, label: '500 万', title: '5,000,000 元' },
+      { value: 6_000_000, label: '600 万', title: '6,000,000 元' },
+      { value: 8_000_000, label: '800 万', title: '8,000,000 元' },
+    ],
+  },
+  {
+    group: '1000 万 – 1 亿',
+    items: [
+      { value: 10_000_000, label: '1000 万', title: '10,000,000 元' },
+      { value: 15_000_000, label: '1500 万', title: '15,000,000 元' },
+      { value: 20_000_000, label: '2000 万', title: '20,000,000 元' },
+      { value: 30_000_000, label: '3000 万', title: '30,000,000 元' },
+      { value: 50_000_000, label: '5000 万', title: '50,000,000 元' },
+      { value: 80_000_000, label: '8000 万', title: '80,000,000 元' },
+      { value: 90_000_000, label: '9000 万', title: '90,000,000 元' },
+    ],
+  },
+  {
+    group: '1 亿以上',
+    items: [
+      { value: 100_000_000, label: '1 亿', title: '100,000,000 元' },
+      { value: 150_000_000, label: '1.5 亿', title: '150,000,000 元' },
+      { value: 200_000_000, label: '2 亿', title: '200,000,000 元' },
+    ],
+  },
+];
+
+/**
+ * 内联常驻的快捷档位——工具条第一屏只显示这几个。
+ *
+ * 选它们是因为它们几乎覆盖八成的手工输入习惯：1 万 / 10 万 / 50 万 / 100 万 /
+ * 500 万 / 1000 万 / 1 亿。其余 31 档收进「更多档位」面板，按量级分组展开。
+ *
+ * 全量放在面板里而不是全铺在工具条上：工具条是 sticky 的，铺满 38 个 chip
+ * 会把首屏全吃掉，结果面板被顶到屏幕以下——那又变成「不像计算器」了。
+ */
+export const QUICK_AMOUNT_PRESETS: readonly AmountPreset[] = [
+  AMOUNT_PRESET_GROUPS[0].items[0], // 1 万
+  AMOUNT_PRESET_GROUPS[1].items[0], // 10 万
+  AMOUNT_PRESET_GROUPS[1].items[8], // 50 万
+  AMOUNT_PRESET_GROUPS[2].items[0], // 100 万
+  AMOUNT_PRESET_GROUPS[2].items[6], // 500 万
+  AMOUNT_PRESET_GROUPS[3].items[0], // 1000 万
+  AMOUNT_PRESET_GROUPS[4].items[0], // 1 亿
 ];
 
 /** 同一案件的多套主张 / 测算方案（供报告与比对导出使用） */

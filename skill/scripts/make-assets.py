@@ -4,16 +4,24 @@
 技能卡片资产生成（图标 / banner）
 ================================
 输出：assets/icon.png（512×512）、assets/icon-128.png、assets/banner.png（1200×400）
-     以及矢量备用 assets/icon.svg、assets/banner-graphic.svg
+     以及矢量备用 assets/icon.svg
 
 用法：python3 scripts/make-assets.py           （在 skill 目录下执行）
      python3 scripts/make-assets.py --out <目录>
 
 说明：位图用 4× 超采样 + Lanczos 缩小，保证边缘平滑；中文文字使用 Noto Sans CJK。
       矢量备用图只含图形不含中文（避免目标环境缺字体导致字形错乱）。
+
+**横幅上的数字与版本一律从真源现取，不许手写。**
+横幅是位图，写错了不会报错——图上印「44 个计算器」，实际已经是 45 个，
+没有任何机制会提示，等到对外宣传才发现宣传的是旧数字（本项目真发生过）。
+所以数字来自 maint/tools/asset-meta.mjs（读 src/core 真源），取不到就非零退出，
+不得沿用旧值蒙混过关。
 """
 import os
+import subprocess
 import sys
+import json
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
@@ -26,6 +34,42 @@ BG_1 = (76, 29, 149)     # #4C1D95 深紫
 BG_2 = (124, 58, 237)    # #7C3AED 主紫
 BG_3 = (192, 132, 252)   # #C084FC 亮紫
 WHITE = (255, 255, 255)
+
+
+def repo_root():
+    """仓库根：本脚本在 <root>/skill/scripts/ 下"""
+    return os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
+
+
+def load_facts():
+    """从真源取版本号、计算器数量、分类数量与分类名。
+
+    真源导出器 maint/tools/asset-meta.mjs 读 src/core/version.ts 与
+    src/core/calculators/index.ts，用 tsx 直接执行 TS 真源——
+    不做「用正则数 id」的脆弱解析（注册表是数组展开的，正则数不准）。
+
+    取不到即退出非零：宁可不出图，也不能出张数字过时的图。
+    """
+    root = repo_root()
+    script = os.path.join(root, 'maint', 'tools', 'asset-meta.mjs')
+    if not os.path.exists(script):
+        sys.exit('✗ 找不到事实导出器 %s，拒绝用硬编码数字出图' % script)
+    for cmd in (
+        ['npx', 'tsx', script],
+        ['node', '--experimental-strip-types', script],
+    ):
+        try:
+            out = subprocess.run(cmd, cwd=root, capture_output=True, text=True, timeout=180)
+        except (FileNotFoundError, subprocess.TimeoutExpired):
+            continue
+        if out.returncode == 0 and out.stdout.strip():
+            try:
+                return json.loads(out.stdout)
+            except json.JSONDecodeError:
+                continue
+        sys.stderr.write(out.stderr[-500:] + '\n')
+    sys.exit('✗ 无法从真源读取版本与计算器数量，拒绝用硬编码数字出图')
+
 
 
 def font(path, size, index=SC):
@@ -125,7 +169,7 @@ def make_icon(out_dir):
     return icon
 
 
-def make_banner(out_dir):
+def make_banner(out_dir, facts):
     W, H = 1200, 400
     w, h = W * SS, H * SS
     img = vgrad((w, h), BG_1, BG_2, BG_3)
@@ -152,10 +196,14 @@ def make_banner(out_dir):
     f_foot = font(SANS_R, 20 * SS)
 
     d.text((72 * SS, 86 * SS), '法律计算器大全', font=f_title, fill=WHITE)
-    d.text((74 * SS, 186 * SS), '44 个计算器 · 7 大类 · 输入参数即出结果，可导出 Markdown / Excel / Word / HTML',
+    # 数量与版本全部来自真源（见 load_facts）——写死必漂，且位图不会报错
+    d.text((74 * SS, 186 * SS),
+           '%d 个计算器 · %d 大类 · 输入参数即出结果，可导出 Markdown / Excel / Word / HTML'
+           % (facts['calcCount'], facts['categoryCount']),
            font=f_sub, fill=(233, 213, 255))
 
-    tags = ['诉讼费用', '利息与违约金', '劳动争议', '时效与期限', '税务', '差旅费用', '法务成本']
+    # 分类标签同样取自真源的 CATEGORIES，不另写一份
+    tags = facts['categoryNames']
     x = 74 * SS
     y = 248 * SS
     th = 46 * SS
@@ -166,23 +214,24 @@ def make_banner(out_dir):
         d.text((x + pad, y + (th - 21 * SS) / 2 - 2 * SS), t, font=f_tag, fill=(255, 255, 255))
         x += tw + pad * 2 + 12 * SS
 
-    # 落款版本号从真源读取（src/core/version.ts 的 VERSION），不在本脚本硬写——
-    # 写死必漂（DEV-RULES 12.3.1）；读不到时用占位并退出非零，不得静默用旧值。
-    ver = None
-    vt = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'src', 'core', 'version.ts')
-    if os.path.exists(vt):
-        import re
-        m = re.search(r"VERSION\s*=\s*'([^']+)'", open(vt, encoding='utf-8').read())
-        if m:
-            ver = m.group(1)
-    if not ver:
-        sys.exit('✗ 无法从 src/core/version.ts 读取 VERSION，拒绝用旧值出图')
-    foot = f'v{ver}　·　作者 胡皓　·　专有作品'
+    # 落款版本号同样来自真源
+    foot = 'v%s　·　作者 胡皓　·　专有作品' % facts['version']
     fw = d.textlength(foot, font=f_foot)
     d.text((w - 72 * SS - fw, h - 52 * SS), foot, font=f_foot, fill=(216, 197, 255))
 
     banner = img.resize((W, H), Image.LANCZOS)
-    banner.save(os.path.join(out_dir, 'banner.png'))
+    # 把出图时用的真源事实写进 PNG 的 tEXt 文本块。
+    # 位图本身不会报错——图上印着过时的数字，机器无从察觉。写进元数据后，
+    # check.ts 就能读出来与真源比对，横幅落后于版本时守卫会直接 FAIL。
+    from PIL import PngImagePlugin
+    meta = PngImagePlugin.PngInfo()
+    meta.add_text('legal-calculator-meta', json.dumps({
+        'version': facts['version'],
+        'calcCount': facts['calcCount'],
+        'categoryCount': facts['categoryCount'],
+        'categoryNames': facts['categoryNames'],
+    }, ensure_ascii=False))
+    banner.save(os.path.join(out_dir, 'banner.png'), pnginfo=meta)
     return banner
 
 
@@ -224,8 +273,11 @@ def main():
     if '--out' in sys.argv:
         out = sys.argv[sys.argv.index('--out') + 1]
     os.makedirs(out, exist_ok=True)
+    facts = load_facts()
+    print('[assets] 真源：v%s · %d 个计算器 · %d 大类'
+          % (facts['version'], facts['calcCount'], facts['categoryCount']))
     make_icon(out)
-    make_banner(out)
+    make_banner(out, facts)
     with open(os.path.join(out, 'icon.svg'), 'w', encoding='utf-8') as f:
         f.write(ICON_SVG)
     for n in ('icon.png', 'icon-128.png', 'banner.png', 'icon.svg'):

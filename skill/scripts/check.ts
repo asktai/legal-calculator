@@ -435,6 +435,118 @@ function checkLawyerFee(): void {
   }
 }
 
+/**
+ * 读取 PNG 的文本块（取指定 key）。
+ *
+ * PNG 结构：8 字节签名 → 若干 chunk（4 字节长度 + 4 字节类型 + 数据 + 4 字节 CRC）。
+ * 文本块有两种：
+ *   · tEXt —— key\0value，Latin-1
+ *   · iTXt —— 带语言标记的 UTF-8 文本（内容含中文时 PIL 会用这种）
+ * 元数据里有中文分类名，所以实际写出来的是 iTXt；两种都认。
+ *
+ * iTXt 数据布局：key\0 compressionFlag(1) compressionMethod(1) langTag\0 translatedKeyword\0 text
+ * 不压缩时（flag=0）text 直接跟在后面。
+ */
+function readPngText(file: string, key: string): string | null {
+  if (!fs.existsSync(file)) return null;
+  const buf = fs.readFileSync(file);
+  const SIG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  if (buf.length < 8 || !buf.subarray(0, 8).equals(SIG)) return null;
+  let off = 8;
+  while (off + 8 <= buf.length) {
+    const len = buf.readUInt32BE(off);
+    const type = buf.subarray(off + 4, off + 8).toString('latin1');
+    const dataStart = off + 8;
+    const dataEnd = dataStart + len;
+    if (dataEnd > buf.length) break;
+    if (type === 'tEXt' || type === 'iTXt') {
+      const data = buf.subarray(dataStart, dataEnd);
+      const sep = data.indexOf(0);
+      if (sep > 0 && data.subarray(0, sep).toString('latin1') === key) {
+        if (type === 'tEXt') return data.subarray(sep + 1).toString('utf8');
+        /* iTXt：compressionFlag(1) compressionMethod(1) langTag\0 translatedKeyword\0 text */
+        const flag = data[sep + 1];
+        if (flag !== 0) return null; // 压缩了，本项目不写压缩块
+        const rest = data.subarray(sep + 3);
+        const l1 = rest.indexOf(0);
+        if (l1 < 0) return null;
+        const afterLang = rest.subarray(l1 + 1);
+        const l2 = afterLang.indexOf(0);
+        if (l2 < 0) return null;
+        return afterLang.subarray(l2 + 1).toString('utf8');
+      }
+    }
+    off = dataEnd + 4; // 跳过 CRC
+    if (type === 'IEND') break;
+  }
+  return null;
+}
+
+/**
+ * 卡片横幅图防漂移守卫。
+ *
+ * 横幅是位图，上面印的「45 个计算器」「v1.9.0」**永远不会自己报错**——
+ * 真源加了计算器、升了版本，图还在那儿说旧数字。等到拿这张图对外介绍，
+ * 才发现宣传的是过期信息（本项目真发生过：图上「44 个计算器 / v1.4.2」，
+ * 实际已是 45 个 / v1.9.0，中间隔了 5 个版本、4 个月没人发现）。
+ *
+ * 出图时把当时用的真源事实写进 PNG 的 tEXt 块，这里读出来与真源比对：
+ *   · 数量对不上 → FAIL（图过期了，必须重出）
+ *   · 版本对不上 → FAIL（同上）
+ *   · 元数据缺失 → FAIL（图不是新流程出的，或被人手改过）
+ *   · make-assets.py 里仍有硬编码数字 → FAIL（防下次有人写回去）
+ */
+function checkBanner(): void {
+  const at = 'skill/assets/banner.png';
+
+  const CAL = loadFirst<typeof import('../../src/core/calculators')>(CORE_CANDIDATES('calculators'));
+  const calcCount = CAL.ALL_CALCULATORS.length;
+  const categoryCount = CAL.CATEGORIES.length;
+
+  const raw = readPngText(path.join(BASE, 'skill/assets/banner.png'), 'legal-calculator-meta');
+  if (!raw) {
+    fail(at, '读不出 legal-calculator-meta 元数据——横幅不是新流程出的，或元数据被抹掉了；请跑 python3 skill/scripts/make-assets.py 重新出图');
+    return;
+  }
+  let meta: { version?: string; calcCount?: number; categoryCount?: number; categoryNames?: string[] };
+  try {
+    meta = JSON.parse(raw);
+  } catch {
+    fail(at, 'legal-calculator-meta 元数据不是合法 JSON——出图脚本被改坏了');
+    return;
+  }
+
+  if (meta.calcCount !== calcCount) {
+    fail(at, `图上印的是 ${meta.calcCount} 个计算器，真源已是 ${calcCount} 个——横幅落后于代码，须重出图（python3 skill/scripts/make-assets.py）`);
+  }
+  if (meta.categoryCount !== categoryCount) {
+    fail(at, `图上印的是 ${meta.categoryCount} 大类，真源已是 ${categoryCount} 大类——横幅落后于代码，须重出图`);
+  }
+  if (meta.version !== VERSION) {
+    fail(at, `图上落款 v${meta.version}，当前版本 v${VERSION}——横幅落后于版本，须重出图`);
+  }
+  const names = CAL.CATEGORIES.map((c) => c.name);
+  if (JSON.stringify(meta.categoryNames) !== JSON.stringify(names)) {
+    fail(at, `图上的分类标签与真源不符：图上 ${JSON.stringify(meta.categoryNames)}，真源 ${JSON.stringify(names)}`);
+  }
+
+  /* 防「写回去」：出图脚本里再出现硬编码的数量字面量就报错 */
+  const py = read('skill/scripts/make-assets.py');
+  if (py) {
+    const hardcoded = py.match(/'\s*\d+\s*个计算器\s*·/);
+    if (hardcoded) {
+      fail('skill/scripts/make-assets.py', `横幅副标题里仍有硬编码「${hardcoded[0]}」——数字必须从真源取（load_facts），写死必漂`);
+    }
+    if (!py.includes('load_facts')) {
+      fail('skill/scripts/make-assets.py', '未从真源取数（缺 load_facts）——横幅数字必须现取，不能手写');
+    }
+  }
+
+  if (!findings.some((f) => f.where === at)) {
+    console.log(`  [横幅一致] ${calcCount} 个计算器 · ${categoryCount} 大类 · v${VERSION}，与真源一致`);
+  }
+}
+
 function checkCostSheet(): void {
   /* 格式标准文件：它同时是人看的模板，结构被改坏比代码出错更难发现 */
   const tpl = read('skill/templates/cost-sheet-simple.md');
@@ -781,6 +893,10 @@ if (want('--cost-sheet')) {
 if (want('--lawyer-fee')) {
   console.log('【6】律师费规则表（省级优先、全国兜底）');
   checkLawyerFee();
+}
+if (want('--banner')) {
+  console.log('【7】卡片横幅图（数字与版本须与真源一致）');
+  checkBanner();
 }
 
 const fails = findings.filter((f) => f.level === 'FAIL');

@@ -50,6 +50,22 @@ if (!process.argv.includes('--no-web')) {
   console.log('');
 }
 
+/* ── 再重建卡片视觉资产 ──
+ * `skill/assets/` 里的 banner.png 是**位图**，上面的「45 个计算器」「v1.9.0」是画进去的。
+ * 漏这一步的后果：真源加了计算器、升了版本，包发出去，横幅还在宣传旧数字——
+ * 而且位图不会报错，没人拦得住（真发生过：图上「44 个计算器 / v1.4.2」，
+ * 实际已是 45 个 / v1.9.0，隔了 5 个版本、4 个月没被发现）。
+ * banner 由 make-assets.py 从真源现取数字生成，`--no-assets` 可跳过（调试用）。 */
+if (!process.argv.includes('--no-assets')) {
+  console.log('重建卡片视觉资产（skill/assets/）…');
+  const py = process.env.PYTHON || 'python3';
+  execFileSync(py, [path.join(ROOT, 'skill/scripts/make-assets.py'), '--out', path.join(ROOT, 'skill/assets')], {
+    cwd: ROOT,
+    stdio: 'inherit',
+  });
+  console.log('');
+}
+
 /* ── 版本常量：正则解析，避免为读四个字符串而引 TS 运行时 ── */
 const verSrc = fs.readFileSync(path.join(ROOT, 'src/core/version.ts'), 'utf8');
 const pick = (key) => {
