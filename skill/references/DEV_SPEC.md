@@ -9,7 +9,7 @@
 
 | 官方要求 | 本技能现状 | 状态 |
 | --- | --- | --- |
-| `SKILL.md` 必需，frontmatter 必含 `name` + `description` | 真源 `name: 法律计算器大全`（中文，面板显示）；出包时平台变体替换为 `legal-calculator-suite`；`description` 详列 45 个计算器触发场景 | ✅ |
+| `SKILL.md` 必需，frontmatter 必含 `name` + `description` | `name: legal-calculator-suite`（技术标识，各平台统一）；中文「法律计算器大全」在 `display_name` 与包名第一段；`description` 详列 45 个计算器触发场景 | ✅ |
 | `description` 具体说明功能与使用场景 | 覆盖全部计算器名 + 报告导出场景，含触发词 | ✅ |
 | `scripts/` 放可执行代码 | cli / version / audit / check / smoke / core-loader / make-assets 共 7 个（`.ts` 6 ＋ `.py` 1；计数口径同 `version.ts`，不含 `.mjs` 打包脚本） | ✅ |
 | `assets/` 放输出用资源 | icon.png / icon-128.png / icon.svg / banner.png | ✅ |
@@ -66,39 +66,31 @@ npx tsx skill/scripts/check.ts --anchors
 段间用**下划线** `_` 分隔、版本号前缀**小写 `v`**、技能 ID 用**半角括号**包裹，
 日期取打包当天（YYYYMMDD），封装格式默认 **SKILL**：
 
-| 封装格式 | 文件名（示例） | 内容 | 顶层目录 |
+| 产物 | 形态 | 顶层目录 | 用途 |
 | --- | --- | --- | --- |
-| **SKILL**（默认） | `法律计算器大全_v1.5.0_20261020_(legal-calculator).skill` | `skill/` 全部（SKILL/CARD/VERSION/LICENSE/references/scripts/assets） | 技能 ID：`legal-calculator/` |
-| HTML（单文件应用） | `法律计算器大全_v1.5.0_20261020_(legal-calculator).html` | 自包含单文件网页版（JS/CSS/xlsx 全内联，双击即用、file:// 可开、无需部署） | — |
-| ZIP（完整工程） | `法律计算器大全_v1.5.0_20261020_(legal-calculator).zip` | dist + src + skill + examples + 根配置 | 与包名相同的工程目录 |
+| **`.skill`**（默认） | `skill/` 全部（SKILL/CARD/VERSION/LICENSE/references/scripts/assets/lib），**真源完整 frontmatter** | `<SKILL_ID>/` | WorkBuddy 技能包；`version.ts --upgrade` 的更新源 |
+| **`.zip`**（通用） | 同上内容，frontmatter 换成 compat（`name`/`description`/`version`/`license`/`metadata{}`） | 无，`SKILL.md` 在包根 | **通用安装包**：WorkBuddy、豆包、千问均可（豆包硬要求正是此形态） |
+| **`-千问版.zip`** | 同 `.zip` 的 frontmatter | `<SKILL_ID>/`（= name） | 千问：它要求「顶层目录名 = name」 |
+| **`.html`** | 自包含单文件网页（JS/CSS/xlsx 全内联） | — | 双击即用、`file://` 可开、无需部署 |
+| **`-src.zip`** | dist + src + skill + examples + 根配置 | 与包名相同的工程目录 | 源码交付／归档，**解压约 7 MiB，勿传技能库** |
 
-**打包命令**（改版本号后执行）：
+**出包命令**（唯一入口，改版本号后执行）：
 
 ```bash
-cd /workspace/legal-calculator
-PRODUCT="法律计算器大全"; VER="1.5.0"; SKILL_ID="legal-calculator"
-DATE=$(date +%Y%m%d)
-NAME="${PRODUCT}_v${VER}_${DATE}_(${SKILL_ID})"   # 20.1：下划线 ＋ 小写 v ＋ 括号 slug
-rm -rf /tmp/stage && mkdir -p /tmp/stage/skill/legal-calculator "/tmp/stage/full/${NAME}"
-# 1) HTML 单文件版（自包含网页应用）
-npx vite build                          # 常规多文件构建 → dist/
-SINGLE=1 npx vite build                 # 单文件构建 → dist-single/index.html
-cp dist-single/index.html "release/${NAME}.html"
-# 2) SKILL 技能包
-cp -r skill/. /tmp/stage/skill/legal-calculator/
-(cd /tmp/stage/skill && zip -qr "/workspace/legal-calculator/release/${NAME}.skill" legal-calculator)
-# 3) 完整工程包（ZIP 格式，按需）
-for item in dist examples skill src index.html package.json pnpm-lock.yaml README.md tsconfig.json vite.config.ts; do cp -r "$item" "/tmp/stage/full/${NAME}/"; done
-(cd /tmp/stage/full && zip -qr "/workspace/legal-calculator/release/${NAME}.zip" "${NAME}")
-cd release && sha256sum *.skill *.zip *.html > SHA256SUMS.txt
+node maint/tools/build-release.mjs
 ```
 
-- **`NAME` 只在这一处拼**——`check.ts` 的 `packageName()` 是同一口径的代码侧真源，
-  两者须一致；**不得在别处另拼包名字符串**（`DEV-RULES 20.4.2`）。
-- HTML 单文件版验收：`grep -c '<script[^>]*src=' 产物` 必须为 0（无外链脚本）；Chromium `--headless --dump-dom` 渲染须出现 7 大类文本（挂载成功）。
-- .skill 本质是 zip 容器（平台按扩展名识别为技能封装格式）；`skill/` 内容**不含** examples，`examples/` 永不随包分发、升级时也永不覆盖。
-- ZIP 完整工程包**排除** node_modules / release / .git。
-- 包重建后必须：`unzip -t` 完整性 + `version.ts --check <包>` 识别 + `sha256sum -c SHA256SUMS.txt` + `check.ts --package`（逐字节比对包与源码）。
+- 脚本一次产出上述五件、跑体积自检（技能库 5 MiB／千问与豆包 10 MiB）并重写
+  `release/SHA256SUMS.txt`；手写 `zip` 命令已废弃（`DEV-RULES 20.4.2`：包名字符串只允许有
+  `build-release.mjs` 与 `check.ts` 的 `packageName()` 两个真源，且都从 `version.ts` 取值）。
+- `SKILL_ID` 与各平台 `name` 同源（`version.ts` 的 `SLUG`，当前 `legal-calculator-suite`）；
+  中文只出现在包名第一段与 `metadata.display_name`。
+- HTML 单文件版验收：`grep -c '<script[^>]*src=' 产物` 必须为 0；Chromium `--headless --dump-dom`
+  渲染须出现 7 大类文本（挂载成功）。
+- `.skill` 本质是 zip 容器（平台按扩展名识别为技能封装格式）；`skill/` 内容**不含** examples，
+  `examples/` 永不随包分发、升级时也永不覆盖。`-src.zip` **排除** node_modules / release / .git。
+- 包重建后必须：`unzip -t` 完整性 ＋ `version.ts --check <包>` 识别 ＋ `sha256sum -c SHA256SUMS.txt`
+  ＋ `check.ts --package`（逐字节比对包与源码）。
 
 ### 包内脚本自足（`lib/` 派生物，出包前必跑）
 
@@ -136,7 +128,7 @@ node skill/scripts/build-skill-bundles.mjs    # 必须在上面的 zip 之前执
 | 字段 | 值 | 用途 | 真源 |
 | --- | --- | --- | --- |
 | frontmatter `name` | **法律计算器大全**（中文） | **WorkBuddy 面板显示**、对外称谓 | `PRODUCT_NAME` |
-| frontmatter `slug` | `legal-calculator` | **技术标识**：包内顶层目录、四段式包名第三段、平台索引 | `SLUG` |
+| frontmatter `slug` | `legal-calculator-suite` | **技术标识**：包内顶层目录、四段式包名第三段、平台索引 | `SLUG` |
 | frontmatter `display_name` | 法律计算器大全 · 一站式诉讼测算 | 卡片全称（名称＋定位语） | `DISPLAY_NAME` |
 
 ### name 与 slug 的分工

@@ -1,6 +1,6 @@
 ---
-name: 法律计算器大全
-slug: legal-calculator
+name: legal-calculator-suite
+slug: legal-calculator-suite
 description: 法律计算器大全（45 个计算器，覆盖诉讼费用、利息违约金、劳动争议、时效与期限、税务、差旅费用、法务成本七大类）。当需要计算案件受理费、财产保全费、财产保全担保费（保全保险费）、执行费、律师费、公告费、公证费、司法鉴定费、评估费、LPR 利息、迟延履行加倍利息、违约金及司法调整、经济补偿金 N / 赔偿金 2N、加班费、未休年休假工资、未签合同二倍工资、工伤伤残与工亡赔偿、竞业限制补偿、诉讼时效与上诉期、申请执行期间、再审期限、劳动仲裁时效、合同印花税、工资薪金与劳务报酬个税、违约金涉税、社保公积金用工成本、差旅补贴与报销、单案件法务成本、律师计费方案比选、争议解决方式对比、法务部门 ROI，或需要把多个测算结果汇总成可导出（Markdown / Excel / Word / HTML / 纯文本 / PDF / PNG）的汇报报告时使用本技能。
 version: 1.6.0
 license: 专有许可（非开源，个人自用授权，商业使用须书面授权）
@@ -109,7 +109,7 @@ npx tsx scripts/cli.ts cost-sheet --amount=55821 --plaintiff=甲公司 --defenda
 ## 快速开始
 
 > 下面的命令都在**技能目录**（含 `SKILL.md` 的那一层）内执行；
-> 开发仓库里该目录是 `skill/`，装成技能后就是 `legal-calculator/`。
+> 开发仓库里该目录是 `skill/`，装成技能后就是 `legal-calculator-suite/`。
 
 ```bash
 cd "$(dirname "$0")"    # 或直接 cd 到技能目录
@@ -339,7 +339,7 @@ npx tsx scripts/cli.ts --report report.json --format text                  # 纯
 装好的技能包（使用者看到的结构）：
 
 ```
-legal-calculator/
+legal-calculator-suite/
 ├── SKILL.md                   # 本文件
 ├── CARD.md                    # 技能卡片信息（中文名称 / 简介 / 标签 / 示例提示词）
 ├── VERSION.md                 # 版本沿革（倒序，外置）

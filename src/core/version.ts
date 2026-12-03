@@ -31,8 +31,15 @@ export const AUTHOR = '胡皓';
 /** 产品全称 */
 export const PRODUCT_NAME = '法律计算器大全';
 
-/** 技能 slug（技术标识）：包内顶层目录、四段式包名第三段、平台索引用；中文名见 PRODUCT_NAME */
-export const SLUG = 'legal-calculator';
+/**
+ * 技能标识（技术名）：包内顶层目录、四段式包名第三段、各平台 frontmatter 的 `name`。
+ *
+ * 2026-12-03 起统一为 `legal-calculator-suite`：平台把 `name` 当全局唯一的技能身份，
+ * 同名再传会被 `17416` 拒绝，而 zip 上传只能新建、不能覆盖。旧的 `legal-calculator`
+ * 在技能库里已被占位，`legal-calculator-suite` 经实测可在千问安装，故全线改用它。
+ * 中文名见 PRODUCT_NAME，只作展示与文件名的第一段。
+ */
+export const SLUG = 'legal-calculator-suite';
 
 /** 中文显示名（技能卡片用） */
 export const DISPLAY_NAME = '法律计算器大全 · 一站式诉讼测算';

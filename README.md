@@ -125,30 +125,27 @@ skill/
 
 ## 打包与分发
 
-`release/` 目录存放正式分发包，按**四段式规范**命名：`中文产品名-技能ID-版本号-日期.封装格式`（封装格式默认 **SKILL**）。
+`release/` 目录存放正式分发包，命名沿用**四段式**：`中文产品名_版本号_日期_(技能标识).封装格式`。
+技能标识与各平台 `name` 自 2026-12-03 起统一为 **`legal-calculator-suite`**；中文「法律计算器大全」
+只出现在包名第一段与 `display_name`，每次出包由脚本从 `version.ts` 生成，不再承担 `name` 角色。
 
-> **上传技能库选哪个**：`.skill` 或 `.skill.zip`（解压约 2.5 MiB）。`.zip` 是完整工程（解压约 7 MiB），导入接口对解压总量有 **5 MiB（5,242,880 B）** 上限，传它会报 `total unzip size exceeds 5242880`。
->
-> **报 `17416 ... cannot be overwritten by legacy latest` 怎么办**：这不是包坏了，是**同名技能已存在**、zip 上传不许覆盖。先在「个人技能库」删掉同名旧技能再传；或直接改传 `release/upload/legal-calculator-suite.zip`（换了全新 `name`，界面显示名仍是「法律计算器大全」）。详见下文「装不上时」一节。
->
-> **豆包（豆包开放平台 Skills）**：传 `-豆包版.zip`。该平台的硬要求与我们原先的包有三处冲突——(1) `name` 只能 `a-z`／`0-9`／`-`（1—64 字符，首尾与连续连字符都不许），中文 `name` 直接判格式错误；(2) **`SKILL.md` 必须位于 ZIP 根目录**，我们原包套了一层 `legal-calculator/`，它找不到文件；(3) 展示信息必须写在 `metadata` 下（`display_name` ≤128、`display_description` ≤1024、`icon` 为相对路径如 `./assets/icon.png`，512×512 PNG／JPG ≤500 KB），我们原先的 `display_name`／`icon`／`banner` 都是顶层键，严格校验器会当作非法扩展键。
->
-> **千问工作版（通义千问 Skill 平台）**：传 `-千问版.zip`。该平台要求 ASCII `name`，且**压缩包顶层目录必须与 name 完全一致**——所以它是唯一还带外层目录的包。
->
-> 两个变体都由 `maint/tools/build-release.mjs` 出包时自动生成，**不是专版**：正文（`SKILL.md` 的 frontmatter 之后）、`assets/`、`lib/`、`scripts/`、`CARD.md` 等与 `.skill` 逐字节相同，唯一差异是 `SKILL.md` 的 frontmatter——`name` 换成平台标识 `legal-calculator-suite`、`version` 提到顶层、展示信息搬进 `metadata`、去掉平台不认的顶层扩展键。真源仍是中文，WorkBuddy 侧行为不变。
->
-> **为什么平台名不叫 `legal-calculator`**：平台把 `name` 当全局唯一的技能身份，同名再传会被 `17416` 拒绝，而 zip 上传只能新建、不能覆盖。`legal-calculator` 在本机历史上已被占位，`legal-calculator-suite` 经 2026-12-03 千问实测可装，故平台侧统一用它——让「已装的那份」与「以后发的正式件」是同一身份，升级只需删旧传新。文件名第三段仍用 `SLUG`（`legal-calculator`），它是交付标识、要稳定；`name` 受平台占用约束、可能变：两者刻意分开。
->
-> 若豆包的扁平包仍被拒（个别入口按「目录名 = name」判），改传 `-千问版.zip`——它的 frontmatter 与豆包版完全相同，只是把文件装进名为 `legal-calculator/` 的顶层目录，正好满足「目录名与 name 一致」。
+**一条原则：zip 通用。** 平台之间真正的差异只有一处——`SKILL.md` 在包根还是套一层目录；
+`name`、`metadata`、`version` 用同一套 frontmatter 就能通吃，不必为每家造一个"专版"。
 
-| 文件 | 内容 | 用途 |
+> **传哪个**：WorkBuddy 传 `.skill`（原生形态，含完整 frontmatter）；其余一律传扁平 `.zip`——
+> WorkBuddy、豆包、千问都认，解压 2.49 MiB，离技能库 5 MiB 上限还很远。千问若要严格满足
+> 「顶层目录名 = name」，改传 `-千问版.zip`。`-src.zip` 是源码归档（解压约 7 MiB），**不要传技能库**。
+>
+> **报 `17416 ... cannot be overwritten by legacy latest`**：不是包坏了，是**同名技能已存在**、
+> zip 上传不许覆盖。先在「个人技能库」删掉同名旧技能再传。详见下文「装不上时」一节。
+
+| 文件 | 形态 | 传哪里 |
 | --- | --- | --- |
-| `法律计算器大全_v1.6.0_20261120_(legal-calculator).skill` | `skill/` 全部内容（SKILL.md、CARD.md、VERSION.md、LICENSE.md、references/、assets/、scripts/、lib/） | **技能发布包（默认格式）/ 更新源**：解压即技能（自带 `lib/`，装到任意目录都能跑 CLI 与自检）；或作为 `version.ts --watch / --upgrade` 的更新源 |
-| `法律计算器大全_v1.6.0_20261120_(legal-calculator).skill.zip` | 与 `.skill` **逐字节相同**，仅扩展名不同 | **技能库上传用**：部分上传框只让选 `.zip`，选这个不会因「解压总量超 5 MiB」被拒 |
-| `法律计算器大全-豆包版_v1.6.0_20261120_(legal-calculator).zip` | 与 `.skill` 同源；`SKILL.md` **在压缩包根**，frontmatter 仅 `name: legal-calculator-suite` / `description` / `version` / `license` / `metadata{display_name, display_description, version, author, icon}` | **豆包导入用**：中文 `name`、缺 `metadata`、`SKILL.md` 不在包根，三者任一都会报「上传的文件格式错误」 |
-| `法律计算器大全-千问版_v1.6.0_20261120_(legal-calculator).zip` | 同豆包版 frontmatter，但文件装进顶层目录 `legal-calculator-suite/`（= `name`） | **千问导入用**（顶层目录须与 name 一致；2026-12-03 实测可装）；豆包扁平包被拒时也可改传此包 |
-| `法律计算器大全_v1.6.0_20261120_(legal-calculator).html` | **单文件网页版**（JS/CSS/xlsx 全内联，约 800KB） | **双击即用的离线完整版**：无需安装、无需部署，浏览器直接打开，45 个计算器与报告导出全部可用 |
-| `法律计算器大全_v1.6.0_20261120_(legal-calculator).zip` | 完整项目（`src/`、`skill/`、`dist/` 静态站点、`examples/`、配置与锁文件） | 源码交付 / 归档：`pnpm install` 后可运行网页与 CLI；`dist/` 可直接静态部署 |
+| `法律计算器大全_v1.6.0_20261120_(legal-calculator-suite).skill` | 顶层 `legal-calculator-suite/`，`skill/` 全部内容（SKILL.md、CARD.md、VERSION.md、LICENSE.md、references/、assets/、scripts/、lib/），**真源完整 frontmatter** | **WorkBuddy 技能包 / 更新源**：解压即技能，自带 `lib/`；也是 `version.ts --watch / --upgrade` 的输入 |
+| `法律计算器大全_v1.6.0_20261120_(legal-calculator-suite).zip` | **扁平**：`SKILL.md` 在包根，frontmatter 只留 `name: legal-calculator-suite` / `description` / `version` / `license` / `metadata{display_name, display_description, version, author, icon}` | **通用安装包**：WorkBuddy、豆包、千问都能装（豆包的硬要求正是这个形态，2026-12-03 实测通过） |
+| `法律计算器大全-千问版_v1.6.0_20261120_(legal-calculator-suite).zip` | 同上的 frontmatter，文件装进顶层目录 `legal-calculator-suite/`（= `name`） | **千问**：它要求「顶层目录名 = name」；扁平包被拒时也改传这个 |
+| `法律计算器大全_v1.6.0_20261120_(legal-calculator-suite).html` | **单文件网页版**（JS/CSS/xlsx 全内联，约 800 KB） | **双击即用**：无需安装、无需部署，45 个计算器与报告导出全可用 |
+| `法律计算器大全_v1.6.0_20261120_(legal-calculator-suite)-src.zip` | 完整工程（`src/`、`skill/`、`dist/` 静态站点、`examples/`、配置与锁文件） | 源码交付 / 归档：`pnpm install` 后可跑网页与 CLI；**解压约 7 MiB，勿传技能库** |
 | `SHA256SUMS.txt` | 各包的 SHA-256 校验和 | 完整性核对 |
 | `archive/` | **历史版本**（上一版及更早，产品名为「法务计算器大全」） | 存档留查，**不作分发**；包名与内容保持当时原样，不随改名追溯修改 |
 
@@ -177,26 +174,18 @@ skill/
 `legal-calculator-suite-n.zip`（套目录）**在千问均安装成功**。三点同时被证实：重名是唯一病因、
 包内容（含 `lib/`、`scripts/`、854 KB）无问题、千问对两种层级都接受。
 
-于是处置也定了：**平台侧统一用 `legal-calculator-suite`**（变体包已改），你已装的那份与以后发的
-正式件是同一身份，下次升级删旧传新即可，不会再多出第二种名字。
+于是处置定版：**平台侧 name 全线统一为 `legal-calculator-suite`**，中文只作 `display_name` 与包名第一段。
+你已装的那份与以后发的正式件是同一身份，升级走「删旧传新」，不会再多出第二种名字。
 
-| 场景 | 传哪个 | 会不会撞 17416 |
+| 场景 | 传哪个 | 前置动作 |
 | --- | --- | --- |
-| WorkBuddy | `…(legal-calculator).skill.zip`（中文 name） | 会——库里旧记录还在的话先删，或改传豆包版 flat 包 |
-| 豆包 | `…-豆包版…zip`（name=suite） | 不会 |
-| 千问 | `…-千问版…zip`（name=suite，顶层目录同名） | 不会 |
+| WorkBuddy | `…(legal-calculator-suite).skill` | 库里若有旧的中文同名技能，先删（那是最早的安装记录） |
+| 豆包 | `…(legal-calculator-suite).zip`（扁平） | 无，实测直接可装 |
+| 千问 | `…-千问版…zip`（顶层目录同名） | 库里若留着早期探针 `legal-calculator-suite-n`，先删 |
 
-`release/upload/` 下的三个探针已完成使命，留作诊断工具（`probe-min2.zip` 至今是「通道到底通不通」
-最快的验证手段），日常分发只用 `release/` 里的正式件。
-
-| 顺序 | 文件 | 体积 | name | 只测一件事 |
-| --- | --- | --- | --- | --- |
-| 0 | `probe-min2.zip` | 471 B | `lc-probe-min2` | 通道／入口／账号（只有 1 个 SKILL.md） |
-| 1 | `legal-calculator-suite.zip` | 854 KB | `legal-calculator-suite` | 完整功能，`SKILL.md` 在包根（与正式豆包版同源） |
-| 2 | `legal-calculator-suite-n.zip` | 856 KB | `legal-calculator-suite-n` | 套 `<name>/`，目录名 = name（与正式千问版同源） |
-
-判定：0 失败说明该入口通道不通（换入口／查账号），与包无关；0 过、1 仍报 17416，说明不是重名而是
-账号级限制，需查技能库；1 过即装好，界面显示名仍是「法律计算器大全 · 一站式诉讼测算」。
+`release/upload/` 只留一个 `probe-min2.zip`（471 B，name `lc-probe-min2`）——它回答唯一还值得问的
+问题：**这个入口／账号到底能不能导入任何技能**。能装 → 通道正常，问题在包或重名；也装不上 →
+换入口／查账号。装完即删。
 
 ### 升级怎么走（每次发版都要过一次）
 
@@ -216,10 +205,9 @@ npx tsx maint/tools/clean-dupe-skills.ts --apply  # 执行，移到 ../skills-ar
 移出的是移动不是删除，`mv` 回去即可回滚。注意它只清本机落盘副本，**云端「个人技能库」里的
 同名记录仍需在客户端解除**——两者是不同的东西，本地删干净不等于云端腾出名字。
 
-这一套与正式发布件的差异只有三处：ASCII 文件名、ASCII 且全新的 `name`、frontmatter 只留
-`name`／`description`／`license`／`version` + `metadata{}`。正文、`lib/`、`scripts/`、`assets/`
-与正式包逐字节相同。生成命令：`node maint/tools/build-upload-set.mjs`（脚本内含名字唯一性断言，
-撞上已安装的名字会直接报错，避免再造出「自己堵自己」的探针）。
+这一套与正式发布件的差异：探针只有一个 `SKILL.md`（471 B），name 用 `lc-probe-min2` 这个一次性的名字，
+正文为一行固定回复，不含 `lib/`、`scripts/`、`assets/`。生成命令：`node maint/tools/build-upload-set.mjs`
+（脚本会扫本机已装技能名，撞名直接报错——上一版四档探针就是因为共用 name 而互相打架）。
 
 ```bash
 # 重新出包（一条命令产出全部发布件并重写 SHA256SUMS）
@@ -227,9 +215,9 @@ node maint/tools/build-release.mjs
 
 # 校验完整性与识别更新源
 cd legal-calculator && sha256sum -c release/SHA256SUMS.txt
-cd skill && npx tsx scripts/version.ts --check "../release/法律计算器大全_v1.6.0_20261120_(legal-calculator).skill"
+cd skill && npx tsx scripts/version.ts --check "../release/法律计算器大全_v1.6.0_20261120_(legal-calculator-suite).skill"
 
-# 技能安装：解压 .skill 包，把内层目录拷到 ~/.codebuddy/skills/legal-calculator
+# 技能安装：解压 .skill 包，把内层目录拷到 ~/.codebuddy/skills/legal-calculator-suite
 # 升级演练与执行
 npx tsx scripts/version.ts --upgrade <skill 包或目录> --target <安装目录> [--apply]
 

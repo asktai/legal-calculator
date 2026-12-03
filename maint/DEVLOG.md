@@ -1591,3 +1591,36 @@ sha256 相同（`0a1d7d7c…`，33,304 B），另两份都是 1.6.0 定稿前的
 legal-calculator」、`17416` 节加回执与三平台对照表；DEV_SPEC 第一行「现状」改为中文真源 + 平台变体名。
 
 **待回执**：WorkBuddy（中文 name）与豆包各一次实传结果。千问已可结案。
+
+---
+
+**2026-12-03 ｜ 定版：name 统一 `legal-calculator-suite`，发布件 6 件→5 件，取消豆包专版**
+
+用户指令：「同意技能名统一叫 legal-calculator-suite，中文「法律计算器大全」每次发包生成；
+WorkBuddy zip 版和 skill 版，千问版 zip；豆包不需要专版，我测试过豆包可以直接用 workbuddy 的
+zip 版——zip 格式通用性好」。
+
+**改动**（按依赖顺序）：
+
+1. `src/core/version.ts`：`SLUG` → `legal-calculator-suite`（真源一处，包名第三段／包内顶层目录／
+   各平台 `name` 全跟着走）；`skill/SKILL.md` 的 `name`、`slug` 同步，中文只留 `display_name`。
+2. `check.ts`：开发侧断言由「name ＝ 中文产品名」改为「name ＝ SKILL_ID」，并把中文名改判
+   `display_name`；`build-skill-bundles.mjs` 的守卫**反向**——原先禁止 name 与 slug 相同，
+   现在要求相同，另加「display_name 必须是中文」防止面板变英文。
+3. `build-skill-bundles.mjs`：`PRODUCT_NAME` 改为取 `display_name` 的「·」前一段。踩坑：
+   一开始仍取 `name`，生成的 `lib/version.mjs` 里 `PRODUCT_NAME` 变成 slug，`check.ts` 读桩
+   比锚点时把包名算成 `legal-calculator-suite_v1.6.0_…`，报「未找到四段式包」。
+4. `build-release.mjs` 重排出包清单：`.skill`（套目录＋真源完整 frontmatter）／`.zip`（扁平＋
+   compat frontmatter，通用）／`-src.zip`（完整工程，替代原先占用 `.zip` 的位置）／`.html`／
+   `-千问版.zip`；删除 `-豆包版.zip`。理由是豆包的三条硬要求正是扁平包形态，实测直接可装。
+5. `build-upload-set.mjs` 收成一个 471 B 的通道探针（`lc-probe-min2`），三个 suite 探针撤掉——
+   它们与正式件同名，留着只会让使用者传错文件。
+6. `publish-gh.sh` 的资产清单改 5 件、`SLUG` 从 `version.ts` 现读；`RELEASE_NOTES` 资产表同步。
+
+**验证**：五件重出（855.8 KB／854.5 KB／3599.3 KB／834.3 KB／855.8 KB）；体积自检 4 项 OK
+（技能库两件均 2.49 MiB）；`quick_validate.py` 对扁平包与千问版均 `Skill is valid!`；包内
+`check` FAIL 0、`smoke` 45/45、`audit` 70/70；HTML 外链脚本 0；`SHA256SUMS.txt` 5 行
+`sha256sum -c` 5/5 OK；开发侧 `check` FAIL 0（2 项数据时效 WARN 照旧）、`dev-rules` 全过、`tsc` 0 错。
+
+**注意**：本机 `~/.codebuddy/skills/legal-calculator/` 那份仍是中文 name（旧包），
+与新版 `name` 不一致；重装新版时会生成 `legal-calculator-suite` 目录，旧的按需删除。

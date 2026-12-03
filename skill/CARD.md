@@ -5,9 +5,9 @@
 | 字段 | 值 |
 | --- | --- |
 | 中文名称 | **法律计算器大全 · 一站式诉讼测算** |
-| 名称 | 法律计算器大全（frontmatter `name`，WorkBuddy 面板显示） |
-| 显示名 | 法律计算器大全 · 一站式诉讼测算（frontmatter `display_name`） |
-| 技术 ID | legal-calculator（frontmatter `slug`；包内顶层目录／包名第三段） |
+| 名称 | legal-calculator-suite（frontmatter `name`，各平台统一的技术标识） |
+| 显示名 | 法律计算器大全 · 一站式诉讼测算（frontmatter `display_name`，面板所见即此） |
+| 技术 ID | legal-calculator-suite（frontmatter `slug`；包内顶层目录／包名第三段） |
 | 一句话简介 | 45 个计算器 · 7 大类 · 输入参数即出结果，可导出 MD / Excel / Word / HTML / PDF / PNG |
 | 分类 | 法律 · 法务效率工具 |
 | 版本 | v1.6.0 |
@@ -35,8 +35,8 @@
 ## 平台登记用元数据（可直接粘贴）
 
 ```yaml
-name: 法律计算器大全
-slug: legal-calculator
+name: legal-calculator-suite
+slug: legal-calculator-suite
 display_name: 法律计算器大全 · 一站式诉讼测算
 tagline: 45 个计算器 · 7 大类 · 输入参数即出结果，可导出 MD/Excel/Word/HTML/PDF/PNG
 category: 法律 / 法务效率

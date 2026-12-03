@@ -67,16 +67,17 @@ function readIdentity() {
   if (!/^\d+\.\d+\.\d+/.test(version)) throw new Error(`SKILL.md frontmatter 读不到 version（读到「${version}」）`);
   const displayName = pick('display_name') || pick('name');
   const name = pick('name') || displayName.split('·')[0].trim();
-  /* name 支持中文（推荐），ASCII 名称也允许——但那样面板会显示英文，属使用者选择，不予阻断。
-     真正必须拦的是"没名字"与"name 抄成 slug"（后者在下面与 slug 比对处拦）。 */
-  if (!name) throw new Error('SKILL.md frontmatter 读不到 name：WorkBuddy 面板靠它显示技能名称');
+  if (!name) throw new Error('SKILL.md frontmatter 读不到 name：各平台靠它做技能身份');
   const slug = pick('slug');
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug))
     throw new Error(`frontmatter slug 不合法：「${slug}」。官方规范要求 kebab-case（小写字母数字、连字符分隔，不得下划线／首尾连字符／连续连字符）`);
-  /* name 与 slug 雷同＝等于没分流：面板与平台索引读同一个串，中文名等于没做。
-     这条挡住"把 name 抄成 slug 交差"（DEV_SPEC 三·五「不得互换混用」） */
-  if (name.toLowerCase() === slug.toLowerCase())
-    throw new Error(`frontmatter name 与 slug 不能相同（均为「${name}」）：name 供 WorkBuddy 面板显示，slug 供平台索引与目录命名，两者须分开`);
+  /* 2026-12-03 起 name 与 slug 同为平台技术标识（`legal-calculator-suite`）：
+     平台按 name 判重名、且 zip 上传不能覆盖，中文产品名只走 display_name 与包名第一段。
+     所以这里反过来了——要求两者**一致**，并强制 display_name 是中文，防止面板显示成英文。 */
+  if (name !== slug)
+    throw new Error(`frontmatter name 与 slug 须一致（name=${name}／slug=${slug}）：两者同为平台技术标识，改一处必须改两处`);
+  if (!/[\u4e00-\u9fa5]/.test(displayName))
+    throw new Error(`frontmatter display_name 必须是中文（当前「${displayName}」）：name 已是 ASCII 技术标识，面板显示全靠它`);
   const author = pick('author');
   const license = pick('license');
   const updated = pick('updated');
@@ -142,7 +143,9 @@ async function main() {
   }
   const esbuild = await loadEsbuild();
   const id = readIdentity();
-  const productName = id.name;
+  /* 中文产品名取 display_name 的「·」之前一段：name 现在是 ASCII 技术标识
+     （legal-calculator-suite），不能再拿它当产品名，否则报告抬头会印出 slug。 */
+  const productName = id.displayName.split('·')[0].trim() || id.name;
 
   fs.mkdirSync(OUT, { recursive: true });
   const stubPath = path.join(OUT, 'version.mjs');

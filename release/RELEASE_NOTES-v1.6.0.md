@@ -38,12 +38,15 @@
 
 | 文件 | 说明 |
 |---|---|
-| `legal-calculator_v1.6.0_20261120.skill` | 技能包（顶层 `legal-calculator/`，解压约 2.5 MiB） |
-| `legal-calculator_v1.6.0_20261120.skill.zip` | 同上，仅扩展名为 `.zip`——上传框只让选 zip 时用这个 |
-| `legal-calculator_v1.6.0_20261120.zip` | 完整工程（含 src / dist / examples / skill，解压约 7 MiB，**不要**用于技能库导入） |
-| `legal-calculator_v1.6.0_20261120.html` | 自包含单文件网页版（离线可用） |
-| `legal-calculator_v1.6.0_20261120-doubao.zip` | **豆包版**：`SKILL.md` 位于包根，frontmatter 只留 `name`（ASCII）/`description`/`license`/`metadata`，展示信息按平台规范放进 `metadata` |
-| `legal-calculator_v1.6.0_20261120-qwen.zip` | **千问版**：frontmatter 同豆包版，文件装进顶层目录 `legal-calculator/`（该平台要求目录名 = name） |
+| `legal-calculator-suite_v1.6.0_20261120.skill` | 技能包（顶层 `legal-calculator-suite/`，解压约 2.5 MiB）——WorkBuddy 用这个 |
+| `legal-calculator-suite_v1.6.0_20261120.zip` | **通用安装包**（扁平，`SKILL.md` 在包根）——WorkBuddy／豆包／千问都能装 |
+| `legal-calculator-suite_v1.6.0_20261120.html` | 自包含单文件网页版（离线可用） |
+| `legal-calculator-suite_v1.6.0_20261120-src.zip` | 完整工程源码（含 src / dist / examples / skill，解压约 7 MiB，**不要**传技能库） |
+| `legal-calculator-suite_v1.6.0_20261120-qwen.zip` | **千问版**：frontmatter 同通用包，文件装进顶层目录 `legal-calculator-suite/`（该平台要求顶层目录名 = name） |
+
+> 2026-12-03 起平台 `name` 全线统一为 `legal-calculator-suite`：平台按 `name` 判重名，
+> zip 上传只能新建、不能覆盖，同名再传会报 `17416`。中文「法律计算器大全」保留在
+> `display_name` 与包名第一段，界面显示不变。
 
 校验值见 Release 正文末尾与仓库 `release/SHA256SUMS.txt`。
 

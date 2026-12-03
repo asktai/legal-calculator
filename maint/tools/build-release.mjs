@@ -42,22 +42,18 @@ const DATE = pick('RELEASE_DATE').replace(/-/g, '');
 
 const base = `${PRODUCT}_v${VERSION}_${DATE}_(${SLUG})`;
 const qwenBase = `${PRODUCT}-千问版_v${VERSION}_${DATE}_(${SLUG})`;
-const doubaoBase = `${PRODUCT}-豆包版_v${VERSION}_${DATE}_(${SLUG})`;
 
 /**
- * 平台侧的技能标识（写进变体包 frontmatter 的 name）。
+ * 出包清单（2026-12-03 定版）：
+ *   <base>.skill            技能包，顶层 <SLUG>/，保留真源完整 frontmatter —— WorkBuddy 原生形态 / 更新源
+ *   <base>.zip              扁平通用包，SKILL.md 在包根，compat frontmatter —— WorkBuddy / 豆包 / 千问 都能装
+ *   <base>-src.zip          完整工程源码 —— 归档，勿传技能库
+ *   <base>.html             单文件网页版 —— 双击即用
+ *   <qwenBase>.zip          千问版，顶层目录 = SLUG，compat frontmatter —— 千问要求「目录名 = name」
  *
- * 为什么不直接用 SLUG：平台把 name 当**全局唯一的技能身份**，同名再传会被拒
- * （`17416: ready skill "X" cannot be overwritten by legacy latest`），而 zip 上传
- * 只能新建、不能覆盖。本机历史上的 legal-calculator / legal-calculator-cn 都已占位，
- * 2026-12-03 实测 `legal-calculator-suite` 在千问可装，故平台侧统一用它——
- * 让「已经装上的那份」与「以后发的正式件」是同一个身份，升级只需删旧传新，
- * 不会每版多出一个名字、也不会出现「探针能装、正式包不能装」。
- *
- * SLUG 仍然管文件名第三段与主包顶层目录（交付标识），两者刻意分开：
- * name 受平台占用约束、会变；文件名标识要稳定、便于归档核对。
+ * 豆包不出专版：它的硬要求（SKILL.md 在包根、metadata 齐全、ASCII name）正是扁平 .zip 的形态，
+ * 2026-12-03 实测可直接安装；少一个变体，就少一处"改了一处忘了另一处"。
  */
-const SKILL_NAME = 'legal-calculator-suite';
 
 const kb = (n) => `${(n / 1024).toFixed(1)} KB`;
 const mib = (n) => `${(n / 1048576).toFixed(2)} MiB`;
@@ -89,7 +85,7 @@ function compatSkillMd(raw) {
   if (!desc) throw new Error('SKILL.md frontmatter 缺少 description（平台必填）');
   const head = [
     '---',
-    `name: ${SKILL_NAME}`,
+    `name: ${SLUG}`,
     `description: ${desc}`,
     `version: "${VERSION}"`,
     ...(license ? [`license: ${license}`] : []),
@@ -170,18 +166,22 @@ fs.mkdirSync(TMP, { recursive: true });
 
 const rows = [];
 
-/* 1) .skill —— 顶层 <slug>/ 包住 skill/ */
+/* 1) .skill —— 顶层 <id>/ 包住 skill/，保留真源完整 frontmatter（WorkBuddy 原生形态 / 更新源） */
 fs.cpSync(path.join(ROOT, 'skill'), path.join(TMP, SLUG), { recursive: true });
 const skillPath = path.join(REL, `${base}.skill`);
 zipDir(TMP, SLUG, skillPath);
-rows.push({ name: `${base}.skill`, file: skillPath, note: `技能包（顶层 ${SLUG}/）` });
+rows.push({ name: `${base}.skill`, file: skillPath, note: `技能包（顶层 ${SLUG}/，原始 frontmatter）` });
 
-/* 2) .skill.zip —— 同字节，只换扩展名 */
-const skillZipPath = path.join(REL, `${base}.skill.zip`);
-fs.copyFileSync(skillPath, skillZipPath);
-rows.push({ name: `${base}.skill.zip`, file: skillZipPath, note: '与 .skill 逐字节相同' });
+/* 2) .zip —— 扁平通用包：SKILL.md 在包根，WorkBuddy／豆包／千问都能装（最宽容的形态） */
+const flatStage = path.join(TMP, 'flat');
+fs.cpSync(path.join(ROOT, 'skill'), flatStage, { recursive: true });
+const rawSkillMd = fs.readFileSync(path.join(ROOT, 'skill/SKILL.md'), 'utf8');
+fs.writeFileSync(path.join(flatStage, 'SKILL.md'), compatSkillMd(rawSkillMd));
+const flatZip = path.join(REL, `${base}.zip`);
+zipFlat(flatStage, flatZip);
+rows.push({ name: `${base}.zip`, file: flatZip, note: '通用安装包（扁平 · SKILL.md 在包根）' });
 
-/* 3) .zip —— 完整工程，白名单 */
+/* 3) -src.zip —— 完整工程，白名单 */
 const projRoot = path.join(TMP, 'proj');
 const projDir = path.join(projRoot, base);
 fs.mkdirSync(projDir, { recursive: true });
@@ -191,9 +191,9 @@ for (const f of ['index.html', 'package.json', 'pnpm-lock.yaml', 'README.md', 't
 for (const d of ['dist', 'examples', 'skill', 'src']) {
   fs.cpSync(path.join(ROOT, d), path.join(projDir, d), { recursive: true });
 }
-const projZip = path.join(REL, `${base}.zip`);
+const projZip = path.join(REL, `${base}-src.zip`);
 zipDir(projRoot, base, projZip);
-rows.push({ name: `${base}.zip`, file: projZip, note: '完整工程（勿传技能库）' });
+rows.push({ name: `${base}-src.zip`, file: projZip, note: '完整工程源码（勿传技能库）' });
 
 /* 4) .html —— 单文件网页版 */
 const single = path.join(ROOT, 'dist-single/index.html');
@@ -204,32 +204,26 @@ rows.push({ name: `${base}.html`, file: htmlPath, note: '单文件网页版' });
 
 /* 5) -千问版.zip —— 顶层目录 = 技能名（千问硬要求），frontmatter 只留规范字段 */
 const qStage = path.join(TMP, 'qwen');
-const qDir = path.join(qStage, SKILL_NAME);
+const qDir = path.join(qStage, SLUG);
 fs.cpSync(path.join(ROOT, 'skill'), qDir, { recursive: true });
-const rawSkillMd = fs.readFileSync(path.join(qDir, 'SKILL.md'), 'utf8');
 fs.writeFileSync(path.join(qDir, 'SKILL.md'), compatSkillMd(rawSkillMd));
 const qwenZip = path.join(REL, `${qwenBase}.zip`);
-zipDir(qStage, SKILL_NAME, qwenZip);
-rows.push({ name: `${qwenBase}.zip`, file: qwenZip, note: `千问（顶层 ${SKILL_NAME}/ · name: ${SKILL_NAME}）` });
+zipDir(qStage, SLUG, qwenZip);
+rows.push({ name: `${qwenBase}.zip`, file: qwenZip, note: `千问（顶层 ${SLUG}/ · name: ${SLUG}）` });
 
-/* 6) -豆包版.zip —— SKILL.md 位于压缩包根（豆包硬要求），其余文件同级平铺 */
-const dStage = path.join(TMP, 'doubao');
-fs.cpSync(path.join(ROOT, 'skill'), dStage, { recursive: true });
-fs.writeFileSync(path.join(dStage, 'SKILL.md'), compatSkillMd(rawSkillMd));
-const doubaoZip = path.join(REL, `${doubaoBase}.zip`);
-zipFlat(dStage, doubaoZip);
-rows.push({ name: `${doubaoBase}.zip`, file: doubaoZip, note: '豆包（SKILL.md 在包根 · metadata 齐全）' });
+/* 豆包不再出专版：第 2 件那个扁平 .zip 它直接能用（2026-12-03 实测），少一个变体少一处走样 */
 
 /* ── 体积与合规自检 ── */
 const skillTotal = unzipTotal(skillPath);
+const flatTotal = unzipTotal(flatZip);
 const qwenTotal = unzipTotal(qwenZip);
-const variant = verifyVariant(qwenZip, SKILL_NAME);
-const flat = verifyFlat(doubaoZip, SKILL_NAME);
+const variant = verifyVariant(qwenZip, SLUG);
+const flat = verifyFlat(flatZip, SLUG);
 const limits = [
-  { what: '技能库解压上限', limit: 5242880, got: skillTotal, unit: mib },
+  { what: '技能库解压上限（.skill）', limit: 5242880, got: skillTotal, unit: mib },
+  { what: '技能库解压上限（.zip 通用包）', limit: 5242880, got: flatTotal, unit: mib },
   { what: '千问 zip 包上限', limit: 10 * 1048576, got: fs.statSync(qwenZip).size, unit: mib },
   { what: '千问解压合规（无硬上限，仅记录）', limit: Infinity, got: qwenTotal, unit: mib },
-  { what: '豆包 zip 包上限（按 10 MiB 预留）', limit: 10 * 1048576, got: fs.statSync(doubaoZip).size, unit: mib },
 ];
 
 /* ── 校验和 ── */
@@ -248,7 +242,7 @@ for (const l of limits) {
   console.log(`  ${mark} ${l.what}：${l.unit(l.got)}（上限 ${cap}）`);
 }
 console.log(`  OK   千问包结构：顶层 ${variant.top}/ · SKILL.md name=${variant.name}`);
-console.log(`  OK   豆包包结构：SKILL.md 在包根 · name=${flat.name} · metadata 三件套齐全`);
+console.log(`  OK   通用包结构：SKILL.md 在包根 · name=${flat.name} · metadata 三件套齐全`);
 
 const over = limits.filter((l) => l.got > l.limit);
 if (over.length) {

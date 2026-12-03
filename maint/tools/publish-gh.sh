@@ -17,10 +17,11 @@ PRODUCT='法律计算器大全'
 VER=$(grep -oP "VERSION = '\K[^']+" "$WORK/src/core/version.ts")
 DATE=$(grep -oP "RELEASE_DATE = '\K[^']+" "$WORK/src/core/version.ts" | tr -d '-')
 TAG="v$VER"
-BASE="${PRODUCT}_v${VER}_${DATE}_(legal-calculator)"
-QWEN="${PRODUCT}-千问版_v${VER}_${DATE}_(legal-calculator)"
-DOUBAO="${PRODUCT}-豆包版_v${VER}_${DATE}_(legal-calculator)"
-ASCII="legal-calculator_v${VER}_${DATE}"
+# 技能标识真源：src/core/version.ts 的 SLUG（2026-12-03 起 legal-calculator-suite）
+SLUG=$(grep -oP "SLUG = '\K[^']+" "$WORK/src/core/version.ts")
+BASE="${PRODUCT}_v${VER}_${DATE}_(${SLUG})"
+QWEN="${PRODUCT}-千问版_v${VER}_${DATE}_(${SLUG})"
+ASCII="${SLUG}_v${VER}_${DATE}"
 STAGE=/tmp/publish-gh-$VER
 UA='legal-calculator-release'
 CID="${IDE_EDITOR_SERVER_GITHUB_CLIENT_ID:-}"
@@ -28,11 +29,9 @@ CID="${IDE_EDITOR_SERVER_GITHUB_CLIENT_ID:-}"
 cd "$WORK" || exit 1
 
 # ── 前置自检 ──
-for ext in skill skill.zip zip html; do
-  [ -f "release/${BASE}.${ext}" ] || { echo "MISSING release/${BASE}.${ext}"; exit 10; }
+for f in "${BASE}.skill" "${BASE}.zip" "${BASE}.html" "${BASE}-src.zip" "${QWEN}.zip"; do
+  [ -f "release/${f}" ] || { echo "MISSING release/${f}"; exit 10; }
 done
-[ -f "release/${QWEN}.zip" ] || { echo "MISSING release/${QWEN}.zip"; exit 10; }
-[ -f "release/${DOUBAO}.zip" ] || { echo "MISSING release/${DOUBAO}.zip"; exit 10; }
 git rev-parse -q --verify "refs/tags/$TAG" > /dev/null || { echo "MISSING tag $TAG"; exit 11; }
 if command -v sha256sum > /dev/null; then
   ( cd release && sha256sum -c SHA256SUMS.txt > /dev/null ) || { echo "SHA256 MISMATCH"; exit 12; }
@@ -83,11 +82,11 @@ echo "PUSH_TAG=$?  $(tail -1 /tmp/push-tag.log)"
 
 # ── 资产准备（ASCII 名，避开 GitHub 对中文括号的 URL 转义） ──
 rm -rf "$STAGE"; mkdir -p "$STAGE"
-for ext in skill skill.zip zip html; do
-  cp "release/${BASE}.${ext}" "$STAGE/${ASCII}.${ext}"
-done
-cp "release/${QWEN}.zip" "$STAGE/${ASCII}-qwen.zip"
-cp "release/${DOUBAO}.zip" "$STAGE/${ASCII}-doubao.zip"
+cp "release/${BASE}.skill"   "$STAGE/${ASCII}.skill"
+cp "release/${BASE}.zip"     "$STAGE/${ASCII}.zip"
+cp "release/${BASE}.html"    "$STAGE/${ASCII}.html"
+cp "release/${BASE}-src.zip" "$STAGE/${ASCII}-src.zip"
+cp "release/${QWEN}.zip"     "$STAGE/${ASCII}-qwen.zip"
 
 # ── Release ──
 NOTES="release/RELEASE_NOTES-${TAG}.md"
@@ -96,8 +95,8 @@ GH_TOKEN="$TOKEN" gh release create "$TAG" \
   --repo "$REPO" \
   --title "${TAG}（${DATE:0:4}-${DATE:4:2}-${DATE:6:2}）诉讼成本测算单定稿" \
   --notes-file "$NOTES" \
-  "$STAGE/${ASCII}.skill" "$STAGE/${ASCII}.skill.zip" "$STAGE/${ASCII}.zip" \
-  "$STAGE/${ASCII}.html" "$STAGE/${ASCII}-qwen.zip" "$STAGE/${ASCII}-doubao.zip" > /tmp/release-gh.log 2>&1
+  "$STAGE/${ASCII}.skill" "$STAGE/${ASCII}.zip" "$STAGE/${ASCII}.html" \
+  "$STAGE/${ASCII}-src.zip" "$STAGE/${ASCII}-qwen.zip" > /tmp/release-gh.log 2>&1
 rc=$?
 echo "RELEASE=$rc"; tail -8 /tmp/release-gh.log
 [ "$rc" -eq 0 ] && echo "OK https://github.com/${REPO}/releases/tag/${TAG}"

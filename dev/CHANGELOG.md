@@ -10,6 +10,25 @@
 
 ---
 
+## 打包口径（未发版）｜ 2026-12-03 ｜ 平台 name 统一 `legal-calculator-suite`，发布件 6 件→5 件
+
+**性质**：**打包与分发**。技能功能、版本号（v1.6.0）均未变，改的是"发出去的文件长什么样"。
+
+- 平台 `name` 与 `slug` 统一为 `legal-calculator-suite`；中文「法律计算器大全」只在
+  `display_name` 与包名第一段，界面显示不变；
+- 发布件：`.skill`（WorkBuddy）＋ `.zip`（扁平通用，WorkBuddy／豆包／千问通吃）＋
+  `-千问版.zip` ＋ `.html` ＋ `-src.zip`（源码归档）；**取消豆包专版**（实测通用包可直接装）；
+- 起因是平台报 `17416: ready skill "X" cannot be overwritten by legacy latest`——同名技能已存在，
+  zip 上传不许覆盖。旧包名 `legal-calculator` 早在库里占位，故全线换名。
+
+**踩坑**：一度以为病因是体积／脚本／目录层级，造了四档探针逐个排除，结果四个包共用一个 name，
+第一个装成之后全被同一守卫挡住——探针自己把自己堵死。教训：**一包一名，且都不能是库里已有的名**。
+
+**验证**：五件重出；`quick_validate.py` 对扁平包与千问版均判 valid；包内 `check` FAIL 0、
+`smoke` 45/45、`audit` 70/70；HTML 外链脚本 0；`SHA256SUMS.txt` 5 行 `sha256sum -c` 全 OK。
+
+---
+
 ## v1.6.0（迭代 8）｜ 2026-11-19 ｜ 新增「诉讼成本测算单」模板（cost-sheet）
 
 **性质**：**功能**。呈批/报价场景的单页成本单：一页 A4 图（上文字下图表、法律依据贴底）+ 紧凑可复制 MD。

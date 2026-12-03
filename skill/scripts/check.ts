@@ -138,16 +138,16 @@ function checkAnchors(): void {
   if (docDate && RELEASE_DATE && docDate !== RELEASE_DATE)
     fail('skill/SKILL.md 发布日期', `${docDate} ≠ RELEASE_DATE ${RELEASE_DATE}`);
 
-  // 命名真源判定（DEV_SPEC「技能命名纪律」）：面板名称 name 用中文产品名、
-  // display_name 用中文全称，均以 version.ts 为真源；slug 只许出现在技术标识位
-  // （frontmatter slug / 包内顶层目录 / 包名第三段），name 与 slug 不得互换混用
+  // 命名真源判定（DEV_SPEC「技能命名纪律」）：面板显示走 display_name（中文全称），
+  // name 与 slug 同为技术标识、都取 version.ts 的 SLUG —— 2026-12-03 起统一为
+  // `legal-calculator-suite`，理由见 version.ts 注释（平台按 name 判重名，zip 不能覆盖）。
+  // 中文产品名只出现在 display_name、包名第一段与文档正文，不再承担 name 角色。
   const fmDisplay = skillFm?.[1].match(/^display_name:\s*(.+)$/m)?.[1]?.trim() ?? '';
   if (fmDisplay !== DISPLAY_NAME)
     fail('skill/SKILL.md frontmatter', `display_name="${fmDisplay}"，应为中文显示名真源 "${DISPLAY_NAME}"（version.ts DISPLAY_NAME）`);
-  // 开发侧真源固定用中文产品名；千问工作版的 slug 形态只在出包时由 build-release.mjs 临时生成
   const fmName = skillFm?.[1].match(/^name:\s*(.+)$/m)?.[1]?.trim() ?? '';
-  if (fmName !== PRODUCT_NAME)
-    fail('skill/SKILL.md frontmatter', `name="${fmName}"，应为中文产品名 "${PRODUCT_NAME}"（WorkBuddy 面板显示，version.ts PRODUCT_NAME）`);
+  if (fmName !== SKILL_ID)
+    fail('skill/SKILL.md frontmatter', `name="${fmName}"，应为技术标识 ${SKILL_ID}（version.ts SLUG，各平台统一）`);
   const fmSlug = skillFm?.[1].match(/^slug:\s*(\S+)/m)?.[1] ?? '';
   if (fmSlug !== SKILL_ID)
     fail('skill/SKILL.md frontmatter', `slug=${fmSlug}，应为技术 ID ${SKILL_ID}（version.ts SLUG）`);
