@@ -7,3 +7,6 @@ Thumbs.db
 release/archive/
 maint/scratch/
 *.log
+
+# 上传暂存区里的临时副本（ASCII 文件名为平台上传用，不进版本库）
+release/upload/*.zip
