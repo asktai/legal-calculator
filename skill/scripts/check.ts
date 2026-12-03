@@ -157,7 +157,29 @@ function checkAnchors(): void {
    * 这类"不报错的错答案"比报错危险，用旧写法的指纹把它钉住。 */
   if (/eq < 0 \? 'true'/.test(read('skill/scripts/cli.ts')))
     fail('skill/scripts/cli.ts', '出现旧的「只认 --k=v」参数解析写法：`--k v` 会被当成 true，金额会静默算成 0');
-  else if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(fmSlug))
+
+  /* 帮助与指令守卫：这是两件不同的事，不能混。
+   * - 唤醒词（`？` `?` `help` `帮助` `说明`）只输出帮助，必须被认，否则会被当成计算器 id 报未知；
+   * - `升包` **不是唤醒词**，是升级动作，cli.ts 必须有 runUpgrade 真的去比对／预演／安装，
+   *   文档也必须写明这层区别——否则又会退化成"说升包只打印一段帮助"。
+   * 文档写了代码没实现、或代码改了文档没跟，都算失败。 */
+  const skillMd = read('skill/SKILL.md');
+  if (!/^## 帮助与唤醒词/m.test(skillMd))
+    fail('skill/SKILL.md', '缺少「## 帮助与唤醒词」一节：用户说「帮助/说明/？」时没有可复述的内容');
+  for (const w of ['？', '?', 'help', '帮助', '说明']) {
+    if (!skillMd.includes('`' + w + '`'))
+      fail('skill/SKILL.md 帮助与唤醒词', `唤醒词「${w}」未在文档中登记（须写成反引号包裹的形式）`);
+  }
+  if (!skillMd.includes('`升包`'))
+    fail('skill/SKILL.md 帮助与唤醒词', '升级指令「升包」未在文档中登记');
+  if (!skillMd.includes('不是唤醒词'))
+    fail('skill/SKILL.md 帮助与唤醒词', '未写明「升包不是唤醒词」：容易被当成帮助别名，只打印用法而不执行升级');
+  const cliSrc = read('skill/scripts/cli.ts');
+  if (!/HELP_WORDS/.test(cliSrc))
+    fail('skill/scripts/cli.ts', '缺少 HELP_WORDS 唤醒词分支：「帮助」「说明」「？」会被当成计算器 id 报未知');
+  if (!/UPGRADE_WORDS/.test(cliSrc) || !/function runUpgrade/.test(cliSrc))
+    fail('skill/scripts/cli.ts', '「升包」缺 runUpgrade 动作分支：要么被当成计算器 id，要么退化成只打印帮助');
+  if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(fmSlug))
     fail('skill/SKILL.md frontmatter', `slug=${fmSlug} 不是 kebab-case（小写字母数字、连字符分隔）`);
 
   // 规模数字（软锚点）：与实际计算器/脚本数量比对

@@ -20,6 +20,8 @@ import { createRequire } from 'node:module';
 import type { CalcValues } from '../../src/core/types';
 import type { ExportFormat, Party } from '../../src/core/report';
 import { loadFirst, CORE_CANDIDATES } from './core-loader';
+/* 升级动作复用 version.ts 的比对／预演／安装实现，避免在 cli 里另写一套路径与 zip 解析 */
+import { main as versionMain } from './version';
 
 /* 三类核心能力分别装：计算器注册表、报告导出、版本常量。
    每个都"先包内 lib、再开发侧 src"，装到哪都能跑（见 core-loader.ts）。 */
@@ -88,6 +90,8 @@ function printHelp(): void {
       --out <文件或目录>
       示例：cost-sheet --amount=55821 --plaintiff=甲公司 --defendant=乙公司 --case-type=合同纠纷--货款催收 --jurisdiction=广东中山市 --format md,png
   --help                       显示本帮助
+  help / 帮助 / 说明 / ？        唤醒词：同 --help（直接说就行，不必加参数）
+  升包 [源] [--apply]           升级指令（不是唤醒词）：比对版本 → 预演 → 加 --apply 才安装
 
 示例：
   npx tsx skill/scripts/cli.ts civil-fee --amount=1000000
@@ -95,6 +99,54 @@ function printHelp(): void {
       --startDate=2025-01-01 --endDate=2026-06-30
   npx tsx skill/scripts/cli.ts --report report.json --format md --out 报告.md
 `);
+}
+
+/**
+ * 升级指令：`升包 [源] [--apply]`
+ *
+ * 它**不是唤醒词的别名**。唤醒词（`？` `help` `帮助` `说明`）只输出帮助；
+ * `升包` 走的是真实动作：比对版本 → 预演覆盖计划 →（加 `--apply` 才）安装。
+ *
+ * 默认只读：不给 `--apply` 时一个字节都不动，沿用 version.ts 的保护规则
+ * （examples/ 永不覆盖、目标侧多余文件一律保留、安装前整目录备份）。
+ */
+function runUpgrade(args: string[]): void {
+  const w = args.indexOf('--watch');
+  if (w >= 0 && args[w + 1]) {
+    versionMain(['--watch', args[w + 1]]);
+    return;
+  }
+
+  const src = args.find((a) => !a.startsWith('-')) ?? '';
+  const apply = args.includes('--apply');
+  /* 安装目录＝本脚本所在 scripts/ 的上一级；被 tsx 以相对路径调起时同样成立 */
+  const root = path.dirname(path.dirname(path.resolve(process.argv[1] ?? '.')));
+
+  console.log(VERSION_LINE);
+  console.log('');
+
+  if (!src) {
+    /* 没给源：用 --watch 登记过的那个；没登记时 version.ts 会提示怎么登记（返回 2） */
+    const code = versionMain(['--check']);
+    if (code === 2) {
+      console.log('');
+      console.log('  升包 <新版目录或 .skill / .zip>   与指定源比对');
+      console.log('  升包 --watch <源>                 登记更新源，以后直接说「升包」');
+      console.log('  升包 <源> --apply                 比对无误后真正装上去');
+    }
+    return;
+  }
+
+  const c = versionMain(['--check', src]);
+  /* 只有"确实有更新"（退出码 1）才继续：0 已是最新、2 源不可用、3 源版本更低，
+     version.ts 都已说清，此时再提示 --apply 是误导 */
+  if (c !== 1) return;
+  if (apply) {
+    /* --apply 时 upgrade 自己会先打印覆盖／新增／保留清单，再备份、再写入，顺序不变 */
+    versionMain(['--upgrade', src, '--target', root, '--apply']);
+  } else {
+    console.log(`  要装上去：升包 ${src} --apply   （先打印覆盖清单，再备份、再写入）`);
+  }
 }
 
 /** 本机时区的今天（YYYY-MM-DD），避免 toISOString 的 UTC 偏移导致日期差一天 */
@@ -695,7 +747,16 @@ function runCostSheet(flags: Record<string, string>, formatSpec: string, out?: s
 }
 
 async function main(): Promise<void> {
-  if (!arg.length || arg.includes('--help') || arg.includes('-h')) {
+  /* 两件事，两套词，不能混：
+     - 唤醒词 HELP_WORDS：只输出帮助（用户手打中文是常态，不能让「帮助」被当成计算器 id 报未知）；
+     - 指令 UPGRADE_WORDS：`升包` 不是唤醒词，它执行升级动作（比对 → 预演 → --apply 才安装）。 */
+  const HELP_WORDS = ['help', '帮助', '说明', '？', '?'];
+  const UPGRADE_WORDS = ['升包', '升级', 'update'];
+  if (arg[0] && UPGRADE_WORDS.includes(arg[0].toLowerCase())) {
+    runUpgrade(arg.slice(1));
+    return;
+  }
+  if (!arg.length || arg.includes('--help') || arg.includes('-h') || (arg[0] && HELP_WORDS.includes(arg[0].toLowerCase()))) {
     printHelp();
     return;
   }

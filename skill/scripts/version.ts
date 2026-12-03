@@ -404,7 +404,7 @@ function check(src: string): number {
     console.log(`${P} 有更新：v${i.version} → v${sver}`);
     console.log(`${P} 先看改了什么：npx tsx scripts/version.ts --changelog ${src}`);
     console.log(`${P} 再预演升级：npx tsx scripts/version.ts --upgrade ${src} --target <安装目录>`);
-    return 0;
+    return 1; // 退出码语义：0 不需要升级 / 1 有更新（与 --notice 一致）/ 2 源不可用 / 3 源版本更低
   }
   console.log(`${P} 更新源版本 **低于** 当前版本（v${sver} < v${i.version}）——确认是否拿错了包；继续安装会**回退**功能。`);
   return 3;
@@ -584,8 +584,8 @@ function help(): void {
 `);
 }
 
-function main(): number {
-  const argv = process.argv.slice(2);
+function main(args: string[] = process.argv.slice(2)): number {
+  const argv = args;
   const get = (flag: string): string | null => {
     const i = argv.indexOf(flag);
     if (i < 0) return null;
