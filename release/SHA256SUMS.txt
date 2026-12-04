@@ -1,4 +1,4 @@
-180581b58cd8cde0bf6abcb7d7349747ce1b72f08b07132d2e414c24d6485e1c  法律计算器大全_v1.11.0_20261204_(legal-calculator-suite).skill
-a3cbba85bcf9bd340446980ce5de78e94b0f892e86955b2e38f80f12ec9e23fb  法律计算器大全_v1.11.0_20261204_(legal-calculator-suite).zip
-77163a2c41fd2b58b293e721ab664d04a2492eb7134501a008656ec9041dd9a6  法律计算器大全_v1.11.0_20261204_(legal-calculator-suite)-src.zip
-a0200d7ceee73feaf5b2e9ad3319fece549ad009541a4e5c8038423399dd9fc3  法律计算器大全_v1.11.0_20261204_(legal-calculator-suite).html
+64ea751fc0105f17b54d1bdee9a3829b7c53bb61dd820177f536faaac89d35a7  法律计算器大全_v1.11.1_20261204_(legal-calculator-suite).skill
+30577447b86f1ee2ac7f12cf48f5059299553b106eebd6dd27fa64c74a78a6e3  法律计算器大全_v1.11.1_20261204_(legal-calculator-suite).zip
+8609ccdf54e87e92ba0ff09234c60d8f899c0c7fa15d804d8523f3e1421384ac  法律计算器大全_v1.11.1_20261204_(legal-calculator-suite)-src.zip
+91c4621fd7a8038f242c567b713e4b161b739de179115760e8eabc53b733cd82  法律计算器大全_v1.11.1_20261204_(legal-calculator-suite).html

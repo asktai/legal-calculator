@@ -436,6 +436,38 @@ function checkLawyerFee(): void {
   if (nat.level !== 'national') fail('lawyerFee.ts', '未收录的省份没有回落到全国参考档');
   if (nat.fee <= 0) fail('lawyerFee.ts', '全国参考档算出 0 元');
 
+  /* 律师费标准源头清单（references/lawyer-fee-sources.md）：
+   * 清单与规则表是同一件事的两个面——规则表算得出数，清单说得清凭什么。
+   * 两边脱节就出问题：清单少一省，使用者按清单去查却查不到该省依据；
+   * 清单里的链接失效或格式错，交付物本身就不可信。
+   * 这里守三件事：21 省逐一在册、链接一律 http(s)、「仅有文号」的省份必须如实标注。 */
+  const srcMd = read('skill/references/lawyer-fee-sources.md');
+  if (!srcMd) {
+    fail('skill/references/lawyer-fee-sources.md', '缺少律师费标准源头清单：规则表只说「依据某文号」，不说出处在哪、使用者无法自行核验');
+  } else {
+    for (const r of rules) {
+      if (r.province === '全国') continue;
+      if (!srcMd.includes(r.province))
+        fail('lawyer-fee-sources.md', `${r.province} 未登记进源头清单（规则表有、清单没有，两边对不上）`);
+    }
+    const links = srcMd.match(/\]\(([^)]+)\)/g) ?? [];
+    if (links.length < 15)
+      fail('lawyer-fee-sources.md', `清单里只有 ${links.length} 个链接——「源头清单」没有可点的出处就只是一份文号表`);
+    for (const l of links) {
+      /* 形如 ](url) —— 去掉前 2 字符 "]( " 与末尾 1 字符 ")" */
+      const url = l.slice(2, -1);
+      if (!/^https?:\/\//.test(url))
+        fail('lawyer-fee-sources.md', `链接格式不是 http(s)：${url.slice(0, 60)}`);
+    }
+    /* 「仅有文号」必须真的写出来——把没找到官方原文的地方含混过去，
+       等于让使用者以为清单是全的，实际有一半查不到 */
+    if (!srcMd.includes('仅有文号'))
+      fail('lawyer-fee-sources.md', '未标注「仅有文号」的省份：查不到官方原文的地方必须如实说明，不能让清单显得比实际完整');
+    /* 清单必须写清「全国已无现行政府指导价」这个前提，否则看表的人会误以为各省都有强制定价 */
+    if (!/全国已无现行政府指导价/.test(srcMd))
+      fail('lawyer-fee-sources.md', '未写明「全国已无现行政府指导价」这个前提：看表的人会误以为各省仍有强制定价');
+  }
+
   /* 省份识别回归：写法千变，认错省等于用错规则 */
   const cases: Array<[string, string | null]> = [
     ['广东省中山市', '广东'],
@@ -883,7 +915,7 @@ if (!DEV_MODE) {
   BASE = PKG; // 装包后所有相对路径以技能包根为基准（ROOT 在安装位置指向包外，会误报"全都缺"）
   console.log(`包内自检 · 当前版本 v${VERSION}（安装形态，无 src/）\n`);
   const have = (rel: string): boolean => fs.existsSync(path.join(BASE, rel));
-  const must = ['SKILL.md', 'CARD.md', 'VERSION.md', 'HELP.md', 'LICENSE.md', 'references/DEV_SPEC.md', 'templates/cost-sheet-simple.md', 'lib/calculators.mjs', 'lib/costSheet.mjs', 'lib/report.mjs', 'lib/version.mjs'];
+  const must = ['SKILL.md', 'CARD.md', 'VERSION.md', 'HELP.md', 'LICENSE.md', 'references/DEV_SPEC.md', 'references/lawyer-fee-sources.md', 'templates/cost-sheet-simple.md', 'lib/calculators.mjs', 'lib/costSheet.mjs', 'lib/report.mjs', 'lib/version.mjs'];
   const miss = must.filter((r) => !have(r));
   for (const r of miss) console.log(`✗ [FAIL] 包结构 — 缺少 ${r}；重出包请先跑 build-skill-bundles.mjs`);
 
