@@ -12,7 +12,7 @@
  */
 import { money, percent } from './format';
 import { getCalculator, defaultValues } from './calculators';
-import { lawyerFee, briefBasis } from './lawyerFee';
+import { lawyerFee, briefBasis, provinceLabel } from './lawyerFee';
 import { PRODUCT_NAME, VERSION, AUTHOR } from './version';
 
 /* ───────────────────────── 数据模型 ───────────────────────── */
@@ -146,12 +146,12 @@ export function buildCostSheet(flags: Record<string, string>, date: string): Cos
                把表格撑高 2px 顶破一页 A4（实测过）。完整文号在 lawyerRule 里，
                随简版「测算口径」区块与完整版法律依据段给出。 */
             lawyerAuto.rule.status === 'gov'
-            ? `${lawyerAuto.province}省现行政府指导价分段累计，最低 ${money(lawyerAuto.rule.min)} 元`
+            ? `${provinceLabel(lawyerAuto.province ?? '')}现行政府指导价分段累计，最低 ${money(lawyerAuto.rule.min)} 元`
             : lawyerAuto.rule.status === 'guide'
-              ? `${lawyerAuto.province}省行业指导价分段累计，最低 ${money(lawyerAuto.rule.min)} 元`
-              : `${lawyerAuto.province}省已放开为市场调节价，参照原指导价分段累计`
+              ? `${provinceLabel(lawyerAuto.province ?? '')}行业指导价分段累计，最低 ${money(lawyerAuto.rule.min)} 元`
+              : `${provinceLabel(lawyerAuto.province ?? '')}已放开为市场调节价，参照原指导价分段累计`
           : lawyerAuto.province
-            ? `未收录${lawyerAuto.province}省现行标准，按全国通行水平参考档分段累计`
+            ? `未收录${provinceLabel(lawyerAuto.province)}现行标准，按全国通行水平参考档分段累计`
             : '未提供管辖地，按全国通行水平参考档分段累计';
 
   const first: CostLine[] = [
@@ -288,6 +288,15 @@ export function costSheetMd(s: CostSheetInput): string {
   if (s.notes) {
     L.push('');
     L.push(`备注：${s.notes}`);
+  }
+  /* 律师费口径：这一行是 MD 版必须有的。
+     2026-12 复核发现全国各省的律师服务收费均已放开为市场调节价，测算单上
+     若只写一个数而不交代效力来源，读者会默认那是「政府定价」。所以这里把
+     完整文号 + 效力状态一并写明——简版 A4 图的「测算口径」区块已有同样一行，
+     两版必须一致（A4 图有版式约束，MD 版没有）。 */
+  if (s.lawyerRule) {
+    L.push('');
+    L.push(`律师费口径：${s.lawyerRule}。`);
   }
   L.push('');
   L.push(`（由${PRODUCT_NAME}（作者：${AUTHOR}）v${VERSION} 生成（${s.date}），仅供参考，不构成法律意见。缺项以「—」示，实际以票据与合同为准。）`);

@@ -22,6 +22,8 @@ import type { ExportFormat, Party } from '../../src/core/report';
 import { loadFirst, CORE_CANDIDATES } from './core-loader';
 /* 升级动作复用 version.ts 的比对／预演／安装实现，避免在 cli 里另写一套路径与 zip 解析 */
 import { main as versionMain } from './version';
+/* 入口菜单：内容从计算器注册表现取，不另抄一份名单（详见 menu.ts 头部说明） */
+import { printMenu, isBlank, isBareQuestion, isMenuWord } from './menu';
 
 /* 三类核心能力分别装：计算器注册表、报告导出、版本常量。
    每个都"先包内 lib、再开发侧 src"，装到哪都能跑（见 core-loader.ts）。 */
@@ -399,7 +401,11 @@ function search(kw: string): void {
 function runOne(id: string, rawFlags: Record<string, string>): void {
   const def = getCalculator(id);
   if (!def) {
-    console.error(`未找到计算器「${id}」。使用 --list 查看全部。`);
+    /* 认不出来的输入不追问、不猜测，直接把「能算什么」摆出来。
+       退出码仍为 1：脚本化调用要能据此判断「这个 id 不存在」，
+       而人看到的输出已经是完整菜单——两条诉求不冲突。 */
+    console.error(`未找到计算器「${id}」。`);
+    printMenu();
     process.exit(1);
   }
 
@@ -819,10 +825,11 @@ function runCostSheet(flags: Record<string, string>, formatSpec: string, out?: s
 }
 
 async function main(): Promise<void> {
-  /* 两件事，两套词，不能混：
-     - 唤醒词 HELP_WORDS：只输出帮助（用户手打中文是常态，不能让「帮助」被当成计算器 id 报未知）；
-     - 指令 UPGRADE_WORDS：`升包` 不是唤醒词，它执行升级动作（比对 → 预演 → --apply 才安装）。 */
-  const HELP_WORDS = ['help', '帮助', '说明', '？', '?'];
+  /* 三件事，三套词，不能混：
+     - 唤醒词 HELP_WORDS：输出帮助说明（用户手打中文是常态，不能让「帮助」被当成计算器 id 报未知）；
+     - 指令 UPGRADE_WORDS：`升包` 不是唤醒词，它执行升级动作（比对 → 预演 → --apply 才安装）。
+     - 入口菜单：无指令 / 空白 / 裸问号 / 菜单词 / 无法识别的输入 → 只出菜单，不追问、不猜测。 */
+  const HELP_WORDS = ['help', '帮助', '说明'];
   const UPGRADE_WORDS = ['升包', '升级', 'update'];
   if (arg[0] && UPGRADE_WORDS.includes(arg[0].toLowerCase())) {
     runUpgrade(arg.slice(1));
@@ -834,7 +841,24 @@ async function main(): Promise<void> {
     printHelpFull();
     return;
   }
-  if (!arg.length || arg.includes('--help') || arg.includes('-h') || (arg[0] && HELP_WORDS.includes(arg[0].toLowerCase()))) {
+  /* 入口菜单：使用者还没说清要算什么时，最该做的是把「能算什么」摆出来让他挑，
+     而不是反问「你想计算什么」——问题会让人停下来想，菜单是扫一眼就能对上号的东西。
+     判定顺序：显式菜单词 → 裸问号 → 全空白 → 无参数 → 帮助词。
+     裸问号（`?` / `？`）走菜单而非帮助：问号在聊天里是「我不太确定你能不能做」的手势，
+     答案就是那份能做什么的清单。 */
+  if (arg[0] && isMenuWord(arg[0])) {
+    printMenu();
+    return;
+  }
+  if (arg[0] && isBareQuestion(arg[0])) {
+    printMenu();
+    return;
+  }
+  if (!arg.length || arg.every((a) => isBlank(a))) {
+    printMenu();
+    return;
+  }
+  if (arg.includes('--help') || arg.includes('-h') || (arg[0] && HELP_WORDS.includes(arg[0].toLowerCase()))) {
     printHelp();
     return;
   }

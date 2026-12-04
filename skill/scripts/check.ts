@@ -20,6 +20,9 @@ import * as path from 'node:path';
 import { createHash } from 'node:crypto';
 import { zipEntries } from './version';
 import { loadFirst, CORE_CANDIDATES } from './core-loader';
+/* 入口菜单生成器：菜单与注册表的一致性靠它比对（菜单 id 是运行时遍历出来的，
+   不能靠 grep 源码找——源码里本就不该写死这 45 个字符串） */
+import { buildMenuMarkdown } from './menu';
 
 /**
  * 版本常量：开发侧读 src/core/version.ts 真源；装进技能包后没有 src/，
@@ -173,27 +176,70 @@ function checkAnchors(): void {
   if (/eq < 0 \? 'true'/.test(read('skill/scripts/cli.ts')))
     fail('skill/scripts/cli.ts', '出现旧的「只认 --k=v」参数解析写法：`--k v` 会被当成 true，金额会静默算成 0');
 
-  /* 帮助与指令守卫：这是两件不同的事，不能混。
-   * - 唤醒词（`？` `?` `help` `帮助` `说明`）只输出帮助，必须被认，否则会被当成计算器 id 报未知；
+  /* 入口菜单与指令守卫：这是三件不同的事，不能混。
+   * - 入口菜单：无指令 / 空白 / 裸问号 / 菜单词 / 乱码 → 只出菜单。**这是默认落点**，
+   *   不是"找不到就报错"——使用者还没说清要算什么时，反问只会让人停下来想。
+   * - 唤醒词（`help` `帮助` `说明`）只输出帮助，必须被认，否则会被当成计算器 id 报未知；
    * - `升包` **不是唤醒词**，是升级动作，cli.ts 必须有 runUpgrade 真的去比对／预演／安装，
    *   文档也必须写明这层区别——否则又会退化成"说升包只打印一段帮助"。
    * 文档写了代码没实现、或代码改了文档没跟，都算失败。 */
   const skillMd = read('skill/SKILL.md');
-  if (!/^## 帮助与唤醒词/m.test(skillMd))
-    fail('skill/SKILL.md', '缺少「## 帮助与唤醒词」一节：用户说「帮助/说明/？」时没有可复述的内容');
+  if (!/^## (帮助与唤醒词|入口菜单)/m.test(skillMd))
+    fail('skill/SKILL.md', '缺少「## 帮助与唤醒词」或「## 入口菜单」一节：用户说「帮助/说明/？」时没有可复述的内容');
   for (const w of ['？', '?', 'help', '帮助', '说明']) {
     if (!skillMd.includes('`' + w + '`'))
       fail('skill/SKILL.md 帮助与唤醒词', `唤醒词「${w}」未在文档中登记（须写成反引号包裹的形式）`);
   }
+  /* 菜单触发词：四个都要在文档里登记，且代码里要有同一个词表 */
+  for (const w of ['菜单', 'menu', '交互', 'interaction']) {
+    if (!skillMd.includes('`' + w + '`'))
+      fail('skill/SKILL.md 入口菜单', `菜单触发词「${w}」未在文档中登记（须写成反引号包裹的形式）`);
+  }
+  /* 「默认出菜单」这条行为必须写死：这是本次改造的核心，
+     漏写就会退化成"打开技能先问一句您想算什么"——正是要避免的行为。 */
+  if (!/没有发任何指令/.test(skillMd))
+    fail('skill/SKILL.md 入口菜单', '未写明「打开技能没有指令时只出菜单」：默认落点缺失，使用者会先被反问一句');
+  if (!/识别不了就出菜单/.test(skillMd))
+    fail('skill/SKILL.md 入口菜单', '未写明「识别不了就出菜单，不要过度思考」：乱码输入会被拿去反复猜测');
   if (!skillMd.includes('`升包`'))
     fail('skill/SKILL.md 帮助与唤醒词', '升级指令「升包」未在文档中登记');
   if (!skillMd.includes('不是唤醒词'))
     fail('skill/SKILL.md 帮助与唤醒词', '未写明「升包不是唤醒词」：容易被当成帮助别名，只打印用法而不执行升级');
   const cliSrc = read('skill/scripts/cli.ts');
   if (!/HELP_WORDS/.test(cliSrc))
-    fail('skill/scripts/cli.ts', '缺少 HELP_WORDS 唤醒词分支：「帮助」「说明」「？」会被当成计算器 id 报未知');
+    fail('skill/scripts/cli.ts', '缺少 HELP_WORDS 唤醒词分支：「帮助」「说明」会被当成计算器 id 报未知');
   if (!/UPGRADE_WORDS/.test(cliSrc) || !/function runUpgrade/.test(cliSrc))
     fail('skill/scripts/cli.ts', '「升包」缺 runUpgrade 动作分支：要么被当成计算器 id，要么退化成只打印帮助');
+  /* 菜单分支必须在 CLI 里真的存在：文档写了「出菜单」而代码没接，
+     使用者在命令行里看到的就是"未找到计算器"。 */
+  if (!/isMenuWord/.test(cliSrc) || !/isBareQuestion/.test(cliSrc))
+    fail('skill/scripts/cli.ts', '缺少菜单触发分支（isMenuWord / isBareQuestion）：菜单词与裸问号会被当成计算器 id 报未知');
+  if (!/printMenu\(\)/.test(cliSrc))
+    fail('skill/scripts/cli.ts', '没有调用 printMenu()：无指令时不会出菜单');
+  /* 菜单表与注册表的一致性：45 个计算器逐个比。
+     这条最容易漏——新增计算器忘了加菜单、使用者按菜单选却选不到。
+     比对对象是**生成出来的菜单**而不是 menu.ts 源码：菜单的 id 是运行时
+     从注册表遍历出来的，源码里本来就不该写死这 45 个字符串。 */
+  try {
+    const CAL = loadFirst<typeof import('../../src/core/calculators')>(CORE_CANDIDATES('calculators'));
+    const md = buildMenuMarkdown();
+    const notInMenu = CAL.ALL_CALCULATORS.filter((c) => !md.includes('`' + c.id + '`')).map((c) => c.id);
+    if (notInMenu.length)
+      fail('skill/scripts/menu.ts', `${notInMenu.length} 个计算器未登记进菜单：${notInMenu.slice(0, 5).join('、')}${notInMenu.length > 5 ? ' …' : ''}`);
+    /* 菜单表在 SKILL.md 里必须与注册表一致：手抄进文档的清单迟早会漏项，
+       而漏项不报错，只是"菜单里没有"——使用者按菜单选却选不到。
+       靠 sync-menu.mjs 注入 + 本守卫比对，杜绝漂移。 */
+    const m = skillMd.match(/<!-- MENU:BEGIN -->([\s\S]*?)<!-- MENU:END -->/);
+    if (!m) fail('skill/SKILL.md', '缺少菜单占位块（MENU:BEGIN / MENU:END）：菜单无法与注册表保持一致');
+    else {
+      const embedded = m[1].trim();
+      if (embedded !== md.trim())
+        fail('skill/SKILL.md', '菜单块与注册表不一致——请跑：node maint/tools/sync-menu.mjs');
+    }
+  } catch (e) {
+    /* 计算器注册表或菜单模块不可用时跳过（其余项已能覆盖菜单的基本完整性） */
+    if (!/Cannot find module|ERR_MODULE_NOT_FOUND|MODULE_NOT_FOUND/.test(String(e))) throw e;
+  }
   /* 帮助说明（HELP.md）：说「帮助」时要有一份**完整**东西可给，而不是只有摘要。
    * 校验四件事：文件在、七大类齐、45 个计算器 id 逐个登记、唤醒词与「升包」的区别写明。
    * 最后一条最容易漏：新增计算器忘了写进帮助，使用者按分类找却找不到——
@@ -406,18 +452,78 @@ function checkLawyerFee(): void {
     if (got !== want) fail('lawyerFee.ts', `省份识别「${input}」得到 ${got ?? '空'}，应为 ${want ?? '空'}`);
   }
 
-  /* 口径回归：78,200 元（含二审前的单审级）钉死几个代表省。
-     改表时这里会红——红了先确认真是要改，再改这两处，不要只改一边。 */
+  /* 口径回归：78,200 元（含二审前的单审级）钉死**全部 21 省**。
+     改表时这里会红——红了先确认真是要改，再改这两处，不要只改一边。
+     2026-12 逐省复核现行性后重录：原先只钉了 4 省，其余省改档位时无人
+     察觉——这正是本次查出「12 省拿废止文件当现行标准」的系统性失真的成因。
+     全表钉死后，任何一省的档位变动都会立刻暴露。 */
   const golden: Array<[string, number]> = [
     ['广东', 6756],
     ['北京', 7820],
+    ['上海', 7820],
     ['江苏', 4433],
+    ['浙江', 5474],
+    ['山东', 7865],
+    ['四川', 4692],
     ['重庆', 6000],
+    ['天津', 6256],
+    ['河北', 6256],
+    ['山西', 4692],
+    ['辽宁', 7038],
+    ['陕西', 7038],
+    ['河南', 6500],
+    ['湖北', 4300],
+    ['湖南', 6500],
+    ['安徽', 4500],
+    ['福建', 3400],
+    ['海南', 4692],
+    ['云南', 5000],
+    ['广西', 3910],
   ];
   for (const [prov, want] of golden) {
     const got = LF.lawyerFee(78200, prov).fee;
     if (Math.abs(got - want) > 0.01) {
       fail('lawyerFee.ts', `${prov} 78,200 元测算 ${got}，应为 ${want}——若是有意调整档位，请同步改 check.ts 的 golden`);
+    }
+  }
+  /* 表里新增了省却忘了补基线，等于这张网破了个洞——补一条检查 */
+  for (const r of rules) {
+    if (!golden.some(([p]) => p === r.province)) {
+      fail('lawyerFee.ts', `${r.province} 未纳入 golden 回归基线——新增省份必须同时补一条 78,200 元的钉死值`);
+    }
+  }
+
+  /* ── 效力表述守卫：本表最要命的失真不是算错，是「数算对了、效力说错了」 ──
+     2026-12 复核发现：12 个省都标着 status='gov'（现行政府指导价），但依据
+     文件早已全部废止。数字再准，印在测算单上的「现行政府指导价」也是一句
+     错话——当事人会当真，律师会因此在谈判中站错位置。故钉三道： */
+  for (const r of rules) {
+    if (r.status === 'released') {
+      /* ① 已放开，doc 必须能看出「为什么不再现行」 */
+      if (!/(废止|失效|放开|退出定价目录|不再实行政府定价|不再实行政府指导价)/.test(r.doc)) {
+        fail('lawyerFee.ts', `${r.province}：status 为 released，但 doc 未写明放开／废止依据——「${r.doc.slice(0, 36)}…」读起来仍像现行标准`);
+      }
+      /* ② 已放开，caveat 必须把效力状态带到单子上 */
+      if (!r.caveat) {
+        fail('lawyerFee.ts', `${r.province}：status 为 released 但缺少 caveat——对外表述必须带上该文件的效力状态，否则读者无从判断这个数还能不能用`);
+      }
+    }
+    if (r.status === 'guide' && !/(市场调节价|行业指导|指引|指导意见)/.test(r.doc)) {
+      fail('lawyerFee.ts', `${r.province}：status 为 guide，但 doc 未标明其为行业指导／市场调节价参考——容易被误读成有强制力的政府定价`);
+    }
+  }
+
+  /* ③ 输出口径里绝不允许把已放开的省说成「现行政府指导价」 */
+  for (const r of rules.filter((x) => x.status === 'released')) {
+    const res = LF.lawyerFee(78200, r.province);
+    if (/现行政府指导价/.test(res.basis)) {
+      fail('lawyerFee.ts', `${r.province} 已放开为市场调节价，但测算口径里仍出现「现行政府指导价」`);
+    }
+    if (/现行政府指导价/.test(LF.briefBasis(res))) {
+      fail('lawyerFee.ts', `${r.province} 的 briefBasis 仍称「现行政府指导价」——这句会印在测算单的法律依据段`);
+    }
+    if (!/已实行市场调节价|放开/.test(res.basis)) {
+      fail('lawyerFee.ts', `${r.province} 的口径未说明已放开为市场调节价`);
     }
   }
 
