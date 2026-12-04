@@ -2118,6 +2118,123 @@ export const REUSABLE_AMOUNT_KEYS = ['amount', 'principal', 'propertyAmount', 'i
 
 ---
 
+## v1.12.0（迭代 16）｜ 2026-12-04 ｜ 性能优化：先量再砍，网页版体积砍半
+
+**开发者指令原文**：「运行慢，优化」
+
+### 一、指令只有四个字，先把「慢」量出来
+
+「慢」有三个完全不同的落点：**下载慢**、**渲染慢**、**交互慢**。
+不测就动手，砍的是猜测；而砍错地方比不砍更糟——会把时间花在一个根本不慢的环节上。
+
+所以第一件事不是改代码，是**测量**。新增三个测量工具（都留在 `maint/tools/` 下，可复跑）：
+
+| 工具 | 量什么 |
+| --- | --- |
+| `perf-measure.mjs` | 首屏时序（FCP / DCL / networkIdle）、节点数、堆占用、控制台错误 |
+| `perf-interact.mjs` | 点击计算器 → 结果出现的毫秒数 |
+| `e2e-web.mjs` | 真实用户路径端到端（含**真实下载**与文件校验） |
+
+实测结果：
+
+- 技能 CLI 启动 **0.01 s**（`node skill/scripts/cli.mjs`，连跑三次）
+- 网页版首屏 FCP **284 ms**（本地静态服务）
+- 点击计算器 → 出结果 **1–5 ms**
+- 单文件 HTML **863 KB**（gzip 276 KB）
+
+**结论：慢的只有下载。**前三项都不是瓶颈。
+
+顺带说明一个容易误判的点：线上实测下载要 33 秒、吞吐 8 KB/s——
+那是**沙箱到 GitHub 的链路**（同期该链路对 `git push` 也频繁超时），
+不是网页的问题。所以本轮的靶子只有一个：**所有人第一次打开时要多下多少字节**。
+
+### 二、问与答留痕：体积从哪来
+
+按 sourcemap 归因（临时开 `sourcemap: true` 构建后统计各源文件贡献），
+外部依赖只有两个大头：
+
+- SheetJS（`xlsx` 包）约 **500 KB**
+- React + ReactDOM 约 **131 KB**
+- 其余全部加起来 **不到 15 KB**
+
+SheetJS 明明只在用户点「导出 Excel」那一瞬间用得上，为什么还是这么大？
+因为**单文件模式没有懒加载**：`report.ts` 里原本写的是 `await import('xlsx')`，
+但 `vite-plugin-singlefile` 会把动态 chunk 也拉回同一个内联 script——
+动态 import 在这里等于静态 import。
+
+### 三、决策与取舍
+
+**第一刀：砍 SheetJS，自研零依赖 xlsx 写出器。**
+
+`src/core/xlsxLite.ts`（约 4 KB）：OOXML 五部件 + ZIP 打包。
+ZIP 要 CRC32 与 deflate——CRC32 手写 256 项表，deflate 用浏览器原生
+`CompressionStream('deflate-raw')`；环境不支持时自动退回 store（不压缩但仍是合法 ZIP）。
+
+**顺带清掉一笔使用者侧的旧账**：技能 CLI 的 Excel 导出原本要求使用者
+自己在技能目录 `npm i xlsx`（`DEV_SPEC.md` 明写「`xlsx` 是唯一无法内联的依赖」）。
+装包即用的技能不该把依赖甩给使用者。现在 `report.ts` 导出 `buildXlsx`，
+网页版与 CLI 共用同一份写出器。
+
+**第二刀：React → Preact 兼容层。**
+
+换之前先摸 API 使用面：`useState`(33) / `useMemo`(17) / `useRef`(4) /
+`useEffect`(4) / `useCallback`(2) / `StrictMode`(3) / `createRoot`(2)——
+**没有** `useId`、`useTransition`、`useSyncExternalStore`、`useReducer`、
+`Suspense`、`forwardRef` 这些 compat 未完全覆盖的新 API。这是敢换的前提。
+
+类型仍用 `@types/react`（改动面最小），运行时走 preact。
+`react`/`react-dom` 保留在 `dependencies` 里当**后备**：alias 万一被删，
+构建还能跑完而不是直接失败——再由新守卫拦住。
+
+### 四、实际改动
+
+| 文件 | 改动 |
+| --- | --- |
+| `src/core/xlsxLite.ts`（新增） | 零依赖 xlsx 写出器（CRC32 + deflate-raw + OOXML 五部件） |
+| `src/core/report.ts` | `buildExcelBlob` 改用 `xlsxLite`；导出 `buildXlsx` 供 CLI 复用 |
+| `skill/scripts/cli.ts` | Excel 导出改走 `buildXlsx`，删掉 `createRequire('xlsx')` 与「请自行 npm i xlsx」的指引 |
+| `package.json` | 移除 `xlsx`；新增 `preact` |
+| `vite.config.ts` | alias 到 `preact/compat`（含 `react-dom/client`、`react/jsx-runtime`） |
+| `skill/scripts/check.ts` | 新增守卫【8】：依赖白名单 + 体积上限 + 三条专项检查 |
+| `maint/tools/perf-measure.mjs`（新增） | 首屏时序实测 |
+| `maint/tools/perf-interact.mjs`（新增） | 交互延迟实测 |
+| `maint/tools/e2e-web.mjs`（新增） | 端到端回归（真实下载） |
+| `maint/tools/test-xlsx.mts`（新增） | xlsx 写出器的独立验证样本 |
+
+### 五、验证结果
+
+- 45/45 计算器、70/70 法定口径用例（指纹 `225b3d2212250e88` 未变）
+- 网页版端到端 **12/12**，控制台 **0 错误**
+- Excel 产物**双重验证**：浏览器下载的文件、CLI 导出的文件，
+  均由 Python `openpyxl` 反向读取通过——sheet 名正确、数字单元格为 `int`/`float`、
+  特殊字符 sheet 名已清洗、XML 转义正确、零警告
+- 技能 CLI 测算单（MD + PNG 1800×2442px）正常
+- `check.ts` FAIL 0 / WARN 0
+- 体积：单文件 863.7 KB → **306.2 KB**（gzip 276 KB → **96 KB**，−65%）；
+  `.skill` 包 935 KB → **572 KB**；`lib/report.mjs` 1,590 KB → **316 KB**（−80%）
+
+### 六、负向验证：守卫得有牙齿
+
+临时把 `xlsx` 加回 `dependencies` 并删掉一处 preact alias，
+守卫当场报 **2 项 FAIL**；还原后回到 FAIL 0。闸门不是摆设。
+
+### 七、教训一则
+
+e2e 第一轮报 3 项失败——**两轮都是测试自己的问题**：
+① 点「Excel」标签把默认已勾选的 Excel **取消**了；
+② 「报告中心」按钮实际文本是「报告中心（1 项）」，精确匹配点不到；
+③ PNG 默认未勾选，需显式勾上。
+改成包含匹配后 12/12 全绿。
+
+**测试失败时先怀疑测试**，能省下大量误修时间——产品没坏的时候，
+去改产品才是真 damage。
+
+### 八、遗留
+
+- `dist-sm/` 与 `vite.sm.config.ts` 是本轮为 sourcemap 归因临时建的，
+  已入 `.gitignore`（出包前清理）；`dist-sm/` 可随时重出。
+- React 后备依赖仍在 `dependencies` 里（占开发侧安装体积，不进发布件）。
+
 ## v1.11.1（迭代 15）｜ 2026-12-04 ｜ 律师费标准源头清单补入已核验官方出处链接
 
 **触发**：v1.11.0 把 21 省的效力状态校准了、源头清单的骨架也搭好了，
