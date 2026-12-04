@@ -1,0 +1,75 @@
+{
+  "$comment": "重动作真源：哪些动作 AI 不得主动干，必须先问用户并给出建议。用法与纪律见 maint/DEV_CARD.md「重动作：先问再动」一节。改这份文件前先读该节。",
+  "version": 1,
+  "updated": "2026-12-04",
+  "principle": "为用户出主意，但不替用户拿主意。动作分三类：随时可做、须先问（附建议）、绝不擅自做。",
+  "categories": [
+    {
+      "id": "heavy",
+      "label": "重动作：先问再动",
+      "why": "这三类动作要么写文件、要么对外可见、要么跑得久。自己动手等于替用户拍板，且事后要回滚。",
+      "ask": true,
+      "actions": [
+        {
+          "id": "release",
+          "label": "出包 / 发包 / 升包 / 发布 / 推 GitHub / 建 Release",
+          "why": "产物一旦发布出去就撤不回来；版本号一升，技能包与网页版的口径就对外定版了。",
+          "suggestion": "先跑 bump-version.mjs（默认干跑，只打印将改什么），把改动摘要给用户看过再决定升不升版；确认后再 build-release.mjs --apply 出包。",
+          "commands": ["node maint/tools/bump-version.mjs patch --note \"…\"", "node maint/tools/build-release.mjs --apply"],
+          "gate": "node maint/tools/build-release.mjs"
+        },
+        {
+          "id": "verify",
+          "label": "检验 / 检查 / 核对 / 全量 / 冒烟 / 质检 / 回归 / 端到端",
+          "why": "全量跑一遍要几十秒到一分钟，且多数情况下问题不在改动的那几行上。先说清改动范围，让用户选跑哪一档。",
+          "suggestion": "按改动范围选最小够用的一档（DEV_CARD 第二节），把命令与预计耗时摆出来让用户挑；用户说了「全量」或「质检」就按其指定的档位跑，不擅自加码也不擅自减码。",
+          "commands": ["node maint/tools/suggest-verify.mjs"],
+          "gate": "node maint/tools/suggest-verify.mjs"
+        },
+        {
+          "id": "upgrade",
+          "label": "技能升级（装新版 / 覆盖安装）",
+          "why": "覆盖的是使用者正在用的目录，可能把对方本地的改动换掉。",
+          "suggestion": "version.ts --upgrade 默认就是预演（只打印计划不动文件）；把差异清单给用户看，确认后才加 --apply。",
+          "commands": ["npx tsx skill/scripts/version.ts --upgrade <源> --target <目录>"],
+          "gate": "npx tsx skill/scripts/version.ts --upgrade"
+        }
+      ]
+    },
+    {
+      "id": "light",
+      "label": "轻动作：随时可做，不必问",
+      "why": "只读、秒级、且不留下痕迹。做了不打招呼只是浪费双方时间，不问反而低效。",
+      "ask": false,
+      "actions": [
+        { "id": "read", "label": "读文件、查代码、看 git 状态与 diff", "why": "不改动任何东西。" },
+        { "id": "targeted", "label": "只跑与本次改动直接相关的那一条验证（如改了某个计算器就跑那一条用例）", "why": "验证是改动的组成部分，不是额外动作。" },
+        { "id": "single", "label": "单次计算、试算一个数", "why": "用户来就是要这个数。" }
+      ]
+    },
+    {
+      "id": "never",
+      "label": "绝不擅自做：即使用户没提也不主动",
+      "ask": false,
+      "actions": [
+        { "id": "guess", "label": "替用户拍板：默认选项、自选方案、'我先按 X 做'然后不等确认", "why": "这是替用户拿主意，不是给建议。" },
+        { "id": "broaden", "label": "顺手扩大范围：改 A 顺带改 B、重构无关代码、补全没要求的功能", "why": "扩大范围会淹没真实需求，也让 review 变难。" },
+        { "id": "silence", "label": "静默失败：跑了个命令没跑过就当过了、报错就吞掉", "why": "假过比不跑更糟。" }
+      ]
+    }
+  ],
+  "askFormat": {
+    "principle": "问一次就问全，不要挤牙膏。",
+    "must": [
+      "先说结论：改了什么、现在处于什么状态",
+      "给出建议：推荐做哪一步、为什么、预计耗时",
+      "把选择列全：要做 / 不做 / 只做其中一部分，各自的后果",
+      "推荐项放第一个，但不要替用户选"
+    ],
+    "avoid": [
+      "空问一句「要检查吗」而不给建议",
+      "问完自己先动手（问是问，做是做，两件事）",
+      "连问三轮以上仍未收口（两轮无答复即按悬置登记，见 DEV-RULES 6.3.3）"
+    ]
+  }
+}

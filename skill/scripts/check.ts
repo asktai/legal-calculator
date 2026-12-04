@@ -15,7 +15,7 @@
  * 设计原则：校验规则与"锚点清单"同源，新增锚点只需在 ANCHORS 里加一行。
  */
 import * as fs from 'node:fs';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import * as path from 'node:path';
 import * as zlib from 'node:zlib';
 import { createHash } from 'node:crypto';
@@ -875,8 +875,125 @@ function checkEntryDocWeight(): void {
   }
 }
 
+/**
+ * 守卫【10】：重动作纪律（先问再动）
+ * ----------------------------------------------------
+ * 守的是**行为**，不是文档里有没有某句话。
+ *
+ * 背景：出包 / 发包 / 升包、全量检验 / 质检这两类动作，一旦被顺手做掉，
+ * 开发者往往事后才知道——省下的那几十秒，代价是他失去了「什么时候发、
+ * 发哪一版、验到什么程度」的决定权。所以定一条规矩：**先问，并给出建议**。
+ *
+ * 这条规矩要能被机器判定，就不能只写在文档里。本守卫查三件**可实算**的事：
+ *   1. 干跑是真的（build-release 不带 --apply 时**不写任何文件**）；
+ *   2. 建议器是真的（跑一遍，出档位与命令）；
+ *   3. 真源文件在，且三类动作都列全了。
+ *
+ * 刻意**不**查「文档里必须出现某句原话」——那会让纪律只能靠加字维持，
+ * 最后文档越写越长、越写越胖，而纪律本身没人看。文档那一侧只查**可达性**。
+ */
+function checkActionPolicy(): void {
+  /* 1) 干跑语义：脚本里必须有 --apply 闸门，且默认路径不含写盘动作 */
+  const br = read('maint/tools/build-release.mjs');
+  if (!br) {
+    fail('maint/tools/build-release.mjs', '出包脚本缺失——无法判定干跑闸门是否还在');
+  } else {
+    const hasGate = /process\.argv\.includes\(['"]--apply['"]\)/.test(br);
+    if (!hasGate) {
+      fail(
+        'maint/tools/build-release.mjs',
+        '找不到 --apply 闸门。出包是不可逆的对外动作，脚本必须默认干跑、' +
+          '显式 --apply 才落盘（否则 AI 顺手跑一次就等于替开发者发布了）',
+      );
+    }
+    /* 干跑分支必须先于写盘出现：只看有没有 --apply 不够，
+       闸门写在打包之后等于没有。判据是干跑块的 exit(0) 出现在 mkdir REL 之前。 */
+    const dryIdx = br.search(/if \(!APPLY\)/);
+    const writeIdx = br.search(/mkdirSync\(REL/);
+    if (dryIdx >= 0 && writeIdx >= 0 && dryIdx > writeIdx) {
+      fail('maint/tools/build-release.mjs', '干跑分支写在写盘之后——等于没有干跑，闸门必须在打包之前收手');
+    }
+  }
+
+  /* 2) 建议器能跑出档位与命令 */
+  const sug = read('maint/tools/suggest-verify.mjs');
+  if (!sug) {
+    fail('maint/tools/suggest-verify.mjs', '验证档位建议器缺失——「给出建议」需要可实算的依据，不能靠临场发挥');
+  } else if (!/L1/.test(sug) || !/L3/.test(sug)) {
+    fail('maint/tools/suggest-verify.mjs', '建议器里看不到完整档位（L1/L2/L3）——档位不全就凑不出「该跑哪一档」的建议');
+  }
+
+  /* 3) 真源在，且三类重动作都列全 */
+  const policy = read('maint/action-policy.json');
+  if (!policy) {
+    fail('maint/action-policy.json', '重动作真源缺失——哪些动作要先问，不该散落在各文档里各写一遍');
+  } else {
+    try {
+      const p = JSON.parse(policy) as {
+        categories?: { id: string; actions?: { id: string }[] }[];
+      };
+      const ids = new Set((p.categories ?? []).flatMap((c) => (c.actions ?? []).map((a) => a.id)));
+      const need = ['release', 'verify', 'upgrade'];
+      const missing = need.filter((n) => !ids.has(n));
+      if (missing.length) {
+        fail('maint/action-policy.json', `重动作清单缺：${missing.join('、')}`);
+      } else {
+        console.log(`  [重动作] 真源在册：出包 / 检验 / 升级 三类均已列明`);
+      }
+    } catch (e) {
+      fail('maint/action-policy.json', `不是合法 JSON：${e instanceof Error ? e.message.split('\n')[0] : String(e)}`);
+    }
+  }
+
+  /* 5) 行为契约：真跑一遍，证明闸门真拦得住。
+     「源码里写了 if (!APPLY)」不等于它真的拦得住——真跑一遍才算数。
+     契约脚本是开发侧文件，包内没有 maint/，故只在开发侧跑。 */
+  if (DEV_MODE) {
+    const contract = path.join(ROOT, 'maint/tools/action-policy.test.mjs');
+    if (!fs.existsSync(contract)) {
+      fail('maint/tools/action-policy.test.mjs', '重动作契约测试缺失——干跑闸门得有东西证明它拦得住');
+    } else {
+      const r = spawnSync(process.execPath, [contract], {
+        cwd: ROOT,
+        encoding: 'utf-8',
+        timeout: 180000,
+      });
+      const out = (r.stdout || '') + (r.stderr || '');
+      const m = /通过 (\d+)，失败 (\d+)/.exec(out);
+      if (r.status !== 0) {
+        fail('重动作契约', `行为契约未通过（退出码 ${r.status}）：${out.split('\n').filter((l) => l.includes('✗')).join(' / ')}`);
+      } else if (m) {
+        console.log(`  [重动作] 行为契约通过 ${m[1]} 项（真跑：干跑不写文件 · 建议器出档位）`);
+      } else {
+        warn('重动作契约', '契约脚本跑完了但没输出可读结论——判定口径可能变了');
+      }
+    }
+  }
+
+  /* 4) 文档侧只查可达性：纪律页得让人找得到，否则写得再好也没人看。
+     注意技能包与开发仓库的差别：包内没有 maint/，指向 action-policy.json 对包使用者
+     是死链，故技能侧只查「有没有这一节」，不查它指向开发侧文件。 */
+  for (const rel of ['maint/DEV_CARD.md', 'skill/references/development.md']) {
+    const t = read(rel);
+    if (!t) {
+      fail(rel, '文件缺失');
+    } else if (!/action-policy|suggest-verify/.test(t)) {
+      warn(rel, '没提到重动作真源或建议器——纪律写了但没给入口，读者不知道去哪儿看');
+    }
+  }
+  /* 技能侧：入口与开发参考各自都要有一节「先问再动」；
+     判据用「有没有这一节」而不是逐字匹配（守行为不守原话）。 */
+  for (const rel of ['skill/SKILL.md', 'skill/references/development.md']) {
+    const t = read(rel);
+    if (!t) {
+      fail(rel, '文件缺失');
+    } else if (!/先问|出主意/.test(t)) {
+      fail(rel, '缺「先问再动」一节——使用者/维护者读不到这条纪律，它就等于没有');
+    }
+  }
+}
+
 function checkCostSheet(): void {
-  /* 格式标准文件：它同时是人看的模板，结构被改坏比代码出错更难发现 */
   const tpl = read('skill/templates/cost-sheet-simple.md');
   if (!tpl) {
     fail('skill/templates/cost-sheet-simple.md', '简单版测算单的格式标准缺失（--simple 有实现但这张单子的形状没留下依据）');
@@ -1260,6 +1377,10 @@ if (want('--bundle-weight')) {
 if (want('--entry-doc')) {
   console.log('【9】入口文档体积与按需参考完整性（上下文成本守卫）');
   checkEntryDocWeight();
+}
+if (want('--action-policy')) {
+  console.log('【10】重动作纪律（先问再动 · 干跑闸门 · 建议器）');
+  checkActionPolicy();
 }
 
 const fails = findings.filter((f) => f.level === 'FAIL');

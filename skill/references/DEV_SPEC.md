@@ -92,10 +92,11 @@ npx tsx skill/scripts/check.ts --anchors
 | **`.html`** | 自包含单文件网页（JS/CSS/xlsx 全内联） | — | 双击即用、`file://` 可开、无需部署 |
 | **`-src.zip`** | dist + src + skill + examples + 根配置 | 与包名相同的工程目录 | 源码交付／归档，**解压约 7 MiB，勿传技能库** |
 
-**出包命令**（唯一入口，改版本号后执行）：
+**出包命令**（唯一入口，改版本号后执行；**默认干跑**，确认后再 `--apply`）：
 
 ```bash
-node maint/tools/build-release.mjs
+node maint/tools/build-release.mjs            # 干跑：先看出包计划，不写任何文件
+node maint/tools/build-release.mjs --apply    # 确认后才出包
 ```
 
 - 脚本一次产出上述五件、跑体积自检（技能库 5 MiB／千问与豆包 10 MiB）并重写
@@ -186,7 +187,12 @@ node skill/scripts/build-skill-bundles.mjs    # 必须在上面的 zip 之前执
   或 name 与 slug 雷同**直接中止**。
 - **守卫自验**：注入测试改坏任一字段 → FAIL 并指出真源（见 DEVLOG 2026-10-30 补记 2、3）。
 
-## 四、自检闭环（改动后与升级后必跑）
+## 四、自检闭环（改动后与升级后必跑，但**先问跑哪几项**）
+
+> **这一步是「重动作」**：七条跑完十几秒，多半与本次改动无关。
+> 先跑 `node maint/tools/suggest-verify.mjs` 算出该跑哪一档，
+> **把命令与实测耗时摆出来问过维护者再跑**——给建议，不替维护者拍板。
+> 只跑与本次改动直接相关的那一条不必问（那是改动的组成部分，不是额外动作）。
 
 ```bash
 npx tsc --noEmit                            # 1. 类型零错误
@@ -212,6 +218,24 @@ npx tsx maint/tools/check-dev-rules.ts      # 7. 铁律自检：(1)(2)(3)(3b)(4)
   `audit.ts` 或 `check.ts` 不过则该版本禁止分发。
 - **新增计算器**：除上述 7 步外，必须在 `audit.ts` 增加至少 1 个"法条手算期望值"用例，再更新 SKILL.md 计算器清单与规模数（规模数已由 `check.ts` 自动比对，改错会 FAIL）。
 - **改了数据没改版本**：`check.ts --statutory` 会按 FRESHNESS 清单在复核期到达时 WARN（工亡基数、LPR、社保基数、节假日、四费参考价）。
+
+### 四·五、出包纪律（默认干跑，须明确指令）
+
+**出包是不可逆的对外动作**：包推出去撤不回来，版本号一升，口径即对外定版。
+故出包脚本**默认干跑**，只有显式 `--apply` 才落盘——与 `bump-version.mjs` 同一口径：
+
+```bash
+node maint/tools/bump-version.mjs patch --note "一句话变化"   # 默认干跑：先看将改哪些锚点
+node maint/tools/bump-version.mjs patch --note "…" --apply    # 确认后才落盘
+node maint/tools/build-release.mjs                            # 默认干跑：先看出包计划（28 ms）
+node maint/tools/build-release.mjs --apply                    # 确认后才出包
+```
+
+- **干跑不写任何文件**：`release/` 目录不动，不生成 zip，不改 `SHA256SUMS.txt`；
+  也不做构建（省掉 vite build 的几秒），只打印「将要产出什么」。
+- **谁可以触发**：维护者明确说「出包 / 发包 / 升包」才动手；
+  没说就先问，并把建议摆出来（出不出包、为什么现在出、出了是哪一版）。
+- **真源**：`maint/action-policy.json`。
 
 ## 五、升级保护规则（version.ts 内建，不得绕过）
 

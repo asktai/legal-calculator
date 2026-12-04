@@ -14,8 +14,21 @@
  * 顶层 display_name 是中文（WorkBuddy 面板按它显示中文）。同样的正文与 assets/lib/scripts，
  * 不做第二套工程。
  *
- * 用法：node maint/tools/build-release.mjs
- * 前置：npm run build && SINGLE=1 npx vite build（需有 dist-single/index.html）
+ * 用法：
+ *   node maint/tools/build-release.mjs            # 默认干跑：只打印出包计划，不动任何文件
+ *   node maint/tools/build-release.mjs --apply    # 真正出包
+ *   node maint/tools/build-release.mjs --apply --no-bundles --no-web --no-assets
+ * 前置（仅 --apply 时需要）：npm run build && SINGLE=1 npx vite build（需有 dist-single/index.html）
+ *
+ * **为什么默认干跑**（2026-12-04 起）：
+ * 出包是不可逆的对外动作——包一旦推出去就撤不回来，版本号一升，技能包与网页版的
+ * 口径就对外定版了。AI 顺手跑一次出包，等于替开发者做了「现在可以发布了」的决定。
+ * 这与 bump-version.mjs 的口径对齐（默认干跑，`--apply` 才落盘），也与
+ * `maint/action-policy.json` 的「重动作先问再动」一致。
+ *
+ * 干跑不是「什么都不做」：它照常重建 lib/ 派生物与网页版（这两步是构建而非发布，
+ * 且产物本就该是最新的），只是**不写 release/**、不生成 zip、不改 SHA256SUMS.txt。
+ * 干跑输出的是「将要产出什么」的计划，供开发者确认后再决定是否 --apply。
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -26,11 +39,15 @@ const ROOT = path.resolve(import.meta.dirname, '../..');
 const REL = path.join(ROOT, 'release');
 const TMP = path.join(ROOT, '.buildstage');
 
+/* ── 出包模式：默认干跑，--apply 才真正落盘 ── */
+const APPLY = process.argv.includes('--apply');
+
 /* ── 先重建 lib/ 派生物 ──
  * `lib/version.mjs` 自 SKILL.md 生成、`lib/*.mjs` 自 src/core 打包。漏这一步会打出
  * 「SKILL.md 1.7.1 + lib/version.mjs 1.7.0」的包，装上去包内自检才报错——包已经发出去了。
- * 出包即重建，别让人记着先跑哪个。`--no-bundles` 可跳过（调试用）。 */
-if (!process.argv.includes('--no-bundles')) {
+ * 出包即重建，别让人记着先跑哪个。`--no-bundles` 可跳过（调试用）。
+ * 干跑时整段跳过：干跑要的是「将要产出什么」这份计划，不是最新产物。 */
+if (APPLY && !process.argv.includes('--no-bundles')) {
   console.log('重建 lib/ 派生物…');
   execFileSync('node', [path.join(ROOT, 'skill/scripts/build-skill-bundles.mjs')], { stdio: 'inherit' });
   console.log('');
@@ -40,8 +57,9 @@ if (!process.argv.includes('--no-bundles')) {
  * `dist/` 与 `dist-single/` 是 vite 的产物，不在 git 里（.gitignore），所以每次出包都得现建。
  * 漏这一步的后果很具体：v1.8.0 的包发出去，网页版却还是两周前 v1.7.0 的页面——
  * 侧栏版本号写着 V1.7.6，用户拿到的包和打开的页面对不上，还以为是 bug。
- * 网页版跟版本号绑定，必须跟着源码走。`--no-web` 可跳过（调试用）。 */
-if (!process.argv.includes('--no-web')) {
+ * 网页版跟版本号绑定，必须跟着源码走。`--no-web` 可跳过（调试用）。
+ * 干跑时跳过：vite build 要几秒，而计划输出用不到它。 */
+if (APPLY && !process.argv.includes('--no-web')) {
   console.log('重建网页版（dist / dist-single）…');
   const vite = path.join(ROOT, 'node_modules/.bin/vite');
   if (!fs.existsSync(vite)) throw new Error('缺少 node_modules，先 npm install');
@@ -55,8 +73,9 @@ if (!process.argv.includes('--no-web')) {
  * 漏这一步的后果：真源加了计算器、升了版本，包发出去，横幅还在宣传旧数字——
  * 而且位图不会报错，没人拦得住（真发生过：图上「44 个计算器 / v1.4.2」，
  * 实际已是 45 个 / v1.9.0，隔了 5 个版本、4 个月没被发现）。
- * banner 由 make-assets.py 从真源现取数字生成，`--no-assets` 可跳过（调试用）。 */
-if (!process.argv.includes('--no-assets')) {
+ * banner 由 make-assets.py 从真源现取数字生成，`--no-assets` 可跳过（调试用）。
+ * 干跑时跳过。 */
+if (APPLY && !process.argv.includes('--no-assets')) {
   console.log('重建卡片视觉资产（skill/assets/）…');
   const py = process.env.PYTHON || 'python3';
   execFileSync(py, [path.join(ROOT, 'skill/scripts/make-assets.py'), '--out', path.join(ROOT, 'skill/assets')], {
@@ -79,6 +98,28 @@ const SLUG = pick('SLUG');
 const DATE = pick('RELEASE_DATE').replace(/-/g, '');
 
 const base = `${PRODUCT}_v${VERSION}_${DATE}_(${SLUG})`;
+
+/* ── 干跑：打印出包计划，然后到此为止 ──
+   放在**所有构建步骤之前**是有意的：干跑是纯查询，不花几秒去真构建，
+   也不留下任何产物。它是**唯一**能拦住「顺手出包」的位置。 */
+if (!APPLY) {
+  console.log(`【干跑】将出包 v${VERSION}（${DATE}）→ release/，但**不写任何文件**。\n`);
+  console.log('将要产出：');
+  for (const n of [`${base}.skill`, `${base}.zip`, `${base}-src.zip`, `${base}.html`]) {
+    console.log(`  ${n}`);
+  }
+  console.log('\n将要执行：');
+  console.log('  1. 重建 lib/ 派生物（自 src/core 打包）');
+  console.log('  2. 重建网页版 dist/ 与 dist-single/（vite build）');
+  console.log('  3. 重建卡片视觉资产 skill/assets/');
+  console.log('  4. 打包四件套 → 体积自检 → 写 SHA256SUMS.txt');
+  console.log('\n以上四步本次都不执行。');
+  console.log('确认要真正出包时，加 --apply：');
+  console.log('  node maint/tools/build-release.mjs --apply');
+  console.log('\n出包是不可逆的对外动作——包推出去就撤不回来，版本号一升口径即对外定版。');
+  console.log('所以它属于「重动作」：未经明确指令不动手（见 maint/action-policy.json）。');
+  process.exit(0);
+}
 
 /**
  * 出包清单（2026-12-03 定版）：
