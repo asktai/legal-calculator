@@ -104,9 +104,19 @@ console.log('【重动作契约】\n');
   });
   const out = r.stdout || '';
   ok('建议器 → 退出码 0', r.status === 0, `status=${r.status}`);
-  ok('建议器 → 给出档位（L1/L2/L3 至少列全）', /L1/.test(out) && /L2/.test(out) && /L3/.test(out));
-  ok('建议器 → 给出可执行的命令', /node skill\/scripts|tsx skill\/scripts/.test(out));
-  ok('建议器 → 明示「这是建议，不是执行结果」', /建议/.test(out) && /不是执行结果|由开发者定/.test(out));
+  /* 有改动时给档位，无改动时明确说「不需要跑验证」——
+     后者同样是正确答案，不能因为没有档位就判失败。
+     （工作区干净时契约自己跑在「无改动」状态下，若一刀切要求 L1/L2/L3，
+       契约测试就会误报——它自己把工作区提交掉是最常见的触发场景。） */
+  const noChange = /改动文件：（无）|不需要跑验证/.test(out);
+  if (noChange) {
+    console.log('  ⓘ 建议器 → 当前无未提交改动，按「不需要跑验证」判定（同样是正确的回答）');
+    ok('建议器 → 无改动时明说不需要跑验证', /不需要跑验证/.test(out));
+  } else {
+    ok('建议器 → 给出档位（L1/L2/L3 至少列全）', /L1/.test(out) && /L2/.test(out) && /L3/.test(out));
+    ok('建议器 → 给出可执行的命令', /node skill\/scripts|tsx skill\/scripts/.test(out));
+    ok('建议器 → 明示「这是建议，不是执行结果」', /建议/.test(out) && /不是执行结果|由开发者定/.test(out));
+  }
 }
 
 /* 4. 真源文件在，且四类重动作都列全 */
