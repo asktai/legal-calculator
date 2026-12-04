@@ -2,13 +2,19 @@
 # GitHub 发布（推送 main + tag + 建 Release 上传三件套）
 # =====================================================
 # 用法：
-#   maint/tools/publish-gh.sh <PAT>      直接带 token 发布（PAT 需 repo 权限）
-#   maint/tools/publish-gh.sh --device   设备码流程：脚本打印 user_code，到
+#   maint/tools/publish-gh.sh --dry-run   只打印将推送/发布什么，不动网络（默认）
+#   maint/tools/publish-gh.sh --apply     真正推送并建 Release
+#   maint/tools/publish-gh.sh --apply <PAT>   带 token 发布（PAT 需 repo 权限）
+#   maint/tools/publish-gh.sh --apply --device 设备码流程：脚本打印 user_code，到
 #                                        https://github.com/login/device 输入后自动继续（900 秒有效）
 #
 # 前置：release/ 下已有当前版本三件套与 SHA256SUMS.txt；本地已建同名 tag。
 # 说明：token 只经环境变量传给 gh/git，不落盘（--device 模式除外，会写 /tmp/gh_token 供复用）；
 #       推送 URL 中的 token 在日志里一律脱敏。
+#
+# 【闸门】不带 --apply 一律干跑：推 main / 推 tag / 建 Release 都是**对外可见**的动作，
+#   推出去撤不回来。未获用户明确指令不得执行——与 build-release.mjs、bump-version.mjs 同一套语义。
+#   干跑在**取 token 之前**返回，避免干跑也走设备码流程（那要用户现场输一次码）。
 set -uo pipefail
 
 REPO="${REPO:-asktai/legal-calculator}"
@@ -27,17 +33,74 @@ CID="${IDE_EDITOR_SERVER_GITHUB_CLIENT_ID:-}"
 
 cd "$WORK" || exit 1
 
-# ── 前置自检 ──
+# ── 干跑：打印将推送什么，然后到此为止 ──
+# 放在取 token 之前：干跑不该触发设备码流程（那要用户现场输码），
+# 也不该有任何网络写入。命令参数里的 PAT 会被忽略——干跑不需要凭据。
+APPLY=0
+for a in "$@"; do
+  case "$a" in
+    --apply) APPLY=1 ;;
+    --dry-run) APPLY=0 ;;
+  esac
+done
+
+if [ "$APPLY" -eq 0 ]; then
+  echo "【干跑】将发布 v${VER}（${DATE}）到 ${REPO}，但**不推送、不建 Release**。"
+  echo ""
+  echo "将要推送："
+  echo "  main   $(git rev-parse --short HEAD 2>/dev/null || echo '?')  $(git log -1 --format=%s 2>/dev/null | cut -c1-60)"
+  echo "  tag    ${TAG}  $(git rev-parse --short "refs/tags/${TAG}" 2>/dev/null || echo '未创建')"
+  echo ""
+  echo "将要创建 Release："
+  echo "  ${TAG}  标题取自 release/RELEASE_NOTES-${TAG}.md 的一级标题"
+  echo ""
+  echo "将要上传的资产（4 件）："
+  for n in ".skill" ".zip" ".html" "-src.zip"; do
+    f="release/${BASE}${n}"
+    if [ -f "$f" ]; then
+      printf '  %-52s %8s\n' "${ASCII}${n}" "$(du -h "$f" | cut -f1)"
+    else
+      printf '  %-52s %8s\n' "${ASCII}${n}" "缺（未出包）"
+    fi
+  done
+  echo ""
+  # 就绪状态只报告、不拦：干跑的意义是「让人看清当前状态」，
+  # 不是「状态不达标就拒绝报告」。真要推的时候下面有硬自检。
+  echo "就绪状态："
+  ready=1
+  for f in "${BASE}.skill" "${BASE}.zip" "${BASE}.html" "${BASE}-src.zip"; do
+    [ -f "release/${f}" ] || { echo "  未就绪：release/${f} 不存在"; ready=0; }
+  done
+  git rev-parse -q --verify "refs/tags/${TAG}" > /dev/null || { echo "  未就绪：tag ${TAG} 尚未创建"; ready=0; }
+  if [ "$ready" -eq 1 ]; then echo "  就绪：发布件与 tag 均已就位"; fi
+  echo ""
+  echo "以上本次均不执行。确认要真正发布时，加 --apply："
+  echo "  maint/tools/publish-gh.sh --apply"
+  echo ""
+  echo "推送与建 Release 是对外可见动作——发出去撤不回来，所以属于「重动作」："
+  echo "未经明确指令不动手（见 maint/action-policy.json）。"
+  exit 0
+fi
+
+# ── 前置自检（真推时才拦）──
+# 干跑只报告状态，实推必须拦：发布件缺失或哈希对不上就推出去，
+# 等于把一个坏包发到 GitHub，且撤不回来。
 for f in "${BASE}.skill" "${BASE}.zip" "${BASE}.html" "${BASE}-src.zip"; do
   [ -f "release/${f}" ] || { echo "MISSING release/${f}"; exit 10; }
 done
-git rev-parse -q --verify "refs/tags/$TAG" > /dev/null || { echo "MISSING tag $TAG"; exit 11; }
+git rev-parse -q --verify "refs/tags/${TAG}" > /dev/null || { echo "MISSING tag $TAG"; exit 11; }
 if command -v sha256sum > /dev/null; then
   ( cd release && sha256sum -c SHA256SUMS.txt > /dev/null ) || { echo "SHA256 MISMATCH"; exit 12; }
 fi
 
 # ── 取 token ──
-TOKEN="${1:-}"
+TOKEN=""
+for a in "$@"; do
+  case "$a" in
+    --apply|--dry-run) ;;
+    *) [ -z "$TOKEN" ] && TOKEN="$a" ;;
+  esac
+done
 if [ "$TOKEN" = "--device" ] || [ -z "$TOKEN" ]; then
   [ -n "$CID" ] || { echo "MISSING IDE_EDITOR_SERVER_GITHUB_CLIENT_ID"; exit 13; }
   # 本沙箱到 github.com 约 1/3 请求卡满超时，这里必须重试：一次失败就整轮报废，

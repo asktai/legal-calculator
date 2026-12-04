@@ -17,7 +17,7 @@
 
 ### 哪些动作要问
 
-三类动作**不主动干**。清单是真源，不靠记忆：
+四类动作**不主动干**。清单是真源，不靠记忆：
 
 ```bash
 cat maint/action-policy.json     # 重动作清单（判据与建议话术都在里面）
@@ -25,9 +25,14 @@ cat maint/action-policy.json     # 重动作清单（判据与建议话术都在
 
 | 类别 | 具体动作 | 为什么不能擅自做 | 你该做什么 |
 | --- | --- | --- | --- |
-| **出包类** | 出包 / 发包 / 升包 / 发布 / 推 GitHub / 建 Release | 产物推出去撤不回来；版本号一升，口径就对外定版了 | 先跑 `bump-version.mjs`（默认干跑，只打印将改什么），把摘要给用户看，用户点头再 `--apply` 出包 |
+| **出包类** | 出包 / 发包 / 升包 / 发布 / 推 GitHub / 建 Release | 产物推出去撤不回来；版本号一升，口径就对外定版了 | 先跑 `bump-version.mjs`（默认干跑，只打印将改什么），把摘要给用户看，用户点头再 `--apply` 出包。**推 GitHub 另有闸门**：`publish-gh.sh` 不带 `--apply` 一律干跑 |
 | **检验类** | 检验 / 检查 / 核对 / 全量 / 冒烟 / 质检 / 回归 / 端到端 | 全量跑一遍几十秒，多半与改动无关；且该跑哪档是用户的取舍 | 跑 `node maint/tools/suggest-verify.mjs` 算出建议档位，把命令与耗时摆出来让用户挑 |
 | **升级类** | 装新版 / 覆盖安装 | 覆盖的是使用者正在用的目录，可能换掉对方本地改动 | `--upgrade` 本就默认预演，把差异清单给用户看，确认后才加 `--apply` |
+| **检索类** | 检索 / 核验 / 查找官方链接 / 查现行性 / 逐省逐条查证 | 网络检索慢且贵（一次逐省核验几十次请求、大量 token），**且结论多半已写在仓库里** | **先查真源**——`skill/references/lawyer-fee-sources.md` 逐省表已覆盖 21 省结论。能答上就直接引用，不检索；确实缺项才问用户要不要补查，并说明查哪几项、预计几次请求 |
+
+> **检索类是最容易被忽略的一类。** 实测教训：19 条律师费检索待办从 v1.11.0 时期就一直挂在任务列表里，
+> 每轮会话都被它勾住去重复查同一批内容——而结论早已落档。**待办的结论一旦写进文档，就把待办关掉**，
+> 别让它挂着当口。
 
 ### 哪些动作不必问
 
@@ -35,13 +40,16 @@ cat maint/action-policy.json     # 重动作清单（判据与建议话术都在
 
 - 读文件、查代码、看 `git status` 与 `diff`；
 - **只跑与本次改动直接相关的那一条验证**（改了某个计算器就跑那一条用例）——验证是改动的组成部分，不是额外动作；
-- 单次计算、试算一个数（用户来就是要这个数）。
+- 单次计算、试算一个数（用户来就是要这个数）；
+- **查仓库内已有的真源文件**（不是网络检索）。
 
 ### 绝不擅自做
 
 - **替用户拍板**：默认选项、自选方案、「我先按 X 做」然后不等确认；
 - **顺手扩大范围**：改 A 顺带改 B、重构无关代码、补全没要求的功能；
-- **静默失败**：跑了个命令没跑过就当过了、报错就吞掉。
+- **静默失败**：跑了个命令没跑过就当过了、报错就吞掉；
+- **自动发布**：未获明确指令就推 GitHub、建 Release、推 Pages、发消息；
+- **自动检索**：没被要求就发起网络检索、核验、查最新政策。
 
 ### 怎么问
 
@@ -162,6 +170,7 @@ node maint/tools/e2e-web.mjs     # 真浏览器走完整用户路径，含真实
 | --- | --- |
 | `maint/tools/bump-version.mjs` | **升版本**（一处改、全部锚点同步；默认干干跑，`--apply` 才落盘） |
 | `maint/tools/build-release.mjs` | 出包（**默认干跑**，`--apply` 才落盘；会自动重建 bundle 与横幅图） |
+| `maint/tools/publish-gh.sh` | **推 GitHub + 建 Release**（**默认干跑**，`--apply` 才推送；干跑在取 token 之前返回，不触发设备码） |
 | `maint/tools/suggest-verify.mjs` | **验证档位建议器**（读 git 改动 → 建议跑哪档 → 打印命令与实测耗时） |
 | `maint/action-policy.json` | **重动作真源**（哪些动作要先问、怎么问；见第零节） |
 | `maint/tools/sync-menu.mjs` | 把菜单表注入 SKILL.md（`--check` 只校验） |
@@ -210,7 +219,7 @@ npx tsx skill/scripts/check.ts                # 全部守卫（L2）
 node maint/tools/e2e-web.mjs                  # 端到端（改了导出/界面才必须）
 ```
 
-**发布部分**（升版本与出包，两步都要开发者点头）：
+**发布部分**（升版本、出包、推 GitHub，三步都要开发者点头）：
 
 ```bash
 node maint/tools/bump-version.mjs patch --note "一句话变化"   # 默认干跑：先看将改什么
@@ -218,13 +227,18 @@ node maint/tools/bump-version.mjs patch --note "…" --apply    # 确认后才�
 node maint/tools/build-release.mjs                            # 默认干跑：先看出包计划
 node maint/tools/build-release.mjs --apply                    # 确认后才出包
 npx tsx skill/scripts/check.ts                # 再跑一次（此时应 FAIL 0）
+maint/tools/publish-gh.sh                                    # 默认干跑：先看将推送什么
+maint/tools/publish-gh.sh --apply                            # 确认后才推 GitHub、建 Release
 ```
 
 打包后确认发布件哈希：`cd release && sha256sum -c SHA256SUMS.txt`。
 
-> **为什么升包与出包分两步干跑**：`bump-version.mjs` 管版本号、`build-release.mjs` 管产物，
-> 中间隔着「开发者要不要现在发」这个决定。两步都默认干跑，
-> 就是把这个决定留在人手里——AI 把计划摆出来，人点一下，才落盘。
+> **为什么升包、出包、推送分三步干跑**：`bump-version.mjs` 管版本号、`build-release.mjs` 管产物、
+> `publish-gh.sh` 管对外发布，中间隔着「开发者要不要现在发」「发哪一版」这两个决定。
+> 三步都默认干跑，就是把这些决定留在人手里——AI 把计划摆出来，人点一下，才落盘、才推送。
+>
+> **推 GitHub 与出包是两条独立的对外路径**，闸门要分别设：
+> 出包写本地 `release/`，推送会动远程仓库与 Release 页面，后者更撤不回来。
 
 ---
 

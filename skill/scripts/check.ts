@@ -915,6 +915,35 @@ function checkActionPolicy(): void {
     }
   }
 
+  /* 1b) 推 GitHub 的脚本同样要有闸门。
+     出包闸门挡住了「顺手出包」，但推送/建 Release 是另一条独立的对外路径——
+     它自己会联网推送、建 Release，同样撤不回来。 */
+  const pub = read('maint/tools/publish-gh.sh');
+  if (!pub) {
+    fail('maint/tools/publish-gh.sh', 'GitHub 发布脚本缺失——无法判定推送闸门是否还在');
+  } else {
+    if (!/--apply/.test(pub)) {
+      fail(
+        'maint/tools/publish-gh.sh',
+        '找不到 --apply 闸门。推 main / 建 Release 是不可逆的对外动作，' +
+          '脚本必须默认干跑、显式 --apply 才推送（否则 AI 顺手跑一次就等于替开发者发布了）',
+      );
+    }
+    /* 干跑分支必须先于推送出现：闸门写在 push 之后等于没有。
+       判据是干跑块的 exit(0) 出现在第一次 git push 之前。 */
+    const dryIdx = pub.search(/APPLY" -eq 0|APPLY -eq 0/);
+    const pushIdx = pub.search(/git .*push/);
+    if (dryIdx >= 0 && pushIdx >= 0 && dryIdx > pushIdx) {
+      fail('maint/tools/publish-gh.sh', '干跑分支写在推送之后——等于没有干跑，闸门必须在 push 之前收手');
+    }
+    /* 干跑不该触发设备码流程：取 token 必须排在干跑分支之后。
+       干跑就要用户现场输一次码，等于把「不发布」也变成了打扰。 */
+    const tokenIdx = pub.search(/TOKEN=""|TOKEN="\$\{/);
+    if (dryIdx >= 0 && tokenIdx >= 0 && tokenIdx < dryIdx) {
+      fail('maint/tools/publish-gh.sh', '取 token 排在干跑分支之前——干跑会触发设备码流程，用户不得不在「只看看」时也输一次码');
+    }
+  }
+
   /* 2) 建议器能跑出档位与命令 */
   const sug = read('maint/tools/suggest-verify.mjs');
   if (!sug) {
@@ -923,7 +952,9 @@ function checkActionPolicy(): void {
     fail('maint/tools/suggest-verify.mjs', '建议器里看不到完整档位（L1/L2/L3）——档位不全就凑不出「该跑哪一档」的建议');
   }
 
-  /* 3) 真源在，且三类重动作都列全 */
+  /* 3) 真源在，且四类重动作都列全。
+     检索类必须在内：它慢且贵，且结论多半已写在仓库里，
+     不列进清单就会被「顺手查一下」反复触发。 */
   const policy = read('maint/action-policy.json');
   if (!policy) {
     fail('maint/action-policy.json', '重动作真源缺失——哪些动作要先问，不该散落在各文档里各写一遍');
@@ -933,12 +964,12 @@ function checkActionPolicy(): void {
         categories?: { id: string; actions?: { id: string }[] }[];
       };
       const ids = new Set((p.categories ?? []).flatMap((c) => (c.actions ?? []).map((a) => a.id)));
-      const need = ['release', 'verify', 'upgrade'];
+      const need = ['release', 'verify', 'upgrade', 'research'];
       const missing = need.filter((n) => !ids.has(n));
       if (missing.length) {
         fail('maint/action-policy.json', `重动作清单缺：${missing.join('、')}`);
       } else {
-        console.log(`  [重动作] 真源在册：出包 / 检验 / 升级 三类均已列明`);
+        console.log(`  [重动作] 真源在册：出包 / 检验 / 升级 / 检索 四类均已列明`);
       }
     } catch (e) {
       fail('maint/action-policy.json', `不是合法 JSON：${e instanceof Error ? e.message.split('\n')[0] : String(e)}`);

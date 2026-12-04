@@ -99,6 +99,19 @@ node maint/tools/build-release.mjs            # 干跑：先看出包计划，�
 node maint/tools/build-release.mjs --apply    # 确认后才出包
 ```
 
+**推 GitHub 命令**（同样**默认干跑**；推 main / 建 Release 皆对外可见且撤不回来，
+故与出包用同一套 `--apply` 语义）：
+
+```bash
+maint/tools/publish-gh.sh                     # 干跑：打印将推送的 commit / tag / 资产，不联网写入
+maint/tools/publish-gh.sh --apply             # 确认后才推送并建 Release
+maint/tools/publish-gh.sh --apply <PAT>       # 带 token 发布
+maint/tools/publish-gh.sh --apply --device    # 设备码流程（需现场输一次码）
+```
+
+> 干跑在**取 token 之前**返回：不带 `--apply` 不会触发设备码流程，
+> 用户「只看看」时不必为此现场输一次码。守卫【10】会真跑一遍确认这条闸门拦得住。
+
 - 脚本一次产出上述五件、跑体积自检（技能库 5 MiB／千问与豆包 10 MiB）并重写
   `release/SHA256SUMS.txt`；手写 `zip` 命令已废弃（`DEV-RULES 20.4.2`：包名字符串只允许有
   `build-release.mjs` 与 `check.ts` 的 `packageName()` 两个真源，且都从 `version.ts` 取值）。

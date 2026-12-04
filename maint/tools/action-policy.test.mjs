@@ -109,21 +109,70 @@ console.log('【重动作契约】\n');
   ok('建议器 → 明示「这是建议，不是执行结果」', /建议/.test(out) && /不是执行结果|由开发者定/.test(out));
 }
 
-/* 4. 真源文件在，且三类重动作都列全 */
+/* 4. 真源文件在，且四类重动作都列全 */
 {
   const p = path.join(ROOT, 'maint/action-policy.json');
   ok('重动作真源存在', fs.existsSync(p));
   if (fs.existsSync(p)) {
     const j = JSON.parse(fs.readFileSync(p, 'utf-8'));
     const ids = new Set((j.categories ?? []).flatMap((c) => (c.actions ?? []).map((a) => a.id)));
-    for (const need of ['release', 'verify', 'upgrade']) {
+    for (const need of ['release', 'verify', 'upgrade', 'research']) {
       ok(`真源含「${need}」类动作`, ids.has(need));
     }
     /* 每一类都要有「怎么问」的说明——没有建议的询问等于没问 */
     const heavy = (j.categories ?? []).find((c) => c.id === 'heavy');
     const noSuggestion = (heavy?.actions ?? []).filter((a) => !a.suggestion).map((a) => a.id);
     ok('每一类重动作都带「怎么给建议」', noSuggestion.length === 0, noSuggestion.join('、'));
+    /* 绝不擅自做里要有「自动发布」与「自动检索」——
+       这两条是用户明确点名的：未获指令不发布、不联网检索。 */
+    const never = (j.categories ?? []).find((c) => c.id === 'never');
+    const neverIds = new Set((never?.actions ?? []).map((a) => a.id));
+    ok('绝不擅自做含「自动发布」', neverIds.has('auto-publish'));
+    ok('绝不擅自做含「自动检索」', neverIds.has('auto-research'));
   }
+}
+
+/* 5. 推 GitHub 默认干跑 —— 远程与本地都不得有任何变化
+   出包闸门挡住的是「顺手出包」，推送/建 Release 是另一条独立路径，
+   它自己会联网推送、自己会建 Release，同样撤不回来。 */
+{
+  const before = snapshot(REL);
+  /* 远程 HEAD：推送前的 refs/heads/main。干跑后必须一模一样。
+     注意：沙箱到 GitHub 的连接不稳，ls-remote 可能取不到内容。
+     「取不到」不等于「变了」——两种情况必须分开判，
+     否则网络抖一下就误报成闸门失效。 */
+  const readRemote = () => {
+    const r = spawnSync('git', ['ls-remote', 'origin', 'refs/heads/main'], {
+      cwd: ROOT,
+      encoding: 'utf-8',
+      timeout: 60000,
+    });
+    return { out: (r.stdout || '').trim(), failed: r.status !== 0 };
+  };
+  const remoteBefore = readRemote();
+
+  const r = spawnSync('bash', [path.join(ROOT, 'maint/tools/publish-gh.sh')], {
+    cwd: ROOT,
+    encoding: 'utf-8',
+    timeout: 120000,
+    env: { ...process.env, IDE_EDITOR_SERVER_GITHUB_CLIENT_ID: '' },
+  });
+  const out = r.stdout || '';
+  const remoteAfter = readRemote();
+
+  ok('推 GitHub（无 --apply）→ 退出码 0', r.status === 0, `status=${r.status}`);
+  ok('推 GitHub（无 --apply）→ 打印了干跑计划', /干跑/.test(out), out.slice(0, 40).replace(/\n/g, ' '));
+  ok('推 GitHub（无 --apply）→ 说明了 --apply 怎么用', /--apply/.test(out));
+  ok('推 GitHub（无 --apply）→ release/ 一个字节都没变', before === snapshot(REL));
+  /* 远程比对：取得到就比前后是否一致；取不到就跳过这一条（网络问题，不是闸门问题）。 */
+  if (remoteBefore.failed || remoteAfter.failed || !remoteBefore.out || !remoteAfter.out) {
+    console.log('  ⓘ 推 GitHub（无 --apply）→ 远程比对跳过（沙箱到 GitHub 连接不稳，非闸门问题）');
+  } else {
+    ok('推 GitHub（无 --apply）→ 远程 main 未变', remoteBefore.out === remoteAfter.out);
+  }
+  /* 干跑不该把用户拖进设备码流程——那要现场输一次码。
+     没给 client id 时若它仍去取 token，必定为非 0 退出。 */
+  ok('推 GitHub（无 --apply）→ 不触发设备码流程（无凭据也能干跑）', r.status === 0);
 }
 
 console.log(`\n结果：通过 ${pass}，失败 ${fail}`);

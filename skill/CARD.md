@@ -10,7 +10,7 @@
 | 技术 ID | legal-calculator-suite（frontmatter `slug`；包内顶层目录／包名第三段） |
 | 一句话简介 | 45 个计算器 · 7 大类 · 输入参数即出结果，可导出 MD / Excel / Word / HTML / PDF / PNG |
 | 分类 | 法律 · 法务效率工具 |
-| 版本 | v1.14.0 |
+| 版本 | v1.15.0 |
 | 作者 | 胡皓 |
 | 许可 | 专有作品、非开源；个人自用授权，商业使用须书面授权（见 [LICENSE.md](./LICENSE.md)） |
 | 图标 | [`assets/icon.png`](./assets/icon.png)（512×512，另有 128×128 与 SVG） |
@@ -40,7 +40,7 @@ slug: legal-calculator-suite
 display_name: 法律计算器大全 · 一站式诉讼测算
 tagline: 45 个计算器 · 7 大类 · 输入参数即出结果，可导出 MD/Excel/Word/HTML/PDF/PNG
 category: 法律 / 法务效率
-version: 1.14.0
+version: 1.15.0
 author: 胡皓
 license: 专有作品（非开源，个人自用授权，商业使用须书面授权）
 icon: assets/icon.png
