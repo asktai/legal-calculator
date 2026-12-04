@@ -4,7 +4,7 @@
 
 本版重点补齐了诉讼中最易漏算的四项实际支出：**公告费、公证费、鉴定费、评估费**（并已在上一版覆盖 **保全保险费**）。这五项都不属于案件受理费，法院不代收代付，须由当事人直接支付给第三方机构，往往是诉讼中最大的现金流出。
 
-> **当前版本：v1.12.0**（2026-12-04，Stable）· 作者：胡皓 · **专有作品、非开源** · 版本常量单一来源：`src/core/version.ts`
+> **当前版本：v1.13.0**（2026-12-04，Stable）· 作者：胡皓 · **专有作品、非开源** · 版本常量单一来源：`src/core/version.ts`
 
 ![技能横幅](skill/assets/banner.png)
 
@@ -12,6 +12,7 @@
 
 | 版本 | 日期 | 状态 | 主要变更 |
 | --- | --- | --- | --- |
+| **v1.13.0** | 2026-12-04 | Stable | 提速改造：包内新增零依赖 .mjs 入口（`node scripts/cli.mjs`，免 tsx、免联网、启动 22 ms）+ SKILL.md 拆分精简（入口 27,942 → 14,442 字符，-48%）+ 守卫从锁原话改为锁行为（新增入口行为契约测试 65 项）+ 补齐 lib/lawyerFee.mjs（修复包内自检一直崩溃的缺陷） |
 | **v1.12.0** | 2026-12-04 | Stable | 网页版单文件体积砍半（gzip 传输量 276 KB → 96 KB，-65%）：自研零依赖 xlsx 写出器替掉 SheetJS 依赖 + React 换 Preact 兼容层；技能包 Excel 导出不再需要使用者自行 `npm i xlsx` |
 | **v1.11.1** | 2026-12-04 | Stable | 律师费标准源头清单补入 20 条已核验官方出处链接（全国 3 条 + 省级 13 省），新增「律协文件分两类」（含比例的收费指引 vs 仅规范制定方式的指引）与「档位数字来源」列，标明哪些省只能引用历史值、哪些省可直接用律协现行指引；新增源头清单一致性守卫（21 省逐一对账、链接格式校验、「仅有文号」必须如实标注） |
 | **v1.11.0** | 2026-12-04 | Stable | 逐省核验律师费标准现行性（21 省依据文件全部复核）：**全国已无现行政府指导价**——北京 2018、上海 2020、天津 2017、江苏 2019、浙江 2015、山东 2019、四川 2019、重庆 2022、山西 2019、湖北 2018、海南 2021、广西 2022 均已放开为市场调节价，12 省口径由「现行政府指导价」改为「已放开·参照放开前历史值」；天津改用律协现行指引（8%/6%/4%/2%）；测算单补印完整效力口径行；新增效力表述守卫与全 21 省回归基线；**新增《律师费计算标准源头清单》**（21 省逐条给出文号、效力状态与官方出处链接）；**入口菜单化**——打开技能无指令、仅空格、仅问号、输入「菜单/menu/交互/interaction」或乱码时一律只出菜单，不追问不过度思考 |
@@ -169,10 +170,10 @@ skill/
 
 | 文件 | 形态 | 传哪里 |
 | --- | --- | --- |
-| `法律计算器大全_v1.12.0_20261204_(legal-calculator-suite).skill` | 顶层 `legal-calculator-suite/`，`skill/` 全部内容（SKILL.md、CARD.md、VERSION.md、LICENSE.md、references/、assets/、scripts/、lib/），**真源完整 frontmatter** | **WorkBuddy 技能包 / 更新源**：解压即技能，自带 `lib/`；也是 `version.ts --watch / --upgrade` 的输入 |
-| `法律计算器大全_v1.12.0_20261204_(legal-calculator-suite).zip` | **扁平**：`SKILL.md` 在包根；frontmatter 为 `name: legal-calculator-suite` / `display_name`（顶层，WorkBuddy 面板读它）/ `description` / `version` / `license` / `metadata{display_name, display_description, version, author, icon}`（豆包、千问读这里，与顶层同值） | **通用安装包（只传这一个）**：WorkBuddy 显示中文、千问显示英文，豆包与千问均已实测可装 |
-| `法律计算器大全_v1.12.0_20261204_(legal-calculator-suite).html` | **单文件网页版**（JS/CSS/xlsx 全内联，约 800 KB） | **双击即用**：无需安装、无需部署，45 个计算器与报告导出全可用 |
-| `法律计算器大全_v1.12.0_20261204_(legal-calculator-suite)-src.zip` | 完整工程（`src/`、`skill/`、`dist/` 静态站点、`examples/`、配置与锁文件） | 源码交付 / 归档：`pnpm install` 后可跑网页与 CLI；**解压约 7 MiB，勿传技能库** |
+| `法律计算器大全_v1.13.0_20261204_(legal-calculator-suite).skill` | 顶层 `legal-calculator-suite/`，`skill/` 全部内容（SKILL.md、CARD.md、VERSION.md、LICENSE.md、references/、assets/、scripts/、lib/），**真源完整 frontmatter** | **WorkBuddy 技能包 / 更新源**：解压即技能，自带 `lib/`；也是 `version.ts --watch / --upgrade` 的输入 |
+| `法律计算器大全_v1.13.0_20261204_(legal-calculator-suite).zip` | **扁平**：`SKILL.md` 在包根；frontmatter 为 `name: legal-calculator-suite` / `display_name`（顶层，WorkBuddy 面板读它）/ `description` / `version` / `license` / `metadata{display_name, display_description, version, author, icon}`（豆包、千问读这里，与顶层同值） | **通用安装包（只传这一个）**：WorkBuddy 显示中文、千问显示英文，豆包与千问均已实测可装 |
+| `法律计算器大全_v1.13.0_20261204_(legal-calculator-suite).html` | **单文件网页版**（JS/CSS/xlsx 全内联，约 800 KB） | **双击即用**：无需安装、无需部署，45 个计算器与报告导出全可用 |
+| `法律计算器大全_v1.13.0_20261204_(legal-calculator-suite)-src.zip` | 完整工程（`src/`、`skill/`、`dist/` 静态站点、`examples/`、配置与锁文件） | 源码交付 / 归档：`pnpm install` 后可跑网页与 CLI；**解压约 7 MiB，勿传技能库** |
 | `SHA256SUMS.txt` | 各包的 SHA-256 校验和 | 完整性核对 |
 | `archive/` | **历史版本**（上一版及更早，产品名为「法务计算器大全」） | 存档留查，**不作分发**；包名与内容保持当时原样，不随改名追溯修改 |
 
@@ -258,7 +259,7 @@ node maint/tools/build-release.mjs
 # 校验完整性（在 release/ 内执行——清单里是纯文件名）
 cd release && sha256sum -c SHA256SUMS.txt && cd ..
 # 识别更新源（版本相同则继续比内容指纹）
-cd skill && npx tsx scripts/version.ts --check "../release/法律计算器大全_v1.12.0_20261204_(legal-calculator-suite).skill"
+cd skill && npx tsx scripts/version.ts --check "../release/法律计算器大全_v1.13.0_20261204_(legal-calculator-suite).skill"
 
 # 技能安装：解压 .skill 包，把内层目录拷到 ~/.codebuddy/skills/legal-calculator-suite
 # 升级演练与执行
@@ -270,7 +271,7 @@ npx tsx skill/scripts/check.ts --bump     # 改了代码却没升版本号 → �
 ```
 
 > **为什么必须升版本号**：`升包` 判断新旧只看版本号。内容改了而版本号没动，
-> 比对两侧都是 v1.12.0，会判「已是最新」把安装跳过——改动发不出去、也不报错。
+> 比对两侧都是 v1.13.0，会判「已是最新」把安装跳过——改动发不出去、也不报错。
 > 现在版本号相同时会**继续比内容指纹**：不同则返回退出码 4 并列出差异文件，
 > 明确告诉你「版本号没迭代」，而不是含糊地报最新。
 
@@ -297,7 +298,7 @@ npx tsx skill/scripts/check.ts --bump     # 改了代码却没升版本号 → �
 
 ## 版本与授权
 
-**当前 v1.12.0**（2026-12-04，Stable）｜ 作者：胡皓 ｜ **专有作品、非开源；个人自用授权，商业使用须事先取得作者书面授权**
+**当前 v1.13.0**（2026-12-04，Stable）｜ 作者：胡皓 ｜ **专有作品、非开源；个人自用授权，商业使用须事先取得作者书面授权**
 
 - 完整版本沿革见 [`skill/VERSION.md`](skill/VERSION.md)；许可条款与免责声明全文见 [`skill/LICENSE.md`](skill/LICENSE.md)。
 - 版本身份证与更新检测（**零联网**，更新源由使用者自己给，只提示不自动升级）：

@@ -796,10 +796,23 @@ function main(args: string[] = process.argv.slice(2)): number {
 }
 
 // 仅当作为入口直接执行时才运行主流程；被 check.ts 等模块 import 时静默（只导出工具函数）。
-// 判定依据：argv[1] 是否为本文件。（tsx / node 下跨平台通用）
-const IS_ENTRY = (() => {
+//
+// 判定方式（2026-12-04 提速改造）：**不能靠文件名推断**。
+// 包内现在同时存在 version.ts（源码）与 version.mjs（零依赖 bundle），
+// 而 bundle 把 version.ts 内联进了 cli.mjs / check.mjs 等文件——此时
+// import.meta.filename 是「外层那个 bundle 的名字」，argv[1] 也是它，
+// 于是按文件名判定会得出「version 是入口」的结论，
+// 表现为跑 cli.mjs 却先打印版本信息并退出。
+// 改为读打包时注入的常量 __ENTRY__：
+//   · 直接执行 version.ts / version.mjs 时，__ENTRY__ 为 true；
+//   · 被别的脚本 import 时（无论源码还是 bundle），__ENTRY__ 为 false。
+// 打包器用 esbuild define 按「谁是入口」分别注入，无需运行时猜测。
+declare const __ENTRY__: boolean | undefined;
+const IS_ENTRY = typeof __ENTRY__ !== 'undefined' ? __ENTRY__ : (() => {
+  // 未定义 __ENTRY__（比如老包里的脚本）：退回按 argv[1] 与本文件同路径判定。
   const a = process.argv[1] ?? '';
-  return a.length > 0 && path.resolve(a).replace(/\.(ts|js)$/, '') === import.meta.filename.replace(/\.(ts|js)$/, '');
+  if (!a) return false;
+  return path.resolve(a).replace(/\.(ts|mjs|js|cjs)$/i, '') === import.meta.filename.replace(/\.(ts|mjs|js|cjs)$/i, '');
 })();
 if (IS_ENTRY) process.exit(main());
 

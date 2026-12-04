@@ -398,15 +398,76 @@ function search(kw: string): void {
   r.forEach((c) => console.log(`  ${pad(c.id, 22)}${c.name}  —  ${c.summary}`));
 }
 
+/**
+ * 判断输入是「像 id 的正经输入」还是「认不出来的乱码」。
+ *
+ * 为什么要分两类：
+ *   · 像 id 的（如 `civil-fe`、`foo-bar`）——用户八成是想调某个计算器但写错了，
+ *     这时**报「未找到」是对的**：脚本化调用能据此返回非零退出码，
+ *     人也立刻知道「名字错了，不是你不会用」。
+ *   · 乱码（如 `???!!!`、`asdkjh`、`🎉`）——用户根本没在想 id，
+ *     是在乱按或试探。这时**报「未找到计算器『asdkjh』」是错的态度**：
+ *     它把用户的随手一按说成了用户的输入错误，而用户此刻真正需要的是
+ *     「能做什么」的那份清单。
+ *
+ * 判据（按顺序）：
+ *   1. 含中文、空格或非 ASCII 字母数字 → 乱码（中文需求走语义理解那条路，
+ *      不该落到 id 匹配里报错）；
+ *   2. 长度超过 40 → 乱码（没哪个 id 会那么长）；
+ *   3. **与注册表里任一 id 足够接近**（编辑距离 ≤ 2）→ 像 id 的正经输入。
+ *      这一条是关键：`asdkjhaskdjh` 看着像乱码，但它跟真 id 的距离远，
+ *      按第 3 条应判为乱码；而 `civil-fee` 拼错成 `civil-fee2` 时
+ *      距离只有 1，就该报「未找到」并提示改名。
+ *   4. 其余（短、纯 ASCII、但和任何 id 都不像）→ 仍按乱码处理。
+ */
+function looksLikeCalcId(s: string): boolean {
+  if (!/^[A-Za-z0-9_-]+$/.test(s)) return false;   // 含中文/空格/符号 → 乱码
+  if (s.length > 40) return false;                  // 过长 → 乱码
+  return ALL_CALCULATORS.some((c) => editDistance(s.toLowerCase(), c.id.toLowerCase()) <= 2);
+}
+
+/** 标准编辑距离（Levenshtein）——两段都很短，DP 足够 */
+function editDistance(a: string, b: string): number {
+  if (a === b) return 0;
+  const prev = new Array(b.length + 1).fill(0).map((_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) {
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    for (let j = 0; j <= b.length; j++) prev[j] = cur[j];
+  }
+  return prev[b.length];
+}
+
+/** 找出最接近的 id（用于「你是不是想找 X」提示） */
+function nearestId(s: string): { id: string; name: string } | null {
+  let best: { id: string; name: string; d: number } | null = null;
+  for (const c of ALL_CALCULATORS) {
+    const d = editDistance(s.toLowerCase(), c.id.toLowerCase());
+    if (!best || d < best.d) best = { id: c.id, name: c.name, d };
+  }
+  return best && best.d <= 2 ? { id: best.id, name: best.name } : null;
+}
+
 function runOne(id: string, rawFlags: Record<string, string>): void {
   const def = getCalculator(id);
   if (!def) {
-    /* 认不出来的输入不追问、不猜测，直接把「能算什么」摆出来。
-       退出码仍为 1：脚本化调用要能据此判断「这个 id 不存在」，
-       而人看到的输出已经是完整菜单——两条诉求不冲突。 */
-    console.error(`未找到计算器「${id}」。`);
+    /* 认不出来的输入不追问、不猜测，直接把「能算什么」摆出来。 */
+    if (looksLikeCalcId(id)) {
+      /* 像 id 的正经输入但不存在：这是「名字写错了」，该说清楚。
+         退出码 1：脚本化调用要能据此判断「这个 id 不存在」。 */
+      console.error(`未找到计算器「${id}」。`);
+      const near = nearestId(id);
+      if (near) console.error(`你是不是想找「${near.id}」（${near.name}）？`);
+      printMenu();
+      process.exit(1);
+    }
+    /* 乱码：不报「未找到」，只出菜单，退出码 0。
+       用户随手按了几下，不该被告知「你输入的计算器不存在」——
+       那是把用户的问题当成了用户的错。菜单本身就是答案。 */
     printMenu();
-    process.exit(1);
+    process.exit(0);
   }
 
   const values: CalcValues = defaultValues(def);

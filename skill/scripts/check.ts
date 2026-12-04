@@ -187,6 +187,39 @@ function checkAnchors(): void {
   const skillMd = read('skill/SKILL.md');
   if (!/^## (帮助与唤醒词|入口菜单)/m.test(skillMd))
     fail('skill/SKILL.md', '缺少「## 帮助与唤醒词」或「## 入口菜单」一节：用户说「帮助/说明/？」时没有可复述的内容');
+  /* ────────────────────────────────────────────────────────────────
+     入口行为由**执行**来判定，不由**措辞**来判定。
+     ────────────────────────────────────────────────────────────────
+     这一段原先锁的是文档原话：「SKILL.md 里必须出现『识别不了就出菜单』」
+     「必须出现『菜单』『menu』这些词」。锁原话有三个坏处：
+       1. 改一次措辞就误报，开发者为了过守卫只能把文档越写越长、越写越像法律条文；
+       2. 文档写对了但代码没接，守卫照样通过（它只查文档）；
+       3. 代码接对了但文档没写，守卫反而报 FAIL——把「行为正确」判成失败。
+     现在改为跑 `scripts/behavior.test.mjs`：直接 spawn 真实入口进程，
+     检查无参数/空白/裸问号/菜单词/乱码是否真的出菜单、是否真的不追问。
+     **行为对不对，由执行结果说话；文档只保留最小契约（该有哪几节）。** */
+  const behaviorTest = path.join(ROOT, 'skill', 'scripts', 'behavior.test.mjs');
+  if (!fs.existsSync(behaviorTest)) {
+    fail('skill/scripts/behavior.test.mjs', '缺少入口行为契约测试：入口行为无机器判定，回归全靠人肉');
+  } else {
+    try {
+      const r = execFileSync(process.execPath, [behaviorTest], {
+        cwd: path.join(ROOT, 'skill'),
+        encoding: 'utf-8',
+        timeout: 180000,
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+      const m = r.match(/结果：通过 (\d+)，失败 (\d+)/);
+      if (m) console.log(`  [入口行为] ${m[1]} 项行为契约全部通过（无参数/空白/裸问号/菜单词/乱码 → 出菜单，不追问）`);
+    } catch (e) {
+      const out = String((e as { stdout?: string }).stdout ?? '') + String((e as { stderr?: string }).stderr ?? '');
+      const failed = out.match(/失败项：(.+)/);
+      fail('skill/scripts/behavior.test.mjs', `入口行为契约未通过：${failed ? failed[1] : out.trim().slice(-200)}`);
+    }
+  }
+  /* 文档侧的**最小**契约：只要求「该有哪几节」与「词要出现」，
+     不再要求特定句式。词表本身取自代码（MENU_WORDS / HELP_WORDS），
+     文档与代码不一致时以代码为准并报错——因为实际行为由代码决定。 */
   for (const w of ['？', '?', 'help', '帮助', '说明']) {
     if (!skillMd.includes('`' + w + '`'))
       fail('skill/SKILL.md 帮助与唤醒词', `唤醒词「${w}」未在文档中登记（须写成反引号包裹的形式）`);
@@ -196,12 +229,6 @@ function checkAnchors(): void {
     if (!skillMd.includes('`' + w + '`'))
       fail('skill/SKILL.md 入口菜单', `菜单触发词「${w}」未在文档中登记（须写成反引号包裹的形式）`);
   }
-  /* 「默认出菜单」这条行为必须写死：这是本次改造的核心，
-     漏写就会退化成"打开技能先问一句您想算什么"——正是要避免的行为。 */
-  if (!/没有发任何指令/.test(skillMd))
-    fail('skill/SKILL.md 入口菜单', '未写明「打开技能没有指令时只出菜单」：默认落点缺失，使用者会先被反问一句');
-  if (!/识别不了就出菜单/.test(skillMd))
-    fail('skill/SKILL.md 入口菜单', '未写明「识别不了就出菜单，不要过度思考」：乱码输入会被拿去反复猜测');
   if (!skillMd.includes('`升包`'))
     fail('skill/SKILL.md 帮助与唤醒词', '升级指令「升包」未在文档中登记');
   if (!skillMd.includes('不是唤醒词'))
@@ -768,6 +795,86 @@ function checkBundleWeight(): void {
   }
 }
 
+/**
+ * 守卫【9】：入口文档体积上限 + 按需参考完整性
+ * ----------------------------------------------------
+ * 这条守的是**上下文成本**，不是文件大小本身。
+ *
+ * 背景：AI 每次打开技能都要把 SKILL.md 整份读进上下文。这里的每一个字
+ * 都要被重新处理一次——而版本沿革、目录结构、示例命令这些内容，
+ * 对「算一个保全费」这件事毫无用处，却每次都要付费。
+ *
+ * 曾经的做法是「把内容都写在 SKILL.md 里，另加一堆守卫锁住原话」，
+ * 结果是：守卫越锁越死 → 文档只能变长 → 越写越胖 → 越读越贵。
+ *
+ * 现在的规则：**入口只放「默认怎么办」与「怎么跑」；其余按需读 references/**。
+ * 守卫只做两件事：
+ *   1. SKILL.md 不超过体积上限（超了说明有人又往入口塞东西）；
+ *   2. 入口里引用的每个 references 文件都真实存在（否则按需加载会读不到）。
+ *
+ * **口径说明**：上限按**字符数**算，不是字节数。原因是这份文档是中文的——
+ * 字节数里三分之二来自 UTF-8 编码（一个汉字 3 字节），而真正消耗上下文的是
+ * 字符（更接近 token 数）。用字节算会把「写得多」和「中英混排比例」混为一谈。
+ * 上限 16000 字符：当前入口 14442 字符（约 8.4 K token），留约 1.5 K 字符余量；
+ * 真需要写更多，应该写进 references 而不是把入口撑大。
+ */
+function checkEntryDocWeight(): void {
+  const skillMdPath = path.join(BASE, 'skill', 'SKILL.md');
+  if (!fs.existsSync(skillMdPath)) {
+    fail('skill/SKILL.md', '入口文档缺失');
+    return;
+  }
+  const text = fs.readFileSync(skillMdPath, 'utf8');
+  const chars = text.length;
+  const LIMIT = 16000;
+  if (chars > LIMIT) {
+    fail(
+      'skill/SKILL.md',
+      `入口文档 ${chars.toLocaleString()} 字符，超过 ${LIMIT.toLocaleString()} 上限。` +
+        `入口是每次都要整份读进上下文的成本——多写的内容请放进 references/，按需加载。`,
+    );
+  } else {
+    console.log(
+      `  [入口] SKILL.md ${chars.toLocaleString()} 字符 / ${(fs.statSync(skillMdPath).size / 1024).toFixed(1)} KB` +
+        `（上限 ${LIMIT.toLocaleString()} 字符，每次打开都要整份读入）`,
+    );
+  }
+
+  /* 入口里提到的 references 文件必须真实存在：否则「按需读」会读不到，
+     而读不到的东西等于不存在——这类缺口不会报错，只会「那边没有这个文件」。 */
+  const md = fs.readFileSync(skillMdPath, 'utf8');
+  const refs = [...md.matchAll(/\]\(\.\/(references\/[^)]+)\)/g)].map((m) => m[1]);
+  const missing = [...new Set(refs)].filter((r) => !fs.existsSync(path.join(BASE, 'skill', r)));
+  if (missing.length) {
+    fail('skill/SKILL.md', `引用了不存在的参考文件：${missing.join('、')}`);
+  } else if (refs.length) {
+    console.log(`  [入口] 引用的 ${new Set(refs).size} 个参考文件均存在`);
+  }
+
+  /* 反向：references/ 下每个文件都应被入口、HELP 或另一份 reference 引用，
+     否则它就是一份「只有作者自己找得到」的文档。
+     注意要算上 references 内部的互相引用（development.md 指向 DEV_SPEC.md
+     是正常的一层跳转），所以这里把 references 全部内容拼起来一起找。 */
+  const refDir = path.join(BASE, 'skill', 'references');
+  if (fs.existsSync(refDir)) {
+    const help = read('skill/HELP.md') ?? '';
+    const refFiles = fs.readdirSync(refDir).filter((f) => f.endsWith('.md'));
+    const refBundle = refFiles.map((f) => fs.readFileSync(path.join(refDir, f), 'utf8')).join('\n');
+    const orphans = refFiles.filter((f) => {
+      const rel = `references/${f}`;
+      return !md.includes(rel) && !help.includes(rel) && !refBundle.includes(f);
+    });
+    if (orphans.length) {
+      fail(
+        'skill/references',
+        `这些参考文件没被入口、HELP.md 或其它参考文件引用，使用者找不到它们：${orphans.join('、')}`,
+      );
+    } else if (refFiles.length) {
+      console.log(`  [入口] ${refFiles.length} 份参考文件均可达（入口或 HELP 或互相引用）`);
+    }
+  }
+}
+
 function checkCostSheet(): void {
   /* 格式标准文件：它同时是人看的模板，结构被改坏比代码出错更难发现 */
   const tpl = read('skill/templates/cost-sheet-simple.md');
@@ -998,7 +1105,19 @@ if (!DEV_MODE) {
   BASE = PKG; // 装包后所有相对路径以技能包根为基准（ROOT 在安装位置指向包外，会误报"全都缺"）
   console.log(`包内自检 · 当前版本 v${VERSION}（安装形态，无 src/）\n`);
   const have = (rel: string): boolean => fs.existsSync(path.join(BASE, rel));
-  const must = ['SKILL.md', 'CARD.md', 'VERSION.md', 'HELP.md', 'LICENSE.md', 'references/DEV_SPEC.md', 'references/lawyer-fee-sources.md', 'templates/cost-sheet-simple.md', 'lib/calculators.mjs', 'lib/costSheet.mjs', 'lib/report.mjs', 'lib/version.mjs'];
+  /* 包结构清单：装好的包必须齐的件。
+     注意这份清单要跟着包内容一起更新——新增文件忘了登记，
+     装包后自检照样「全绿」，使用者拿到一个缺件的手艺包却没人提醒。 */
+  const must = [
+    'SKILL.md', 'CARD.md', 'VERSION.md', 'HELP.md', 'LICENSE.md',
+    'references/DEV_SPEC.md', 'references/lawyer-fee-sources.md',
+    'references/calculators.md', 'references/rules.md', 'references/development.md',
+    'templates/cost-sheet-simple.md',
+    'lib/calculators.mjs', 'lib/costSheet.mjs', 'lib/report.mjs', 'lib/lawyerFee.mjs', 'lib/version.mjs',
+    /* 零依赖 .mjs 入口：装包后使用者直接 `node scripts/cli.mjs`，无需 tsx、无需联网 */
+    'scripts/cli.mjs', 'scripts/version.mjs', 'scripts/check.mjs', 'scripts/smoke.mjs', 'scripts/audit.mjs',
+    'scripts/behavior.test.mjs',
+  ];
   const miss = must.filter((r) => !have(r));
   for (const r of miss) console.log(`✗ [FAIL] 包结构 — 缺少 ${r}；重出包请先跑 build-skill-bundles.mjs`);
 
@@ -1018,8 +1137,16 @@ if (!DEV_MODE) {
     verFails++;
     console.log(`✗ [FAIL] 包内一致性 — SKILL.md 版本 ${fmVer} ≠ lib/version.mjs ${libVer}（bundle 是旧版，须重跑 build-skill-bundles.mjs）`);
   }
-  /* 日期锚点（包内）：SKILL.md 的「发布日期」必须等于 lib/version.mjs 的 RELEASE_DATE */
-  const pkgDocDate = (read('SKILL.md').match(/^\|\s*发布日期\s*\|\s*(\d{4}-\d{2}-\d{2})\s*\|/m) ?? [])[1];
+  /* 日期锚点（包内）：SKILL.md 的发布日期必须等于 lib/version.mjs 的 RELEASE_DATE。
+     日期来源兼容两种写法（入口文档改版后表格行可能不在了）：
+       1. frontmatter 的 `updated:`（推荐，唯一真源式的写法）
+       2. 表格里的「发布日期」行（旧写法，仍认以兼容存量文档）
+     两种都取不到时**不判失败**——宁可不报，也不误报。 */
+  const pkgMdText = read('SKILL.md') ?? '';
+  const pkgDocDate =
+    (pkgMdText.match(/^\|\s*发布日期\s*\|\s*(\d{4}-\d{2}-\d{2})\s*\|/m) ?? [])[1] ??
+    (pkgMdText.match(/^updated:\s*["']?(\d{4}-\d{2}-\d{2})/m) ?? [])[1] ??
+    '';
   if (pkgDocDate && RELEASE_DATE && pkgDocDate !== RELEASE_DATE) {
     verFails++;
     console.log(`✗ [FAIL] 包内一致性 — SKILL.md 发布日期 ${pkgDocDate} ≠ RELEASE_DATE ${RELEASE_DATE}`);
@@ -1096,8 +1223,15 @@ if (want('--anchors') || !only) {
   checkAnchors();
 }
 if (want('--package')) {
-  console.log('【2】发布包与源码一致性');
-  checkPackage();
+  /* 包与源码的逐字节比对**只在开发侧有意义**：
+     装包后包里没有 `src/`，也没有 `release/` 目录下的待发包，
+     这项比对要么找不到可比对象、要么拿上一版的包来比，
+     结果是一堆「包未重建」的 FAIL 把真错误淹没。
+     包内形态该做的是【包内自检】（结构完整 / 版本三处一致 / 行为契约）。 */
+  if (DEV_MODE) {
+    console.log('【2】发布包与源码一致性');
+    checkPackage();
+  }
 }
 if (want('--statutory')) {
   console.log('【3】法条时效与参考价');
@@ -1122,6 +1256,10 @@ if (want('--banner')) {
 if (want('--bundle-weight')) {
   console.log('【8】网页版体积与外部依赖白名单');
   checkBundleWeight();
+}
+if (want('--entry-doc')) {
+  console.log('【9】入口文档体积与按需参考完整性（上下文成本守卫）');
+  checkEntryDocWeight();
 }
 
 const fails = findings.filter((f) => f.level === 'FAIL');

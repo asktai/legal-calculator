@@ -118,6 +118,44 @@ function coreResolver(stubPath) {
   };
 }
 
+/**
+ * 「脚本层」bundle：把 scripts/*.ts 打成可由 node 直跑的 .mjs。
+ *
+ * 为什么要有它：技能包里原本只有 .ts，使用者（或 AI 代跑）每次都得
+ * `npx tsx scripts/cli.ts`——首次执行要从 npm 拉 tsx（**需要联网**），
+ * 之后每次启动也要 0.5 s。而纯计算根本不需要 TypeScript 运行时。
+ * 打成 .mjs 后包内可直接 `node scripts/cli.mjs ...`：零依赖、零联网、22 ms。
+ *
+ * 关键设计：**内核不内联**。
+ * scripts/*.ts 通过 core-loader 用 createRequire 动态加载 `../lib/${name}.mjs`，
+ * 那条路径是**模板字符串**（`../lib/${name}.mjs`），esbuild 静态分析时无法解析，
+ * 因此天然留在运行时按 bundle 文件自身位置解析——落在 skill/scripts/ 时正好命中
+ * skill/lib/*.mjs。内联反而会让包体积翻倍（lib 已是 minify 过的 930 KB）。
+ */
+async function bundleScript(esbuild, entry, outfile, isEntry) {
+  await esbuild.build({
+    entryPoints: [entry],
+    outfile,
+    bundle: true,
+    platform: 'node',
+    format: 'esm',
+    target: 'node18',
+    minify: true,
+    keepNames: true,
+    legalComments: 'none',
+    /* __ENTRY__ 注入：告诉被内联的模块「本文件是不是入口」。
+       version.ts 靠它决定要不要自动跑 main()——不注入就只能在运行时猜文件名，
+       而 bundle 会把 version.ts 内联进 cli.mjs，文件名推断必然出错。 */
+    define: { __ENTRY__: isEntry ? 'true' : 'false' },
+    banner: {
+      js:
+        `#!/usr/bin/env node\n` +
+        `// 由 skill/scripts/build-skill-bundles.mjs 自开发侧生成，随技能包分发；请勿手改。\n` +
+        `// 零依赖直跑：node scripts/cli.mjs <计算器id> --参数=值\n`,
+    },
+  });
+}
+
 async function bundle(esbuild, entry, outfile, stubPath) {
   await esbuild.build({
     entryPoints: [entry],
@@ -171,8 +209,34 @@ async function main() {
   await bundle(esbuild, csEntry, path.join(OUT, 'costSheet.mjs'), stubPath);
   fs.rmSync(csEntry);
 
+  /* lawyerFee：省级律师费规则表。
+     这块原先漏打了——check.ts 的律师费校验在**装包形态下一直是哑的**：
+     core-loader 找 `../lib/lawyerFee.mjs` 找不到，抛「核心模块装载失败」，
+     于是包内自检跑到第【6】组就崩。使用者拿到包后跑 check 只会看到一个
+     与文档承诺不符的报错。补上这一份，lib/ 才真正覆盖 scripts/ 的全部依赖。 */
+  const lfEntry = path.join(OUT, '.lawyerFee.entry.ts');
+  fs.writeFileSync(lfEntry, `export * from ${JSON.stringify(path.join(CORE, 'lawyerFee.ts'))};\n`, 'utf-8');
+  await bundle(esbuild, lfEntry, path.join(OUT, 'lawyerFee.mjs'), stubPath);
+  fs.rmSync(lfEntry);
+
+  /* ── 脚本层 bundle：让包内能 `node scripts/cli.mjs` 零依赖直跑 ──
+     这五个是使用者与 AI 真正会执行的入口；源 .ts 一并保留（开发侧走 tsx，
+     包内保留 .ts 是为了让「源码即真源」这件事在包里也看得见）。
+
+     __ENTRY__ 的取值有讲究：只有「单独执行 version.mjs」时为 true——
+     因为 version.ts 被内联进 cli.mjs / check.mjs 时，它只是被调用的工具模块，
+     不该自动跑 main()（否则跑 cli.mjs 会先打印版本信息然后退出）。
+     cli.mjs 本身不需要 __ENTRY__（cli.ts 没有入口自检逻辑，末尾直接 main()）。 */
+  const SCRIPT_OUT = path.join(SKILL, 'scripts');
+  for (const name of ['cli', 'version', 'check', 'smoke', 'audit']) {
+    const src = path.join(SCRIPT_OUT, `${name}.ts`);
+    if (!fs.existsSync(src)) throw new Error(`脚本源码不存在：${src}`);
+    await bundleScript(esbuild, src, path.join(SCRIPT_OUT, `${name}.mjs`), name === 'version');
+  }
+  console.log(`  scripts/*.mjs  5 个零依赖入口（node scripts/cli.mjs …，无需 tsx、不联网）`);
+
   /* 产物自检：不得残留开发侧相对路径，否则装到别处又哑一次 */
-  for (const f of ['calculators.mjs', 'report.mjs', 'costSheet.mjs']) {
+  for (const f of ['calculators.mjs', 'report.mjs', 'costSheet.mjs', 'lawyerFee.mjs']) {
     const t = fs.readFileSync(path.join(OUT, f), 'utf-8');
     if (t.includes('../../src/core')) throw new Error(`${f} 仍残留 ../../src/core 引用，打包未自足`);
     const kb = (fs.statSync(path.join(OUT, f)).size / 1024).toFixed(1);
