@@ -17,6 +17,7 @@
 import * as fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import * as path from 'node:path';
+import * as zlib from 'node:zlib';
 import { createHash } from 'node:crypto';
 import { zipEntries } from './version';
 import { loadFirst, CORE_CANDIDATES } from './core-loader';
@@ -685,6 +686,88 @@ function checkBanner(): void {
   }
 }
 
+/**
+ * 【8】网页版体积与外部依赖白名单
+ *
+ * 这道闸门守的是**首屏要下载多少字节**。单文件网页版没有分包机会，
+ * 每个外部依赖都要按字节付钱，而且付在所有人第一次打开的那一下。
+ *
+ * 2026-12-04 的实测：SheetJS 约 500 KB（gzip 后约 130 KB）、
+ * React+ReactDOM 约 131 KB（gzip 后约 45 KB）——两者合计占了整页的四成。
+ * 换掉之后 gzip 传输量 276 KB → 96 KB。
+ *
+ * 所以守两条：
+ *   1. 外部依赖白名单——新增依赖必须显式改这里，不能顺手 `pnpm add` 就带进来；
+ *   2. 单文件体积上限——超了说明有人又塞进了大东西。
+ * 不守的后果不显形：不会报错、不会崩，只是**所有人每次打开都慢一点**。
+ */
+function checkBundleWeight(): void {
+  /* 依赖白名单：react/react-dom 是 Preact 兼容层的**后备**（alias 掉了，运行时不用，
+     留着是为了 alias 万一被删时构建能跑完而不是直接失败）；preact 是真正在用的。 */
+  const ALLOWED_DEPS = new Set(['react', 'react-dom', 'preact']);
+  const pkgText = read('package.json');
+  if (pkgText) {
+    let deps: string[] = [];
+    try {
+      deps = Object.keys((JSON.parse(pkgText) as { dependencies?: Record<string, string> }).dependencies ?? {});
+    } catch {
+      fail('package.json', '不是合法 JSON');
+    }
+    const extra = deps.filter((d) => !ALLOWED_DEPS.has(d));
+    if (extra.length) {
+      fail(
+        'package.json',
+        `外部依赖多了：${extra.join('、')}。单文件网页版没有分包机会，每个外部依赖都要按字节付在首屏上。` +
+          `确需引入请先量体积，并同步改本守卫的白名单`,
+      );
+    }
+    if (deps.includes('xlsx')) {
+      fail('package.json', 'xlsx（SheetJS）已不该回来：网页版与技能 CLI 都改用自研零依赖写出器 src/core/xlsxLite.ts');
+    }
+  }
+
+  /* 源码里不得再 import SheetJS */
+  const srcDir = path.join(BASE, 'src');
+  if (fs.existsSync(srcDir)) {
+    const hits: string[] = [];
+    const walk = (dir: string) => {
+      for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+        const p = path.join(dir, e.name);
+        if (e.isDirectory()) walk(p);
+        else if (/\.(ts|tsx)$/.test(e.name)) {
+          const t = fs.readFileSync(p, 'utf8');
+          if (/from\s+['"]xlsx['"]|import\(\s*['"]xlsx['"]\s*\)/.test(t)) hits.push(path.relative(BASE, p));
+        }
+      }
+    };
+    walk(srcDir);
+    if (hits.length) {
+      fail(hits.join('、'), '源码里仍有 SheetJS 引用——改用 src/core/xlsxLite.ts（零依赖，输出仍是标准 .xlsx）');
+    }
+  }
+
+  /* Preact 兼容层必须挂着：React 直连会悄悄回来，体积就回去了 */
+  const viteCfg = read('vite.config.ts');
+  if (viteCfg) {
+    if (!/preact\/compat/.test(viteCfg)) {
+      fail('vite.config.ts', '缺少 preact/compat 的 alias——React 直连会让单文件体积回到 130 KB 量级');
+    }
+  }
+
+  /* 单文件体积上限（gzip 后）：超了说明又塞进了大东西 */
+  const single = path.join(BASE, 'dist-single/index.html');
+  if (fs.existsSync(single)) {
+    const gz = zlib.gzipSync(fs.readFileSync(single), { level: 9 }).length;
+    const kb = gz / 1024;
+    const LIMIT = 150;
+    if (kb > LIMIT) {
+      fail('dist-single/index.html', `gzip 后 ${kb.toFixed(1)} KB，超过 ${LIMIT} KB 上限——首屏传输量是被某个依赖吃掉的，查 package.json`);
+    } else {
+      console.log(`  [体积] 单文件网页版 gzip ${kb.toFixed(1)} KB（上限 ${LIMIT} KB）`);
+    }
+  }
+}
+
 function checkCostSheet(): void {
   /* 格式标准文件：它同时是人看的模板，结构被改坏比代码出错更难发现 */
   const tpl = read('skill/templates/cost-sheet-simple.md');
@@ -1035,6 +1118,10 @@ if (want('--lawyer-fee')) {
 if (want('--banner')) {
   console.log('【7】卡片横幅图（数字与版本须与真源一致）');
   checkBanner();
+}
+if (want('--bundle-weight')) {
+  console.log('【8】网页版体积与外部依赖白名单');
+  checkBundleWeight();
 }
 
 const fails = findings.filter((f) => f.level === 'FAIL');

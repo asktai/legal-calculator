@@ -10,6 +10,10 @@ import { getCalculator } from './calculators';
 import { money } from './format';
 import { PRODUCT_NAME } from './version';
 import { composePng, dataUrlToBlob, reportToPngHtml } from './reportImage';
+import { buildXlsx } from './xlsxLite';
+
+/** 零依赖 xlsx 写出器（网页端与技能 CLI 共用；导出器本身不依赖 DOM） */
+export { buildXlsx } from './xlsxLite';
 
 export { reportToPngHtml, composePng, dataUrlToBlob, PNG_WIDTH } from './reportImage';
 
@@ -766,32 +770,27 @@ export function reportToSheets(r: ResolvedReport): SheetRow[] {
   return sheets;
 }
 
-/** Excel 导出：优先使用 SheetJS(若已安装)，否则降级为 Excel 可识别的 HTML 表格工作簿 */
+/**
+ * Excel 导出：自研零依赖 xlsx 写出器（xlsxLite）
+ *
+ * 2026-12-04 换掉 SheetJS：SheetJS 整包约 500 KB（gzip 后约 130 KB），
+ * 在单文件网页版里被整体内联进首屏 HTML，占了全页传输量的近一半，
+ * 而它只在用户点「导出 Excel」那一瞬间才用得上。xlsxLite 约 4 KB，
+ * 输出仍是标准 .xlsx（OOXML + deflate），Excel / WPS / Numbers 均可直接打开。
+ * 写出失败时仍降级为 Excel 2003 XML 工作簿（.xls）。
+ */
 export async function buildExcelBlob(r: ResolvedReport, filename: string): Promise<{ blob: Blob; ext: string }> {
   const sheets = reportToSheets(r);
   try {
-    // 动态引入，未安装时自动降级
-    const XLSX = await import('xlsx' as string).catch(() => null);
-    if (XLSX?.utils && XLSX?.write) {
-      const wb = XLSX.utils.book_new();
-      for (const s of sheets) {
-        const ws = XLSX.utils.aoa_to_sheet(s.rows);
-        // 列宽自适应
-        const w = s.rows.reduce<number[]>((acc, row) => {
-          row.forEach((cell, ci) => {
-            const len = String(cell ?? '').length * 1.6;
-            acc[ci] = Math.min(60, Math.max(acc[ci] ?? 10, len));
-          });
-          return acc;
-        }, []);
-        ws['!cols'] = w.map((x) => ({ wch: x }));
-        XLSX.utils.book_append_sheet(wb, ws, s.sheet.slice(0, 31));
-      }
-      const buf = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
-      return { blob: new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), ext: 'xlsx' };
-    }
+    const buf = await buildXlsx(sheets, filename);
+    return {
+      blob: new Blob([buf as BlobPart], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      }),
+      ext: 'xlsx',
+    };
   } catch {
-    /* 降级 */
+    /* 降级：Excel 2003 XML 工作簿 */
   }
   return { blob: buildHtmlWorkbook(sheets, filename), ext: 'xls' };
 }

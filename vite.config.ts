@@ -11,9 +11,26 @@ export default defineConfig({
   plugins: [react(), ...(single ? [viteSingleFile()] : [])],
   base: './',
   resolve: {
-    alias: {
-      '@': fileURLToPath(new URL('./src', import.meta.url)),
-    },
+    // 2026-12-04 性能优化：React → Preact 兼容层
+    //
+    // 换掉的理由很直接：React + ReactDOM 在单文件网页版里占 131 KB（min），
+    // 是外部依赖里唯一的大头（其余外部依赖加起来不到 15 KB）。
+    // 本项目用到的 React API 只有 useState / useMemo / useRef / useEffect /
+    // useCallback / StrictMode / createRoot —— 没有 useId、useTransition、
+    // useSyncExternalStore、useReducer、Suspense 这些 compat 未完全覆盖的新 API，
+    // preact/compat 足以对等实现。
+    //
+    // 类型仍用 @types/react（改动面最小），运行时走 preact——这是 preact 官方
+    // 推荐的标准换法。代价与收益都写在这里：省下的是首屏下载量，
+    // 换来的是多一层兼容层，故必须有完整回归兜底（45 计算器 + 渲染 + 导出）。
+    alias: [
+      { find: '@', replacement: fileURLToPath(new URL('./src', import.meta.url)) },
+      { find: /^react-dom\/client$/, replacement: 'preact/compat/client' },
+      { find: /^react-dom$/, replacement: 'preact/compat' },
+      { find: /^react\/jsx-runtime$/, replacement: 'preact/jsx-runtime' },
+      { find: /^react\/jsx-dev-runtime$/, replacement: 'preact/jsx-dev-runtime' },
+      { find: /^react$/, replacement: 'preact/compat' },
+    ],
   },
   ...(single
     ? {

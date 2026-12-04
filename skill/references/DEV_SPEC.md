@@ -135,9 +135,13 @@ node skill/scripts/build-skill-bundles.mjs    # 必须在上面的 zip 之前执
   45 个计算器可载入并试算一个已知值）；版本锚点与"包与源码逐字节比对"只在开发侧有意义。
 - 验收（每次出包）：把 `.skill` 解到**临时目录**（不是软链、不在开发仓库内）后跑
   `tsx scripts/check.ts`、`smoke.ts`、`audit.ts`、`cli.ts --list`，四项全绿才算包可用。
-- **`xlsx` 是唯一无法内联的依赖**（`.xlsx` 生成需它的完整模块树）：包内 Excel 导出要求
-  技能目录执行 `npm i xlsx`；缺依赖时 CLI 给出明确指引，其余格式照常导出。
-  这是"装完就能算"与"装完就能导 Excel"的差别，验收时要分别确认。
+- **Excel 导出零依赖**（2026-12-04 起）：`.xlsx` 由自研写出器生成（`src/core/xlsxLite.ts`，
+  OOXML + deflate，约 4 KB），**不再需要使用者自行 `npm i xlsx`**。原先这里写的是
+  "`xlsx` 是唯一无法内联的依赖"——那句话描述的是 SheetJS 的处境，现在这个依赖已经不存在了，
+  「装完就能算」与「装完就能导 Excel」不再是两件事。
+  代价与兜底：写出器依赖 `CompressionStream('deflate-raw')`（Node 21+／Chrome 80+／
+  Safari 16.4+／Firefox 113+）；环境不支持时自动退回 store 压缩（不压缩但仍是合法 ZIP），
+  Excel / WPS 照常打开。
 
 ## 三·五、技能命名纪律（中文化）
 

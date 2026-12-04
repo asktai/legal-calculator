@@ -16,7 +16,6 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as zlib from 'node:zlib';
 import { spawnSync } from 'node:child_process';
-import { createRequire } from 'node:module';
 import type { CalcValues } from '../../src/core/types';
 import type { ExportFormat, Party } from '../../src/core/report';
 import { loadFirst, CORE_CANDIDATES } from './core-loader';
@@ -52,6 +51,7 @@ const {
   reportToWordHtml,
   reportToSheets,
   reportToPngHtml,
+  buildXlsx,
 } = REPORT;
 
 const arg = process.argv.slice(2);
@@ -120,7 +120,7 @@ function printHelpFull(): void {
       --out <文件或目录>            单格式＝文件路径；多格式＝输出目录
       文件名自动按「当事方简称_事项_费用类型_生成时间」四段式生成（与网页端一致）；
       items[].parties[] 支持 short 简称字段用于命名，重名自动追加 -2 / -3。
-      Excel 导出需 xlsx 依赖（技能目录 npm i xlsx）；缺省时其它格式照常导出。
+      Excel 导出零依赖，输出标准 .xlsx（OOXML），无需额外安装任何包。
       PNG 导出为整页长图（需本机 Chromium；找不到浏览器时降级为同名 .shot.html）。
   cost-sheet                      诉讼成本测算单（一审二审分列）：默认简版＝一页 A4 图 + 可复制 MD；
                                   --full 出含占比图表与法律依据的完整版；--simple 出纯文本
@@ -568,29 +568,12 @@ async function runReport(jsonPath: string, formatSpec: string, out?: string): Pr
         return { content: reportToPlainText(resolved), ext: 'txt' };
       case 'excel': {
         const sheets = reportToSheets(resolved);
-        /* 用 createRequire 同步解析：既认开发侧 node_modules，也认使用者全局装的 xlsx；
-           避免 `await import('xlsx')` 在包内解析基准变成技能目录而找不到。 */
-        let XLSX: typeof import('xlsx');
-        try {
-          XLSX = createRequire(import.meta.url)('xlsx') as typeof import('xlsx');
-        } catch (e) {
-          if (!/Cannot find (module|package)/.test(String(e))) throw e;
-          throw new Error('Excel 导出需要 xlsx 依赖：在技能目录执行 npm i xlsx（或改用 --format md,html,word,pdf,png,txt）');
-        }
-        const wb = XLSX.utils.book_new();
-        for (const s of sheets) {
-          const ws = XLSX.utils.aoa_to_sheet(s.rows);
-          const widths = s.rows.reduce<number[]>((acc, row) => {
-            row.forEach((cell, ci) => {
-              const len = String(cell ?? '').length * 1.6;
-              acc[ci] = Math.min(60, Math.max(acc[ci] ?? 10, len));
-            });
-            return acc;
-          }, []);
-          ws['!cols'] = widths.map((w) => ({ wch: w }));
-          XLSX.utils.book_append_sheet(wb, ws, s.sheet.slice(0, 31));
-        }
-        return { content: Buffer.from(XLSX.write(wb, { bookType: 'xlsx', type: 'buffer' })), ext: 'xlsx' };
+        /* 2026-12-04 改用自研零依赖写出器（xlsxLite）：
+           原来这里要使用者自己在技能目录 `npm i xlsx`——装包即用的技能不该把
+           依赖甩给使用者。现在输出仍是标准 .xlsx（OOXML + deflate），
+           Node 18+ 均可运行（不支持 deflate-raw 时自动退回 store 压缩，仍是合法 ZIP）。 */
+        const buf = await buildXlsx(sheets, base);
+        return { content: Buffer.from(buf), ext: 'xlsx' };
       }
       default:
         throw new Error(`${format} 不走 buildContent`);
