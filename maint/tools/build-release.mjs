@@ -266,7 +266,7 @@ rows.push({ name: `${base}.zip`, file: flatZip, note: '通用安装包（扁平 
 const projRoot = path.join(TMP, 'proj');
 const projDir = path.join(projRoot, base);
 fs.mkdirSync(projDir, { recursive: true });
-for (const f of ['index.html', 'package.json', 'pnpm-lock.yaml', 'README.md', 'tsconfig.json', 'vite.config.ts']) {
+for (const f of ['index.html', 'package.json', 'package-lock.json', 'README.md', 'tsconfig.json', 'vite.config.ts']) {
   fs.copyFileSync(path.join(ROOT, f), path.join(projDir, f));
 }
 for (const d of ['dist', 'examples', 'skill', 'src']) {

@@ -249,8 +249,8 @@ npx tsx scripts/cli.ts --report report.json --format md --out 汇报.md
 Web 应用（**仅开发仓库**，包内不含前端源码）：
 
 ```bash
-pnpm install
-pnpm dev      # http://localhost:5173
+npm install
+npm run dev   # http://localhost:5173
 ```
 
 ## 怎么跑（零依赖，无需联网）

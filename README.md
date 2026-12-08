@@ -42,18 +42,18 @@
 ## 快速开始
 
 ```bash
-cd /workspace/legal-calculator
-pnpm install
-pnpm dev          # http://localhost:5173
+cd legal-calculator
+npm install
+npm run dev       # http://localhost:5173
 ```
 
 其他常用命令：
 
 ```bash
-pnpm build        # 生产构建（输出到 dist/，可直接静态部署）
-pnpm typecheck    # 类型检查
-pnpm calc -- --list              # 命令行列出全部计算器
-pnpm calc -- civil-fee --amount=1000000
+npm run build     # 生产构建（输出到 dist/，可直接静态部署）
+npm run typecheck # 类型检查
+npm run calc -- --list              # 命令行列出全部计算器
+npm run calc -- civil-fee --amount=1000000
 node_modules/.bin/tsx skill/scripts/smoke.ts   # 冒烟测试全部计算器
 ```
 
@@ -175,7 +175,7 @@ skill/
 | `法律计算器大全_v1.15.0_20261204_(legal-calculator-suite).skill` | 顶层 `legal-calculator-suite/`，`skill/` 全部内容（SKILL.md、CARD.md、VERSION.md、LICENSE.md、references/、assets/、scripts/、lib/），**真源完整 frontmatter** | **WorkBuddy 技能包 / 更新源**：解压即技能，自带 `lib/`；也是 `version.ts --watch / --upgrade` 的输入 |
 | `法律计算器大全_v1.15.0_20261204_(legal-calculator-suite).zip` | **扁平**：`SKILL.md` 在包根；frontmatter 为 `name: legal-calculator-suite` / `display_name`（顶层，WorkBuddy 面板读它）/ `description` / `version` / `license` / `metadata{display_name, display_description, version, author, icon}`（豆包、千问读这里，与顶层同值） | **通用安装包（只传这一个）**：WorkBuddy 显示中文、千问显示英文，豆包与千问均已实测可装 |
 | `法律计算器大全_v1.15.0_20261204_(legal-calculator-suite).html` | **单文件网页版**（JS/CSS/xlsx 全内联，约 800 KB） | **双击即用**：无需安装、无需部署，45 个计算器与报告导出全可用 |
-| `法律计算器大全_v1.15.0_20261204_(legal-calculator-suite)-src.zip` | 完整工程（`src/`、`skill/`、`dist/` 静态站点、`examples/`、配置与锁文件） | 源码交付 / 归档：`pnpm install` 后可跑网页与 CLI；**解压约 7 MiB，勿传技能库** |
+| `法律计算器大全_v1.15.0_20261204_(legal-calculator-suite)-src.zip` | 完整工程（`src/`、`skill/`、`dist/` 静态站点、`examples/`、配置与锁文件） | 源码交付 / 归档：`npm install` 后可跑网页与 CLI；**解压约 7 MiB，勿传技能库** |
 | `SHA256SUMS.txt` | 各包的 SHA-256 校验和 | 完整性核对 |
 | `archive/` | **历史版本**（上一版及更早，产品名为「法务计算器大全」） | 存档留查，**不作分发**；包名与内容保持当时原样，不随改名追溯修改 |
 

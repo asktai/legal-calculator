@@ -51,7 +51,7 @@ async function loadEsbuild() {
       if (fs.existsSync(p)) return (await import(p)).default ?? (await import(p));
     }
   }
-  throw new Error('找不到 esbuild：请先在开发侧执行 pnpm install');
+  throw new Error('找不到 esbuild：请先在开发侧执行 npm install');
 }
 
 /* ── 从技能包自身读出身份（包内版本号的真源是 SKILL.md，与 check.ts 同口径） ── */

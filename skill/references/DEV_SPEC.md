@@ -54,7 +54,7 @@ node maint/tools/bump-version.mjs patch --apply                                 
 | 15 | `README.md` | 当前版本行 + 沿革表新增行 |
 | 16 | `skill/SKILL.md` | 版本信息节「发布日期」行（取 `RELEASE_DATE`） |
 
-**随包 bundle 的第三方依赖**：`lib/report.mjs` 内联 `xlsx@0.18.5`（SheetJS，版本见 `package.json` / `pnpm-lock.yaml`），由 esbuild 从开发侧源码打包并 minify 生成，勿手改；升级该库须重跑 `build-skill-bundles.mjs` 并复核七格式导出校验。该文件体积较大（约 1.5 MB）属内联依赖所致，非冗余代码。
+**随包 bundle 的第三方依赖**：`lib/report.mjs` 内联 `xlsx@0.18.5`（SheetJS，版本见 `package.json` / `package-lock.json`），由 esbuild 从开发侧源码打包并 minify 生成，勿手改；升级该库须重跑 `build-skill-bundles.mjs` 并复核七格式导出校验。该文件体积较大（约 1.5 MB）属内联依赖所致，非冗余代码。
 
 **派生引用（自动同步，禁止写字面量）**：`src/components/Sidebar.tsx`、`skill/scripts/cli.ts --version` 均从 `version.ts` import；release zip 文件名随打包生成。
 
