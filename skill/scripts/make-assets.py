@@ -29,6 +29,29 @@ SANS_B = '/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc'
 SANS_R = '/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc'
 SC = 2  # Noto Sans CJK SC 在 ttc 中的索引
 
+
+def _resolve_fonts():
+    """跨平台定位中文字体：Windows 用微软雅黑，Linux 沿用 Noto Sans CJK。
+
+    返回 (粗体路径, 常规路径, 粗体索引, 常规索引)。
+    若默认路径不存在则退回系统常见字体；仍找不到就在首次 truetype 时报错。
+    """
+    default = (SANS_B, SANS_R, SC, SC)
+    if sys.platform.startswith('win'):
+        win_b = r'C:\Windows\Fonts\msyhbd.ttc'  # 微软雅黑 Bold
+        win_r = r'C:\Windows\Fonts\msyh.ttc'    # 微软雅黑 Regular
+        win_b2 = r'C:\Windows\Fonts\simhei.ttf'  # 黑体兜底
+        win_r2 = r'C:\Windows\Fonts\Deng.ttf'    # 等线兜底
+        b = win_b if os.path.exists(win_b) else win_b2
+        r = win_r if os.path.exists(win_r) else win_r2
+        return b, r, 0, 0
+    return default
+
+
+SANS_B, SANS_R, SC_B, SC_R = _resolve_fonts()
+# 向后兼容：默认索引仍用 SC_B（粗体）；常规体用 SC_R
+
+
 SS = 4  # 超采样倍数
 BG_1 = (76, 29, 149)     # #4C1D95 深紫
 BG_2 = (124, 58, 237)    # #7C3AED 主紫
@@ -54,10 +77,18 @@ def load_facts():
     script = os.path.join(root, 'maint', 'tools', 'asset-meta.mjs')
     if not os.path.exists(script):
         sys.exit('✗ 找不到事实导出器 %s，拒绝用硬编码数字出图' % script)
-    for cmd in (
+    # 跨平台：Windows 下 no-shell subprocess 找不到无扩展名的 npx/tsx，
+    # 故优先用 node 直调 tsx 的 cli.mjs（tsx 能解析无扩展名 TS import）。
+    # 顺序：node+tsx-cli → node strip-types（需 import 全带 .ts，一般不可用）→ npx tsx 兜底
+    tsx_cli = os.path.join(root, 'node_modules', 'tsx', 'dist', 'cli.mjs')
+    candidates = []
+    if os.path.exists(tsx_cli):
+        candidates.append(['node', tsx_cli, script])
+    candidates += [
         ['npx', 'tsx', script],
         ['node', '--experimental-strip-types', script],
-    ):
+    ]
+    for cmd in candidates:
         try:
             out = subprocess.run(cmd, cwd=root, capture_output=True, text=True, timeout=180)
         except (FileNotFoundError, subprocess.TimeoutExpired):
@@ -72,33 +103,53 @@ def load_facts():
 
 
 
-def font(path, size, index=SC):
+def font(path, size, index=None):
+    if index is None:
+        index = SC_B if path == SANS_B else SC_R
     return ImageFont.truetype(path, size, index=index)
 
 
 def vgrad(size, c1, c2, c3=None):
-    """竖向（略带对角）三段渐变底"""
+    """竖向（略带对角）三段渐变底。float32 + 分通道就地写，控制峰值内存。"""
     w, h = size
-    ys = np.linspace(0.0, 1.0, h)[:, None]
-    xs = np.linspace(0.0, 1.0, w)[None, :]
+    ys = np.linspace(0.0, 1.0, h, dtype=np.float32)[:, None]
+    xs = np.linspace(0.0, 1.0, w, dtype=np.float32)[None, :]
     t = np.clip(0.72 * ys + 0.28 * xs, 0.0, 1.0)
+    c1 = np.asarray(c1, dtype=np.float32)
+    c2 = np.asarray(c2, dtype=np.float32)
+    c3 = np.asarray(c3, dtype=np.float32) if c3 is not None else None
+    # 直接产出 uint8 目标数组，逐通道用掩码写，避免 np.where 物化双分支大数组
+    out = np.empty((h, w, 3), dtype=np.uint8)
     if c3 is None:
-        arr = np.array(c1)[None, None, :] * (1 - t[..., None]) + np.array(c2)[None, None, :] * t[..., None]
+        for k in range(3):
+            out[..., k] = np.clip(c1[k] * (1 - t) + c2[k] * t, 0, 255)
     else:
-        mid = np.array(c2)[None, None, :]
-        lo, hi = np.array(c1)[None, None, :], np.array(c3)[None, None, :]
-        arr = np.where(t[..., None] < 0.5,
-                       lo * (1 - 2 * t[..., None]) + mid * (2 * t[..., None]),
-                       mid * (2 - 2 * t[..., None]) + hi * (2 * t[..., None] - 1))
-    return Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), 'RGB')
+        lo, mid, hi = c1, c2, c3
+        mask_lo = t < 0.5
+        for k in range(3):
+            ch = np.empty((h, w), dtype=np.float32)
+            np.multiply(lo[k], (1 - 2 * t), out=ch)
+            ch += mid[k] * (2 * t)
+            up = mid[k] * (2 - 2 * t) + hi[k] * (2 * t - 1)
+            np.copyto(ch, up, where=~mask_lo)
+            np.clip(ch, 0, 255, out=ch)
+            np.round(ch, out=ch)
+            out[..., k] = ch.astype(np.uint8)
+    return Image.fromarray(out, 'RGB')
 
 
 def glow(size, center, radius, color, strength):
-    """叠加一层径向柔光"""
+    """叠加一层径向柔光。float32 一维广播，避免 mgrid 的 int64 大数组。"""
     w, h = size
-    ys, xs = np.mgrid[0:h, 0:w]
-    d = np.sqrt((xs - center[0]) ** 2 + (ys - center[1]) ** 2) / radius
-    a = np.clip(1 - d, 0, 1) ** 2 * strength
+    cx, cy = center
+    # 用一维 float32 数组配广播算距离，不物化完整坐标网格
+    xs = (np.arange(w, dtype=np.float32) - cx) ** 2
+    ys = (np.arange(h, dtype=np.float32) - cy) ** 2
+    d2 = xs[None, :] + ys[:, None]
+    d = np.sqrt(d2) / radius
+    a = np.clip(1 - d, 0, 1)
+    a *= a
+    a *= strength
     layer = Image.fromarray(np.clip(a * 255, 0, 255).astype(np.uint8), 'L')
     img = Image.new('RGB', size, color)
     out = Image.new('RGB', size, (0, 0, 0))
@@ -150,7 +201,7 @@ def draw_calc_bar(d, x0, y0, x1, y1, accent):
         d.rounded_rectangle([kx, cy - kh * 0.15, kx + kw, cy + kh * 0.15],
                             radius=kh * 0.08, fill=accent)
     ex = x1 - kh * 0.38
-    f_eq = ImageFont.truetype(SANS_B, int(kh * 0.58), index=SC)
+    f_eq = ImageFont.truetype(SANS_B, int(kh * 0.58), index=SC_B)
     d.text((ex, cy), '=', font=f_eq, fill=accent, anchor='mm')
 
 

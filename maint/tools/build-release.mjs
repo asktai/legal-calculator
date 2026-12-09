@@ -39,6 +39,9 @@ const ROOT = path.resolve(import.meta.dirname, '../..');
 const REL = path.join(ROOT, 'release');
 const TMP = path.join(ROOT, '.buildstage');
 
+/* 跨平台 python 命令名（Windows 无 `zip`，打包与出图都交给 python 脚本） */
+const PY = process.env.PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
+
 /* ── 出包模式：默认干跑，--apply 才真正落盘 ── */
 const APPLY = process.argv.includes('--apply');
 
@@ -61,10 +64,19 @@ if (APPLY && !process.argv.includes('--no-bundles')) {
  * 干跑时跳过：vite build 要几秒，而计划输出用不到它。 */
 if (APPLY && !process.argv.includes('--no-web')) {
   console.log('重建网页版（dist / dist-single）…');
+  // Windows（含中文路径）无法直接 execFileSync 无扩展名的 .bin/vite sh 脚本，
+  // 改用 node 直调 vite/bin/vite.js；其余平台沿用 .bin/vite（保持沙箱原行为）。
+  const viteJs = path.join(ROOT, 'node_modules/vite/bin/vite.js');
   const vite = path.join(ROOT, 'node_modules/.bin/vite');
-  if (!fs.existsSync(vite)) throw new Error('缺少 node_modules，先 npm install');
-  execFileSync(vite, ['build'], { cwd: ROOT, stdio: 'inherit', env: { ...process.env, SINGLE: '' } });
-  execFileSync(vite, ['build'], { cwd: ROOT, stdio: 'inherit', env: { ...process.env, SINGLE: '1' } });
+  if (fs.existsSync(viteJs)) {
+    execFileSync('node', [viteJs, 'build'], { cwd: ROOT, stdio: 'inherit', env: { ...process.env, SINGLE: '' } });
+    execFileSync('node', [viteJs, 'build'], { cwd: ROOT, stdio: 'inherit', env: { ...process.env, SINGLE: '1' } });
+  } else if (fs.existsSync(vite)) {
+    execFileSync(vite, ['build'], { cwd: ROOT, stdio: 'inherit', env: { ...process.env, SINGLE: '' } });
+    execFileSync(vite, ['build'], { cwd: ROOT, stdio: 'inherit', env: { ...process.env, SINGLE: '1' } });
+  } else {
+    throw new Error('缺少 node_modules（vite），先 npm install');
+  }
   console.log('');
 }
 
@@ -77,8 +89,7 @@ if (APPLY && !process.argv.includes('--no-web')) {
  * 干跑时跳过。 */
 if (APPLY && !process.argv.includes('--no-assets')) {
   console.log('重建卡片视觉资产（skill/assets/）…');
-  const py = process.env.PYTHON || 'python3';
-  execFileSync(py, [path.join(ROOT, 'skill/scripts/make-assets.py'), '--out', path.join(ROOT, 'skill/assets')], {
+  execFileSync(PY, [path.join(ROOT, 'skill/scripts/make-assets.py'), '--out', path.join(ROOT, 'skill/assets')], {
     cwd: ROOT,
     stdio: 'inherit',
   });
@@ -182,13 +193,13 @@ function compatSkillMd(raw) {
 /** 打包目录内容到压缩包根部（不套一层目录）——豆包要求 SKILL.md 位于 ZIP 根 */
 function zipFlat(dir, outPath) {
   if (fs.existsSync(outPath)) fs.unlinkSync(outPath);
-  sh('zip', ['-r', '-X', '-q', outPath, ...fs.readdirSync(dir)], dir);
+  sh(PY, [path.join(ROOT, 'maint/tools/zip-pack.py'), '--flat', dir, outPath], dir);
 }
 
 /** 打包：把 srcParent/<dirName> 压成 outPath，压缩包顶层即 dirName */
 function zipDir(srcParent, dirName, outPath) {
   if (fs.existsSync(outPath)) fs.unlinkSync(outPath);
-  sh('zip', ['-r', '-X', '-q', outPath, dirName], srcParent);
+  sh(PY, [path.join(ROOT, 'maint/tools/zip-pack.py'), '--dir', srcParent, dirName, outPath], srcParent);
 }
 
 /** 解压总量（用于核对平台体积上限） */

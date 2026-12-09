@@ -1,7 +1,7 @@
 {
   "name": "legal-calculator",
   "private": true,
-  "version": "1.15.0",
+  "version": "1.15.1",
   "type": "module",
   "description": "法律计算器大全 - 诉讼费用 / 利息违约金 / 劳动争议 / 时效期限 / 税务 / 差旅 / 法务成本",
   "author": "胡皓",

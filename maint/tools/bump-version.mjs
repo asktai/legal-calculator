@@ -104,7 +104,8 @@ function swapAnchors(text) {
       let l = line;
 
       // frontmatter / CARD 注册块：version: 1.6.0（可能带引号）
-      if (new RegExp(`^version:\\s*"?${esc}"?$`).test(l)) {
+      // 用字符串拼接构造正则，避开模板字符串里 \s 退化成字面 s 的陷阱
+      if (new RegExp('^version:\\s*"?' + esc + '"?$').test(l)) {
         n++;
         return `version: ${next}`;
       }

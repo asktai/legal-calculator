@@ -21,3 +21,10 @@ release/upload/*
 .pkgd/
 .pkgq/
 .pkgs/
+
+# 出包/打包的临时目录与中间产物（崩溃残留也应被忽略）
+.buildstage/
+skill/lib/.calculators.entry.ts
+skill/lib/.report.entry.ts
+skill/lib/.costSheet.entry.ts
+skill/lib/.lawyerFee.entry.ts
