@@ -42,7 +42,8 @@ if (!fs.existsSync(FILE)) {
 }
 
 const src = fs.readFileSync(FILE, 'utf8');
-const lines = src.split('\n');
+// CRLF 兼容：Windows 下文件行尾带 \r，split('\n') 会让每行残留 \r，使 $ 结尾的正则全失配
+const lines = src.split(/\r?\n/);
 
 let fail = 0;
 const err = (tag: string, msg: string) => {
@@ -330,7 +331,7 @@ lines.forEach((l, i) => {
     if (!fs.existsSync(p)) continue;
     docScanned++;
     fs.readFileSync(p, 'utf8')
-      .split('\n')
+      .split(/\r?\n/)
       .forEach((l, i) => {
         if (!banned.test(l)) return;
         if (/\(1\)/.test(l)) return; // 反例引述
@@ -387,7 +388,7 @@ lines.forEach((l, i) => {
       scanned++;
       const isSelf = rel === SELF;
       const text = fs.readFileSync(f, 'utf8');
-      text.split('\n').forEach((l, i) => {
+      text.split(/\r?\n/).forEach((l, i) => {
         // 两种等价写法都要认（2026-10-20 全库检查时发现只认前者，漏了后者：
         // 本项目大量引用写的是 `DEV-RULES 20.1`，该维却报"未发现引用"——判据过窄即假过）：
         //   (a) 「铁律 9.4」「铁律第 9.4 条」「铁律 16.4.7.3」
