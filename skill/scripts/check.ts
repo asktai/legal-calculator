@@ -87,7 +87,7 @@ const IGNORE_VER_CONTEXT = [
 /** 收集 VERSION.md 沿革表中的历史版本号（非最新行） */
 function changelogHistory(text: string): Set<string> {
   const out = new Set<string>();
-  for (const line of text.split('\n')) {
+  for (const line of text.split(/\r?\n/)) {
     const m = line.match(/^\|\s*\*{0,2}[vV]?(\d+\.\d+\.\d+)\*{0,2}\s*\|/);
     if (m && m[1] !== VERSION) out.add(m[1]);
   }
@@ -105,7 +105,7 @@ function checkAnchors(): void {
       fail(rel, '文件缺失');
       continue;
     }
-    text.split('\n').forEach((line, i) => {
+    text.split(/\r?\n/).forEach((line, i) => {
       // 跳过沿革表历史行（VERSION.md / SKILL.md / README.md 的沿革表）
       const rowVer = line.match(/^\|\s*\*{0,2}[vV]?(\d+\.\d+\.\d+)\*{0,2}\s*\|/);
       if (rowVer && rowVer[1] !== VERSION && history.has(rowVer[1])) return;
@@ -147,7 +147,8 @@ function checkAnchors(): void {
   }
 
   // SKILL.md frontmatter 与 version.ts 同源判定
-  const skillFm = read('skill/SKILL.md').match(/^---\n([\s\S]*?)\n---/);
+  // NOTE: CRLF 兼容——Windows 下 SKILL.md 行尾为 \r\n，正则须 \r?\n，否则 frontmatter 抽空
+  const skillFm = read('skill/SKILL.md').match(/^---\r?\n([\s\S]*?)\r?\n---/);
   const fmVer = skillFm?.[1].match(/^version:\s*(\S+)/m)?.[1];
   if (fmVer !== VERSION) fail('skill/SKILL.md frontmatter', `version=${fmVer}，应为 ${VERSION}`);
 

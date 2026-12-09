@@ -29,7 +29,13 @@ const END = '<!-- MENU:END -->';
 
 /** 从注册表生成菜单 Markdown（走 tsx 跑 menu.ts 的导出，避免两处逻辑各写一遍） */
 function generate() {
-  const r = spawnSync('npx', ['tsx', path.join(ROOT, 'skill', 'scripts', 'menu.ts'), '--md'], {
+  // 跨平台：Windows 下 spawnSync('npx') 找不到无扩展名的 npx，改 node 直调 tsx cli.mjs
+  const tsxCli = path.join(ROOT, 'node_modules', 'tsx', 'dist', 'cli.mjs');
+  const cmd = fs.existsSync(tsxCli) ? 'node' : 'npx';
+  const args = fs.existsSync(tsxCli)
+    ? [tsxCli, path.join(ROOT, 'skill', 'scripts', 'menu.ts'), '--md']
+    : ['tsx', path.join(ROOT, 'skill', 'scripts', 'menu.ts'), '--md'];
+  const r = spawnSync(cmd, args, {
     cwd: ROOT,
     encoding: 'utf8',
   });
