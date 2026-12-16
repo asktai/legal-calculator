@@ -27,6 +27,10 @@ interface Props {
 }
 
 const TOOL_SITE = 'https://legal-calculator-suite.app.workbuddy.host/?sharecode=H7T3ASDJM6';
+/** 技能包下载页（WorkBuddy 技能版落地页） */
+const SKILL_SITE = 'https://legal-calc-skill.app.workbuddy.host/?sharecode=QMU2663FUP';
+/** GitHub 备用站（Pages，主站打不开时走这个） */
+const GHPAGES_SITE = 'https://asktai.github.io/FAJSQDQ/';
 
 /** 查一下：搜索 + 分类筛选的 45 个计算器索引 */
 function CalcIndex({ onSelect }: { onSelect: (id: string) => void }) {
@@ -218,20 +222,36 @@ export function HomePage({ onSelect, onReport, reportCount, caseAmount, onCaseAm
         <span>一个在线用，一个装进 WorkBuddy</span>
       </div>
       <div className="promo-panel">
+        <p className="promo-hint">
+          网页版扫了就能用，不装东西；技能包扫码下载，装进 WorkBuddy 或支持技能的平台。二维码下面的地址也能直接点，地址都长期不变。
+        </p>
         <div className="promo-qr-grid">
           <div className="promo-qr-box">
             <img src={QR_TOOL_SITE} alt="网页版二维码" />
             <b>网页版</b>
             <span>打开就能用，不装东西</span>
+            <a className="promo-link" href={TOOL_SITE} target="_blank" rel="noopener noreferrer">
+              legal-calculator-suite.app.workbuddy.host/?sharecode=H7T3ASDJM6（点击这里）
+            </a>
           </div>
           <div className="promo-qr-box">
             <img src={QR_SKILL_DOWNLOAD} alt="技能包二维码" />
             <b>技能包</b>
             <span>装进 WorkBuddy 后说「算一下」</span>
+            <a className="promo-link" href={SKILL_SITE} target="_blank" rel="noopener noreferrer">
+              legal-calc-skill.app.workbuddy.host/?sharecode=QMU2663FUP（点击这里）
+            </a>
           </div>
         </div>
-        <p className="promo-hint">
-          网页版：<a href={TOOL_SITE} target="_blank" rel="noopener noreferrer">{TOOL_SITE}</a>
+        <p className="promo-hint" style={{ marginTop: 12 }}>
+          GitHub 备用站（主站打不开时走这个，内容相同）：<br />
+          <a className="promo-link" href={GHPAGES_SITE} target="_blank" rel="noopener noreferrer">
+            asktai.github.io/FAJSQDQ（点击这里）
+          </a>
+          <br />
+          备用站下载页：<a className="promo-link" href={GHPAGES_SITE + 'dl.html'} target="_blank" rel="noopener noreferrer">
+            asktai.github.io/FAJSQDQ/dl.html（点击这里）
+          </a>
         </p>
       </div>
 

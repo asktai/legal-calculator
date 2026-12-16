@@ -42,3 +42,6 @@ output/
 _health-run.sh
 _health-times.txt
 yz-案件测算单/
+
+# GitHub Pages 发布副本（独立 git 仓库，本地 clone；不随主仓库提交）
+_gh_FAJSQDQ/

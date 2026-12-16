@@ -29,6 +29,10 @@ import { ShareBar } from '../components/ShareBar';
 import { loadLineOverrides, saveLineOverrides, withOverride, isManualOnly, validOverride, type LineOverrides } from '../core/lineOverrides';
 
 const TOOL_SITE = 'https://legal-calculator-suite.app.workbuddy.host/?sharecode=H7T3ASDJM6';
+/** 技能包下载页（WorkBuddy 技能版落地页） */
+const SKILL_SITE = 'https://legal-calc-skill.app.workbuddy.host/?sharecode=QMU2663FUP';
+/** GitHub 备用站（Pages，主站打不开时走这个） */
+const GHPAGES_SITE = 'https://asktai.github.io/FAJSQDQ/';
 const REPORT_STORE = 'legal-calculator.mobile-report';
 /** 案件标的额：与完整站共用同一个存储键，两个入口填的数能互通 */
 const SHARED_AMOUNT_STORE = 'legal-calculator.shared-amount';
@@ -584,16 +588,29 @@ export function MobileLanding() {
             <img src={QR_TOOL_SITE} alt="网页版二维码" className="ml-qr" />
             <b>网页版</b>
             <span>打开就能用，不装东西</span>
+            <a className="ml-link" href={TOOL_SITE} target="_blank" rel="noopener noreferrer">
+              legal-calculator-suite.app.workbuddy.host/?sharecode=H7T3ASDJM6（点击这里）
+            </a>
           </div>
           <div className="ml-qr-box">
             <img src={QR_SKILL_DOWNLOAD} alt="技能包二维码" className="ml-qr" />
             <b>技能包</b>
             <span>装进 WorkBuddy 后说「算一下」</span>
+            <a className="ml-link" href={SKILL_SITE} target="_blank" rel="noopener noreferrer">
+              legal-calc-skill.app.workbuddy.host/?sharecode=QMU2663FUP（点击这里）
+            </a>
           </div>
         </div>
-        <a href={TOOL_SITE} className="ml-qr-link" style={{ display: 'inline-block', marginTop: 10 }}>
-          点此打开完整版 ›
-        </a>
+        <p className="ml-promo-hint" style={{ marginTop: 10 }}>
+          GitHub 备用站（主站打不开时走这个，内容相同）：<br />
+          <a className="ml-link" href={GHPAGES_SITE} target="_blank" rel="noopener noreferrer">
+            asktai.github.io/FAJSQDQ（点击这里）
+          </a>
+          <br />
+          备用站下载页：<a className="ml-link" href={GHPAGES_SITE + 'dl.html'} target="_blank" rel="noopener noreferrer">
+            asktai.github.io/FAJSQDQ/dl.html（点击这里）
+          </a>
+        </p>
         <p className="ml-disclaimer">测算结果仅供参考，不构成法律意见。v{VERSION}</p>
       </footer>
 
