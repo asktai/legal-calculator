@@ -108,7 +108,12 @@ function checkAnchors(): void {
     text.split(/\r?\n/).forEach((line, i) => {
       // 跳过沿革表历史行（VERSION.md / SKILL.md / README.md 的沿革表）
       const rowVer = line.match(/^\|\s*\*{0,2}[vV]?(\d+\.\d+\.\d+)\*{0,2}\s*\|/);
-      if (rowVer && rowVer[1] !== VERSION && history.has(rowVer[1])) return;
+      if (rowVer) {
+        // 沿革表行首列版本已是结构本身：历史行验其确在 changelog；当前行的 note 里
+        // 出现旧版本号（如「内容与 v1.15.1 一致」）是事实陈述，不再当锚点漂移扫。
+        if (rowVer[1] !== VERSION && history.has(rowVer[1])) return;
+        if (rowVer[1] === VERSION) return;
+      }
       // 跳过对历史版本的事实性陈述（如 "V1.1.0 起 xxx"）
       if (/\b[vV]?\d+\.\d+\.\d+\s*起/.test(line)) return;
       // 跳过非本产品版本号（规格号 / 外部产品 / 依赖版本）
@@ -341,12 +346,21 @@ function checkAnchors(): void {
   const digest = createHash('sha256').update(auditSrc.replace(/\s+/g, '')).digest('hex').slice(0, 16);
   console.log(`  [自校验] audit.ts 用例数 ${auditCases}，指纹 ${digest}（改动 audit.ts 后须复跑全部用例）`);
   // SKILL.md 列出的计算器 id 必须真实存在
-  const ids = new Set(
-    ['src/core/calculators'].flatMap((d) =>
-      fs.readdirSync(path.join(ROOT, d)).filter((f) => f.endsWith('.ts') && f !== 'index.ts')
-        .flatMap((f) => (read(`${d}/${f}`).match(/(?<=^\s{4}id: ')[^']+/gm) ?? [])),
-    ),
-  );
+  // 递归扫子目录：计算器可按分类拆进子目录（如 litigation/*.ts），不能只扫一层
+  const collectCalcIds = (dir: string): string[] => {
+    const abs = path.join(ROOT, dir);
+    if (!fs.existsSync(abs)) return [];
+    const out: string[] = [];
+    for (const ent of fs.readdirSync(abs, { withFileTypes: true })) {
+      const rel = `${dir}/${ent.name}`;
+      if (ent.isDirectory()) out.push(...collectCalcIds(rel));
+      else if (ent.name.endsWith('.ts') && ent.name !== 'index.ts') {
+        out.push(...(read(rel).match(/(?<=^\s+id: ')[^']+/gm) ?? []));
+      }
+    }
+    return out;
+  };
+  const ids = new Set(['src/core/calculators'].flatMap(collectCalcIds));
   for (const m of read('skill/SKILL.md').matchAll(/cli\.ts\s+([a-z][a-z0-9-]+)\s/g)) {
     /* cost-sheet 等是 CLI 子命令而非计算器 id，白名单放行 */
     const SUBCOMMANDS = new Set(['cost-sheet']);
@@ -364,7 +378,7 @@ const FORBIDDEN = [/node_modules\//, /\/release\//, /\.git\//, /\.env$/, /\.DS_S
 const sha = (buf: Buffer | string): string => createHash('sha256').update(buf).digest('hex');
 
 /**
- * 四段式包名规范（DEV-RULES 20.1）：
+ * 四段式包名规范（DEV-RULES 21.1）：
  *   `中文产品名_版本号_日期_(技能ID).格式`
  *   示例：`法律计算器大全_v1.5.0_20261020_(legal-calculator).skill`
  * 分隔符一律下划线、版本号前缀小写 v、技能 ID 半角括号包裹。
@@ -731,8 +745,16 @@ function checkBanner(): void {
  */
 function checkBundleWeight(): void {
   /* 依赖白名单：react/react-dom 是 Preact 兼容层的**后备**（alias 掉了，运行时不用，
-     留着是为了 alias 万一被删时构建能跑完而不是直接失败）；preact 是真正在用的。 */
-  const ALLOWED_DEPS = new Set(['react', 'react-dom', 'preact']);
+     留着是为了 alias 万一被删时构建能跑完而不是直接失败）；preact 是真正在用的。
+     @tencent-ai/workbuddy-cloud-sdk 是「云端保存测算报告」功能必需（登录/读写云文档）；
+     qrcode 是「分享测算单」二维码生成必需。两者均属功能性依赖，准入已量过体积（2026-12-16 用户确认）。 */
+  const ALLOWED_DEPS = new Set([
+    'react',
+    'react-dom',
+    'preact',
+    '@tencent-ai/workbuddy-cloud-sdk',
+    'qrcode',
+  ]);
   const pkgText = read('package.json');
   if (pkgText) {
     let deps: string[] = [];

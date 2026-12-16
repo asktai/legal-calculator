@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { caseAmountField } from '../core/types';
+import { useEffect, useMemo, useState } from 'react';
+import { caseAmountField, missingRequiredFields } from '../core/types';
 import type { CalcValues } from '../core/types';
 import { getCalculator, defaultValues, CATEGORIES, ALL_CALCULATORS } from '../core/calculators';
 import { CalcForm } from './CalcForm';
@@ -12,6 +12,9 @@ import { CompareView, makeOption } from './CompareView';
 import type { ProjectMetaValue } from './ProjectMeta';
 import { MetaFold } from './MetaFold';
 import { AmountBar } from './AmountBar';
+import { ShareBar } from './ShareBar';
+import type { ShareView } from '../core/share';
+import { isManualOnly, validOverride } from '../core/lineOverrides';
 
 interface Props {
   calcId: string;
@@ -25,6 +28,12 @@ interface Props {
   onAmountChange: (amount: number | null) => void;
   /** 把多方案测算结果加入报告 */
   onAddCompareToReport: (calcId: string, options: CalcOption[], meta: ProjectMetaValue) => void;
+  /** 分享链接还原：填好参数并直接出结果 */
+  restoredValues?: CalcValues | null;
+  /** 一键测算面板手工填报的金额（覆盖自动测算值）；null = 未覆盖 */
+  manualAmount?: number | null;
+  /** 本页改了金额 → 回写覆盖表，面板同步 */
+  onSetManualAmount?: (amount: number | null) => void;
 }
 
 /** 参与共用案件标的额的计算器数量（顶部工具条要说明「几处同步」） */
@@ -35,16 +44,17 @@ const SHARED_AMOUNT_CALC_COUNT = ALL_CALCULATORS.filter((d) =>
 const SHOW_BASIS_STORE = 'legal-calculator.show-basis';
 
 /**
- * 结果页是否显示法律依据。默认显示。
+ * 结果页是否显示法律依据。默认折叠（2026-12-11 按用户要求改）。
  * 这是**显示偏好**，与报告里的「法律依据」开关是两件事：
  * 收起只是为了看清结果，报告该有依据还得有——所以各自记忆、互不牵连。
+ * 已存偏好照旧生效：老用户手动展开过的仍展开；只有首次访问/无记录时才默认折叠。
  */
 function loadShowBasis(): boolean {
   try {
     const raw = localStorage.getItem(SHOW_BASIS_STORE);
-    return raw === null ? true : raw === '1';
+    return raw === null ? false : raw === '1';
   } catch {
-    return true;
+    return false;
   }
 }
 
@@ -67,11 +77,27 @@ export function CalcPage({
   sharedAmount,
   onAmountChange,
   onAddCompareToReport,
+  restoredValues,
+  manualAmount = null,
+  onSetManualAmount,
 }: Props) {
   const def = getCalculator(calcId);
-  const [base, setBase] = useState<CalcValues>(() => defaultValues(def!));
+  const [base, setBase] = useState<CalcValues>(() => restoredValues ?? defaultValues(def!));
   const [meta, setMeta] = useState<ProjectMetaValue>(() => ({ title: def!.name, parties: [] }));
   const [toast, setToast] = useState<string | null>(null);
+  /**
+   * 点「开始测算」才定格一组参数出结果。
+   * 改参数后立刻清掉快照：结果区不再偷偷跟着变，避免用户以为已经算过。
+   */
+  const [runValues, setRunValues] = useState<CalcValues | null>(() => restoredValues ?? null);
+  const [attempted, setAttempted] = useState(false);
+  useEffect(() => {
+    // 切换计算器才清空；带还原值进来时保留，打开即出结果
+    if (!restoredValues) {
+      setRunValues(null);
+      setAttempted(false);
+    }
+  }, [calcId]);
   /** 结果页「显示 / 收起法律依据」——只影响本页显示，不决定是否写进报告 */
   const [showBasis, setShowBasis] = useState<boolean>(loadShowBasis);
   const toggleBasis = (next: boolean) => {
@@ -121,10 +147,17 @@ export function CalcPage({
     [base, sharedAmount, amountKey],
   );
 
+  const missingFields = useMemo(
+    () => (def && attempted ? missingRequiredFields(def, values) : []),
+    [def, attempted, values],
+  );
+  const reportValues = runValues ?? values;
+
   const output = useMemo(() => {
-    if (!def) return null;
+    if (!def || !runValues) return null;
+    let result: ReturnType<typeof def.calc>;
     try {
-      return def.calc(values);
+      result = def.calc(runValues);
     } catch (e) {
       return {
         main: { label: '计算出错', value: '—' },
@@ -132,7 +165,20 @@ export function CalcPage({
         basis: [],
       };
     }
-  }, [def, values]);
+    // 手工金额优先：面板填报的值覆盖本计算器算出的主结果，两处说同一个数。
+    if (manualAmount !== null) {
+      const auto = result.main.value;
+      result = {
+        ...result,
+        main: {
+          ...result.main,
+          value: money(manualAmount),
+          sub: `手工填报（自动测算 ${auto}${result.main.unit ?? ''}）`,
+        },
+      };
+    }
+    return result;
+  }, [def, runValues, manualAmount]);
 
   if (!def) {
     return (
@@ -154,6 +200,43 @@ export function CalcPage({
     setTimeout(() => setToast(null), 2000);
   };
 
+  /** 点击后才定格参数出结果；必填缺失时拦住并定位到第一个字段 */
+  const runCalc = () => {
+    const missing = missingRequiredFields(def, values);
+    if (missing.length > 0) {
+      setAttempted(true);
+      setRunValues(null);
+      const key = missing[0].key;
+      window.setTimeout(() => {
+        const el = document.querySelector<HTMLElement>(
+          `[data-field-key="${key}"] input, [data-field-key="${key}"] select`,
+        );
+        el?.focus();
+        el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      }, 0);
+      return;
+    }
+    setAttempted(false);
+    setRunValues(values);
+  };
+
+  /** 任何参数改动都让旧结果失效，必须重新点「开始测算」 */
+  const markDirty = () => {
+    setRunValues(null);
+    setAttempted(false);
+  };
+
+  /** 本页是否「以手工填报为准、不回写标的额」的保全类计算器 */
+  const manualOnly = isManualOnly(calcId);
+
+  /**
+   * 手工填报本项金额 → 回写覆盖表，一键测算面板随即同步。
+   * 留空 / 非正数 = 清除覆盖，回到自动测算值。
+   */
+  const setManual = (raw: string) => {
+    onSetManualAmount?.(validOverride(raw));
+  };
+
   const handleCopy = async () => {
     if (!output) return;
     const lines = [
@@ -165,7 +248,7 @@ export function CalcPage({
         owner: meta.owner,
         agent: meta.agent,
         parties: meta.parties,
-        values,
+        values: reportValues,
         output,
       }).map((m) => `${m[0]}：${m[1]}`),
       `${output.main.label}：${output.main.value}${output.main.unit ? ' ' + output.main.unit : ''}`,
@@ -211,7 +294,9 @@ export function CalcPage({
         <AmountBar
           amount={effectiveAmount}
           onChange={(next) => {
-            onAmountChange(next);
+            // 保全两项以手工填报为准，顶部标的额工具条的改动也不反写全局值
+            if (!manualOnly) onAmountChange(next);
+            markDirty();
             // 顶部改动也要落到本页字段上：本页 base 与顶部是两份状态，
             // 不同步的话，用户在顶部改了数，表单里还是旧值，看不出生效。
             if (next !== null && amountKey !== null) {
@@ -238,51 +323,84 @@ export function CalcPage({
           />
           ) : (
           <>
-          {/* 窄屏（≤1000px）为单列布局，结果面板被挤到整段表单之后，
-              改参数时屏幕上看不到任何数字变化，容易误判「没反应」。
-              这里在页面最上方给一条跟随滚动吸顶的结果条，值随输入实时更新；
+          {/* 窄屏（≤1000px）为单列布局，结果面板被挤到整段表单之后。
+              这里在页面最上方给一条跟随滚动吸顶的结果条，点「开始测算」后显示结果；
               宽屏两栏并排时隐藏，避免与右侧结果卡重复。 */}
           <div className="inline-result" aria-live="polite">
-            <span className="inline-result-label">{output?.main.label ?? '测算结果'}</span>
-            <b key={output?.main.value} className="inline-result-value">
+            <span className="inline-result-label">{output?.main.label ?? '待测算'}</span>
+            <b key={output?.main.value ?? 'pending'} className="inline-result-value">
               {output?.main.value ?? '—'}
               {output?.main.unit ? <i>{output.main.unit}</i> : null}
             </b>
+          </div>
+          <div className="calc-run-wrap">
+            <button type="button" className="btn btn-primary calc-run" onClick={runCalc}>
+              开始测算
+            </button>
+            {attempted && missingFields.length > 0 && (
+              <span className="calc-run-tip">
+                请先填写：{missingFields.map((f) => f.label).join('、')}
+              </span>
+            )}
           </div>
           <CalcForm
             def={def}
             values={values}
             onChange={(k, v) => {
+              markDirty();
               setBase((prev) => ({ ...prev, [k]: v }));
               if (k === amountKey) {
                 const n = Number(v);
-                onAmountChange(Number.isFinite(n) && n > 0 ? n : null);
+                const ok = Number.isFinite(n) && n > 0 ? n : null;
+                // 保全两项以手工填报为准：改它的金额不反写全局标的额，
+                // 避免污染其他十几项共用同一个标的额的计算器。
+                if (!manualOnly) onAmountChange(ok);
               }
             }}
             onReset={() => {
+              markDirty();
               setBase(defaultValues(def));
               if (amountKey !== null) onAmountChange(null);
             }}
             amountCarried={carried}
             onResetSharedAmount={() => {
+              markDirty();
               onAmountChange(null);
               setBase(defaultValues(def));
             }}
+            missingKeys={missingFields.map((f) => f.key)}
           />
           <div className="form-actions">
-            <button className="btn btn-primary" onClick={() => {
-                onAddToReport(calcId, values, meta);
+            <button className="btn btn-primary" disabled={!output} onClick={() => {
+                onAddToReport(calcId, reportValues, meta);
                 flash(`已加入报告：${projectName}`);
               }}>
               加入报告
             </button>
-            <button className="btn" onClick={handleCopy}>
+            <button className="btn" disabled={!output} onClick={handleCopy}>
               复制结果
             </button>
             <button className="btn" onClick={onOpenReport}>
               报告中心{reportCount > 0 ? `（${reportCount}）` : ''}
             </button>
           </div>
+
+          {output && (
+            <ShareBar
+              payload={{ v: 1, kind: 'calc', calcId, values: reportValues }}
+              view={{
+                title: `${projectName} · 测算结果`,
+                subtitle: def.summary,
+                meta: metaRows({ def, title: projectName, date: meta.date, owner: meta.owner, agent: meta.agent, parties: meta.parties, values: reportValues, output })
+                  .map(([label, value]) => ({ label, value: String(value ?? '') })),
+                lines: output.steps.map((s) => ({ label: s.label, value: String(s.value), emphasis: !!s.emphasis })),
+                totalLabel: output.main.label,
+                total: `${output.main.value}${output.main.unit ? ' ' + output.main.unit : ''}`,
+                note: output.main.sub || undefined,
+              } satisfies ShareView}
+              imageName={`${projectName}_测算结果`}
+            />
+          )}
 
           {/* 项目档案放到最后：它是写报告用的元信息，不是算这笔账的输入。
               放在最前面会把「计算参数」整个挤到屏幕以下，首屏看不到任何
@@ -380,7 +498,42 @@ export function CalcPage({
               <span>计算结果</span>
             </div>
             <div className="panel-body">
-              {output && <ResultView output={output} showBasis={showBasis} onToggleBasis={toggleBasis} />}
+              {onSetManualAmount && (
+                <div className="manual-amount-box">
+                  <div className="manual-amount-head">
+                    <b>手工填报金额</b>
+                    <span>填了就以它为准，一键测算面板同步显示同一数</span>
+                  </div>
+                  <div className="manual-amount-row">
+                    <input
+                      type="number"
+                      min="0"
+                      step="1"
+                      aria-label="手工填报金额，留空恢复自动测算"
+                      value={manualAmount !== null ? String(manualAmount) : ''}
+                      placeholder={output ? String(Number(String(output.main.value).replace(/,/g, ''))) : '留空按自动测算'}
+                      onFocus={(e) => e.currentTarget.select()}
+                      onChange={(e) => setManual(e.target.value)}
+                    />
+                    <span className="manual-amount-unit">元</span>
+                    {manualAmount !== null && (
+                      <button type="button" className="quick-amount-reset" onClick={() => setManual('')}>
+                        恢复自动
+                      </button>
+                    )}
+                  </div>
+                  {manualOnly && <div className="manual-amount-note">本项以手工填报为准，改动不改写案件标的额。</div>}
+                </div>
+              )}
+              {output ? (
+                <ResultView output={output} showBasis={showBasis} onToggleBasis={toggleBasis} />
+              ) : (
+                <div className="result-pending">
+                  {attempted && missingFields.length > 0
+                    ? `请先填写：${missingFields.map((f) => f.label).join('、')}`
+                    : '参数填好后，点「开始测算」查看结果'}
+                </div>
+              )}
             </div>
           </div>
           )}

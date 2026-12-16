@@ -23,7 +23,7 @@ export interface Category {
 }
 
 /** 表单字段类型 */
-export type FieldType = 'money' | 'number' | 'percent' | 'select' | 'date' | 'switch';
+export type FieldType = 'money' | 'number' | 'percent' | 'select' | 'date' | 'switch' | 'text';
 
 export interface FieldOption {
   label: string;
@@ -40,6 +40,12 @@ export interface FieldDef {
   placeholder?: string;
   /** 输入框下方的浅色说明 */
   hint?: string;
+  /** 必填项：未填时拦截测算并聚焦，不参与计算时（visibleWhen=false）自动免填 */
+  required?: boolean;
+  /** 必填原因：渲染在字段上方，说明「为什么要填」，不是重复报错 */
+  requiredHint?: string;
+  /** 未填时的报错文案；不填则用通用文案 */
+  requiredMessage?: string;
   defaultValue?: string | number | boolean;
   /** type 为 select 时必填 */
   options?: FieldOption[];
@@ -88,6 +94,28 @@ export interface FieldDef {
  */
 export function caseAmountField(def: CalculatorDef): FieldDef | null {
   return def.fields.find((f) => f.isCaseAmount) ?? null;
+}
+
+/** 字段当前是否参与计算（条件显隐用同一套判定，避免表单和校验各判各的） */
+export function isFieldVisible(f: FieldDef, values: CalcValues): boolean {
+  return !f.visibleWhen || f.visibleWhen(values);
+}
+
+/** 必填值是否为空：undefined、null、纯空白字符串都算未填；0 与 false 不算空 */
+export function isRequiredEmpty(value: string | number | boolean | undefined): boolean {
+  return value === undefined || value === null || (typeof value === 'string' && value.trim() === '');
+}
+
+/**
+ * 找出当前参与计算但还没填的必填字段。
+ *
+ * visibleWhen=false 的字段不参与本次计算，自然也不该拦人——
+ * 例如律师费的管辖地只在「按标的额比例」模式下必填。
+ */
+export function missingRequiredFields(def: CalculatorDef, values: CalcValues): FieldDef[] {
+  return def.fields.filter(
+    (f) => f.required && isFieldVisible(f, values) && isRequiredEmpty(values[f.key]),
+  );
 }
 
 /**
@@ -221,4 +249,11 @@ export interface CalculatorDef {
   calc: (values: CalcValues) => CalcOutput;
   /** 关键词，供搜索 */
   keywords?: string[];
+  /**
+   * 是否纳入「一键测算单」的细项候选。
+   * — true：会被 quickCalc 的模板引用（须在 quickCalc 里确实有引用，由 quickCalcConsistency 校验）
+   * — 缺省/false：不进入一键测算，只作为独立计算器使用。
+   * 加新计算器时先想清楚：要不要进一键测算单？要进就在 quickCalc.ts 的某套模板里加一项，并打上此标记。
+   */
+  inQuickCalc?: boolean;
 }

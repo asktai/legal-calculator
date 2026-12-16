@@ -6,9 +6,17 @@ import { fileURLToPath, URL } from 'node:url';
 // SINGLE=1 时构建自包含单文件 HTML（所有 JS/CSS/动态 chunk 内联），产物在 dist-single/
 // 用法：npx cross-env SINGLE=1 vite build 或 SINGLE=1 npx vite build
 const single = process.env.SINGLE === '1';
+// MOBILE=1 时只构建手机竖版门面页（mobile.html），产物在 dist-mobile/。
+// 与完整站/单文件版互不覆盖——门面页供朋友圈传播，完整站仍是主应用。
+const mobile = process.env.MOBILE === '1';
 
 export default defineConfig({
   plugins: [react(), ...(single ? [viteSingleFile()] : [])],
+  // 云服务按构建变体隔离：随身版连随身版环境，完整站/单文件版连完整站环境。
+  // 两套 publicConfig 集中在 src/cloud/config.ts，这里只注入选择用的标记。
+  define: {
+    'import.meta.env.VITE_CLOUD_VARIANT': JSON.stringify(mobile ? 'mobile' : ''),
+  },
   base: './',
   resolve: {
     // 2026-12-04 性能优化：React → Preact 兼容层
@@ -38,6 +46,17 @@ export default defineConfig({
           outDir: 'dist-single',
           emptyOutDir: true,
           chunkSizeWarningLimit: 5000,
+        },
+      }
+    : {}),
+  ...(mobile
+    ? {
+        build: {
+          outDir: 'dist-mobile',
+          emptyOutDir: true,
+          rollupOptions: {
+            input: fileURLToPath(new URL('./mobile.html', import.meta.url)),
+          },
         },
       }
     : {}),

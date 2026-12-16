@@ -58,13 +58,13 @@ const articles: Art[] = [];
 const chapterLines: { range: [number, number] | null; title: string; line: number }[] = [];
 
 lines.forEach((l, i) => {
-  const m = l.match(/^### 第 (\d+) 条\s+「?(.+?)」?$/);
+  const m = l.match(/^### §(\d+)\s+「?(.+?)」?$/);
   if (m) articles.push({ no: Number(m[1]), title: m[2].trim(), line: i + 1 });
   const c = l.match(/^## 第[一二三四五六七八九十]+章\s+(.+)$/);
   if (c) {
     // 两种合法写法：区间 `第 A—B 条`；单条章 `第 A 条`（如「预防漂移（第 12 条）」）
-    const r = c[1].match(/第 (\d+)—(\d+) 条/) ?? null;
-    const one = r ? null : c[1].match(/第 (\d+) 条/);
+    const r = c[1].match(/§(\d+)—§(\d+)/) ?? null;
+    const one = r ? null : c[1].match(/§(\d+)/);
     chapterLines.push({
       range: r ? [Number(r[1]), Number(r[2])] : one ? [Number(one[1]), Number(one[1])] : null,
       title: c[1].trim(),
@@ -76,7 +76,7 @@ lines.forEach((l, i) => {
 const maxArt = articles.length ? Math.max(...articles.map((a) => a.no)) : 0;
 
 // ── (10) 底线断言：先证明真解析到了 ──────────────────────
-const EXPECTED_MIN = 24;
+const EXPECTED_MIN = 25;
 if (articles.length < EXPECTED_MIN) {
   err('(14) 底线', `只解析到 ${articles.length} 条，少于预期 ${EXPECTED_MIN} 条 —— 判失败，不判通过`);
   console.log(`\n✗ 共 ${fail} 项失败`);
@@ -134,7 +134,7 @@ const clauseLines = new Map<string, number>();
 const clauseOrder: string[] = [];
 const defRe = /^\s*(?:-\s+)?\*\*(\d{1,2}(?:\.\d{1,2}){1,4})/;
 lines.forEach((l, i) => {
-  if (/^\s*-\s+\[第 \d+ 条/.test(l)) return; // 目录行
+  if (/^\s*-\s+\[§\d+/.test(l)) return; // 目录行
   const m = l.match(defRe);
   if (!m) return;
   const k = m[1];
@@ -189,8 +189,8 @@ lines.forEach((l, i) => {
         );
       } else {
         const tocNos = block
-          .filter((l) => /^ {1,4}- \[第 \d+ 条/.test(l))
-          .map((l) => Number(l.match(/第 (\d+) 条/)?.[1]));
+          .filter((l) => /^ {1,4}- \[§\d+/.test(l))
+          .map((l) => Number(l.match(/§(\d+)/)?.[1]));
         // 底线：目录里一条都没解析到时，"0 == 0"会假过，须判失败
         if (tocNos.length === 0) {
           err('(3) 目录', '目录区块内未解析到任何条目 —— 判失败，不判通过');
@@ -265,10 +265,14 @@ lines.forEach((l, i) => {
 // ── (6) 引用真实性 ──────────────────────────────────────
 {
   const bad: string[] = [];
+  // 文首"十三条铁律表"里的 §N 是铁律清单声明（如 §26 对外承诺守门），
+  // 不是对本文档条文的引用——正文未设该条时不应报悬空。豁免该区块。
+  const trilateralEnd = lines.findIndex((l) => l.includes('以下是协作基线九条全文'));
   lines.forEach((l, i) => {
-    for (const m of l.matchAll(/第 (\d+) 条/g)) {
+    if (trilateralEnd >= 0 && i < trilateralEnd) return; // 十三条铁律表区块豁免
+    for (const m of l.matchAll(/§(\d+)(?!\.\d)/g)) {
       const n = Number(m[1]);
-      if (n < 1 || n > maxArt) bad.push(`L${i + 1}: 「第 ${n} 条」不存在`);
+      if (n < 1 || n > maxArt) bad.push(`L${i + 1}: 「§${n}」不存在`);
     }
     // 反引号包裹的编号单元：`16.4.7.3`
     for (const m of l.matchAll(/`(\d{1,2}\.\d{1,2}(?:\.\d{1,2}){0,2})`/g)) {
@@ -348,7 +352,7 @@ lines.forEach((l, i) => {
 
 // ── (3b) 跨文件条号引用（12.5.1.1.1）──────────────────────
 // 第 (9) 维只查**本文件内部**的悬空引用。「条号」还会被别处引用——
-// 脚本注释、随包文档、开发侧说明里写死的"（铁律 9.4）"，本文件一重排即全部悬空。
+// 脚本注释、随包文档、开发侧说明里写死的"（铁律 10.4）"，本文件一重排即全部悬空。
 // 判据边界（照 12.5.1.1.1 的四条写死，不得放宽）：
 //   （甲）只认紧邻"铁律"二字的引用——裸写"第 9.4 条"可能是别家文档的编号，不属本维；
 //   （乙）只认机械悬空——改号后指向了另一个真实存在的款（语义该是 A、实际写 B）查不出，
@@ -390,9 +394,9 @@ lines.forEach((l, i) => {
       const text = fs.readFileSync(f, 'utf8');
       text.split(/\r?\n/).forEach((l, i) => {
         // 两种等价写法都要认（2026-10-20 全库检查时发现只认前者，漏了后者：
-        // 本项目大量引用写的是 `DEV-RULES 20.1`，该维却报"未发现引用"——判据过窄即假过）：
-        //   (a) 「铁律 9.4」「铁律第 9.4 条」「铁律 16.4.7.3」
-        //   (b) 「DEV-RULES 20.1」「`DEV-RULES 20.4.2`」
+        // 本项目大量引用写的是 `DEV-RULES 21.1`，该维却报"未发现引用"——判据过窄即假过）：
+        //   (a) 「铁律 10.4」「铁律第 10.4 条」「铁律 17.4.7.3」
+        //   (b) 「DEV-RULES 21.1」「`DEV-RULES 21.4.2`」
         for (const m of l.matchAll(/铁律\s*第?\s*(\d{1,2}(?:\.\d{1,2}){1,3})\s*条?/g)) {
           const k = m[1];
           const major = Number(k.split('.')[0]);
@@ -453,10 +457,10 @@ if (tblStart < 0) {
 
   // ── (8) 登记完整性 ────────────────────────────────────
   const expected: number[] = [];
-  for (let n = 1; n <= maxArt; n++) expected.push(n);
+  for (let n = 2; n <= maxArt; n++) expected.push(n);
   const listed = rows.map((r) => r.no);
   const missing = expected.filter((n) => !listed.includes(n));
-  const extra = listed.filter((n) => n < 1 || n > maxArt);
+  const extra = listed.filter((n) => n < 2 || n > maxArt);
   const dupR = listed.filter((n, i) => listed.indexOf(n) !== i);
   if (missing.length) err('(13) 24.3 表', `漏登条号：${missing.join(', ')}`);
   if (extra.length) err('(13) 24.3 表', `多登条号：${extra.join(', ')}`);

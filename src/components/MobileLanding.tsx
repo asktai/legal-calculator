@@ -1,0 +1,638 @@
+/**
+ * 手机竖版门面页主体。
+ *
+ * 设计取舍（就地写全，不靠跳转）：
+ * - 与完整工具站共用计算引擎与组件（CalcForm/ResultView/cloud api），不重写计算逻辑；
+ * - 云同步逻辑在本文件内自包含一份，不改 App.tsx——门面页是新增页，现有站一行不动；
+ * - 一次只展开一个计算器，避免竖版页面被 45 项的列表撑得过长；
+ * - 7 大类手风琴，默认展开第一类（诉讼费用）。
+ */
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { CATEGORIES, getByCategory, getCalculator, defaultValues, ALL_CALCULATORS, searchCalculators } from '../core/calculators';
+import { caseAmountField, missingRequiredFields } from '../core/types';
+import type { CalcValues } from '../core/types';
+import type { ReportItem } from '../core/report';
+import { makeReportItem } from '../components/ReportBuilder';
+import type { ProjectMetaValue } from '../components/ProjectMeta';
+import { CalcForm } from '../components/CalcForm';
+import { ResultView } from '../components/ResultView';
+import { AmountBar } from '../components/AmountBar';
+import { QuickCalcCard } from '../components/QuickCalcCard';
+import { AuthBar, type SyncStatus } from '../components/AuthBar';
+import { loadReport, restoreAuth, saveReport, SignInRequired } from '../cloud/api';
+import { PRODUCT_NAME, VERSION } from '../core/version';
+import { QR_TOOL_SITE, QR_SKILL_DOWNLOAD } from '../assets/qrDataUrl';
+import { takeSharePayload, bootAmount } from '../core/share';
+import type { SharePayload, ShareView } from '../core/share';
+import { money } from '../core/format';
+import { ShareBar } from '../components/ShareBar';
+import { loadLineOverrides, saveLineOverrides, withOverride, isManualOnly, validOverride, type LineOverrides } from '../core/lineOverrides';
+
+const TOOL_SITE = 'https://legal-calculator-suite.app.workbuddy.host/?sharecode=H7T3ASDJM6';
+const REPORT_STORE = 'legal-calculator.mobile-report';
+/** 案件标的额：与完整站共用同一个存储键，两个入口填的数能互通 */
+const SHARED_AMOUNT_STORE = 'legal-calculator.shared-amount';
+/** 参与共用标的额的计算器数量（工具条要说明「几处同步」） */
+const SHARED_AMOUNT_CALC_COUNT = ALL_CALCULATORS.filter((d) =>
+  d.fields.some((f) => f.isCaseAmount),
+).length;
+
+/** 读回上次填写的案件标的额；非正数视为没有 */
+function loadSharedAmount(): number | null {
+  try {
+    const raw = localStorage.getItem(SHARED_AMOUNT_STORE);
+    if (!raw) return null;
+    const n = Number(raw);
+    return Number.isFinite(n) && n > 0 ? n : null;
+  } catch {
+    return null;
+  }
+}
+
+/** 把共享标的额覆盖到本页对应的金额字段（没有该字段则原样返回） */
+function withSharedAmount(base: CalcValues, amount: number | null, key: string | null): CalcValues {
+  if (amount === null || key === null) return base;
+  return { ...base, [key]: amount };
+}
+
+/** 未登录时的本地报告（本机留存，登录后并入云端） */
+function loadLocalReport(): ReportItem[] {
+  try {
+    const raw = localStorage.getItem(REPORT_STORE);
+    if (!raw) return [];
+    const arr = JSON.parse(raw);
+    return Array.isArray(arr) ? arr : [];
+  } catch {
+    return [];
+  }
+}
+
+/** 分享链接里的计算器字段 key（用于还原顶部标的额） */
+function sharedAmountKey(calcId: string): string | null {
+  return getCalculator(calcId)?.fields.find((f) => f.isCaseAmount)?.key ?? null;
+}
+
+export function MobileLanding() {
+  /** 启动快照：带数据链接打开时一次定好路由与参数，地址栏随即清干净 */
+  const [boot] = useState<SharePayload | null>(takeSharePayload);
+  const bootCalc = boot?.kind === 'calc' ? boot : null;
+  // ── 分组手风琴：默认展开第一类；还原计算器时自动展开它所在分类 ──
+  const [openCat, setOpenCat] = useState<string | null>(() => {
+    if (!bootCalc) return CATEGORIES[0]?.id ?? null;
+    const def = getCalculator(bootCalc.calcId);
+    return def?.category ?? CATEGORIES[0]?.id ?? null;
+  });
+  const [activeCalc, setActiveCalc] = useState<string | null>(() => bootCalc?.calcId ?? null);
+  // 表单原始值（base）与展示值（values）分开：顶部标的额是全局值，覆盖本页金额字段，
+  // 但不动 base——切走再切回来，用户自己填的其他参数还在。
+  const [base, setBase] = useState<CalcValues>(() => bootCalc?.values ?? {});
+  /** 案件标的额：填一次，6 个相关计算器自动同步 */
+  const [sharedAmount, setSharedAmount] = useState<number | null>(() =>
+    bootAmount(boot, loadSharedAmount(), sharedAmountKey),
+  );
+  /** 细项手工金额：与完整站共用 localStorage 存储键，两端同一份数 */
+  const [lineOverrides, setLineOverrides] = useState<LineOverrides>(loadLineOverrides);
+  useEffect(() => { saveLineOverrides(lineOverrides); }, [lineOverrides]);
+  const setLineOverride = (calcId: string, amount: number | null) => {
+    setLineOverrides((prev) => withOverride(prev, calcId, amount));
+  };
+  // 法律依据默认折叠：结果先看得清，需要时再点「展开」（开关状态保留在本页）
+  const [showBasis, setShowBasis] = useState(false);
+  const [toast, setToast] = useState('');
+  /** 与完整站一致：点「开始测算」后才定格参数出结果 */
+  const [runValues, setRunValues] = useState<CalcValues | null>(() => bootCalc?.values ?? null);
+  const [attempted, setAttempted] = useState(false);
+
+  // ── 云同步（自包含，逻辑与 App 一致）──
+  const [authChecked, setAuthChecked] = useState(false);
+  const [signedIn, setSignedIn] = useState(false);
+  const [authName, setAuthName] = useState('');
+  const [authError, setAuthError] = useState('');
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>('local');
+  const [syncMessage, setSyncMessage] = useState('');
+  const cloudLoaded = useRef(false);
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const [reportItems, setReportItems] = useState<ReportItem[]>(loadLocalReport);
+  const [showReport, setShowReport] = useState(false);
+  // ── 推广区「查一下」：搜索 + 分类筛选 ──
+  const [promoQuery, setPromoQuery] = useState('');
+  const [promoCat, setPromoCat] = useState('全部');
+
+  useEffect(() => {
+    let alive = true;
+    restoreAuth()
+      .then((r) => {
+        if (!alive) return;
+        setSignedIn(r.signedIn);
+        setAuthName(r.name);
+        if (r.error) setAuthError(r.error);
+      })
+      .catch((e) => {
+        if (!alive) return;
+        setAuthError(e instanceof Error ? e.message : '登录状态检查失败');
+      })
+      .finally(() => alive && setAuthChecked(true));
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!authChecked) return;
+    cloudLoaded.current = false;
+    if (!signedIn) {
+      setSyncStatus('local');
+      return;
+    }
+    let alive = true;
+    setSyncStatus('saving');
+    loadReport()
+      .then((items) => {
+        if (!alive) return;
+        // 云端有数据用云端；云端为空则把本机已存的并上去（首次迁移）
+        setReportItems((local) => (items.length > 0 ? items : local));
+        setSyncStatus('cloud');
+        setSyncMessage('');
+      })
+      .catch((e) => {
+        if (!alive) return;
+        if (e instanceof SignInRequired) setSyncStatus('local');
+        else {
+          setSyncStatus('error');
+          setSyncMessage(e instanceof Error ? e.message : '读取云端报告失败');
+        }
+      })
+      .finally(() => {
+        if (alive) cloudLoaded.current = true;
+      });
+    return () => {
+      alive = false;
+    };
+  }, [authChecked, signedIn]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(REPORT_STORE, JSON.stringify(reportItems));
+    } catch {
+      /* 隐私模式降级：仅本会话有效 */
+    }
+    if (!signedIn || !cloudLoaded.current) return;
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => {
+      setSyncStatus('saving');
+      saveReport(reportItems)
+        .then(() => {
+          setSyncStatus('cloud');
+          setSyncMessage('');
+        })
+        .catch((e) => {
+          setSyncStatus('error');
+          setSyncMessage(e instanceof Error ? e.message : '保存失败');
+        });
+    }, 800);
+    return () => {
+      if (saveTimer.current) clearTimeout(saveTimer.current);
+    };
+  }, [reportItems, signedIn]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(''), 2200);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  // 标的额持久化：与完整站同 key，刷新/重开都在
+  useEffect(() => {
+    try {
+      if (sharedAmount === null) localStorage.removeItem(SHARED_AMOUNT_STORE);
+      else localStorage.setItem(SHARED_AMOUNT_STORE, String(sharedAmount));
+    } catch {
+      /* 隐私模式降级：本会话内仍可复用 */
+    }
+  }, [sharedAmount]);
+
+  const activeDef = activeCalc ? getCalculator(activeCalc) : undefined;
+  const amountField = activeDef ? caseAmountField(activeDef) : null;
+  const amountKey = amountField?.key ?? null;
+
+  /** 顶部工具条显示值：全局值优先；没设全局时用本页金额字段默认值，避免「顶部空着、表单按默认在算」 */
+  const effectiveAmount = useMemo(() => {
+    if (sharedAmount !== null) return sharedAmount;
+    if (amountKey === null) return null;
+    const n = Number(base[amountKey] ?? defaultValues(activeDef!)[amountKey]);
+    return Number.isFinite(n) && n > 0 ? n : null;
+  }, [sharedAmount, amountKey, base, activeDef]);
+
+  /** 本页实际参与计算的展示值：全局标的额覆盖对应字段 */
+  const values = useMemo(
+    () => withSharedAmount(base, sharedAmount, amountKey),
+    [base, sharedAmount, amountKey],
+  );
+
+  const missingFields = useMemo(
+    () => (activeDef && attempted ? missingRequiredFields(activeDef, values) : []),
+    [activeDef, attempted, values],
+  );
+  const reportValues = runValues ?? values;
+
+  /** 当前展开计算器的手工金额（与面板双向同步） */
+  const activeManual = activeCalc ? (lineOverrides[activeCalc] ?? null) : null;
+  const activeManualOnly = activeCalc ? isManualOnly(activeCalc) : false;
+
+  const output = useMemo(() => {
+    if (!activeDef || !runValues) return null;
+    let result;
+    try {
+      result = activeDef.calc(runValues);
+    } catch {
+      return null;
+    }
+    // 手工填报优先：与一键面板、报告说同一个数
+    if (activeManual !== null && result) {
+      const auto = result.main.value;
+      result = {
+        ...result,
+        main: {
+          ...result.main,
+          value: money(activeManual),
+          sub: `手工填报（自动测算 ${auto}${result.main.unit ?? ''}）`,
+        },
+      };
+    }
+    return result;
+  }, [activeDef, runValues, activeManual]);
+
+  /** 任何参数改动都让旧结果失效，必须重新点「开始测算」 */
+  const markDirty = () => {
+    setRunValues(null);
+    setAttempted(false);
+  };
+
+  const pickCalc = (id: string) => {
+    markDirty();
+    if (activeCalc === id) {
+      setActiveCalc(null);
+      return;
+    }
+    const def = getCalculator(id);
+    setBase(def ? defaultValues(def) : {});
+    setActiveCalc(id);
+    setShowBasis(false); // 切换计算器时同样默认折叠依据，与初始值一致
+  };
+
+  /** 顶部标的额改动：更新全局值，并回写到当前展开计算器的金额字段（两处说同一个数） */
+  const handleAmountChange = (next: number | null) => {
+    markDirty();
+    // 保全两项以手工填报为准，顶部工具条的改动也不反写全局标的额
+    if (!activeManualOnly) setSharedAmount(next);
+    if (next !== null && amountKey !== null) {
+      setBase((prev) => ({ ...prev, [amountKey]: next }));
+    }
+  };
+
+  /** 点击后才定格参数出结果；必填缺失时拦住并定位到第一个字段 */
+  const runCalc = () => {
+    if (!activeDef) return;
+    const missing = missingRequiredFields(activeDef, values);
+    if (missing.length > 0) {
+      setAttempted(true);
+      setRunValues(null);
+      const key = missing[0].key;
+      window.setTimeout(() => {
+        const el = document.querySelector<HTMLElement>(
+          `[data-field-key="${key}"] input, [data-field-key="${key}"] select`,
+        );
+        el?.focus();
+        el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      }, 0);
+      return;
+    }
+    setAttempted(false);
+    setRunValues(values);
+  };
+
+  const addToReport = () => {
+    if (!activeDef || !output) return;
+    // 门面页没有案件元信息表单，用空元信息即可（makeReportItem 有默认处理）
+    const meta: ProjectMetaValue = {} as ProjectMetaValue;
+    const item = makeReportItem(activeDef.id, reportValues, meta, activeManual);
+    setReportItems((prev) => [...prev, item]);
+    setToast('已加入报告');
+  };
+
+  return (
+    <div className="ml-page">
+      <header className="ml-hero">
+        <div className="ml-brand">
+          <span className="ml-glyph">⚖</span>
+          <div>
+            <h1>{PRODUCT_NAME}</h1>
+            <p>{ALL_CALCULATORS.length} 项法律计算 · 手机打开即用</p>
+          </div>
+        </div>
+        <p className="ml-tagline">诉讼费、利息、赔偿金、工伤……填几个数，当场算准。</p>
+        {/* 案件标的额工具条：常驻页头，填一次各计算器自动同步（与完整站同款） */}
+        <div className="ml-amount-wrap">
+          <AmountBar
+            amount={effectiveAmount}
+            onChange={handleAmountChange}
+            appliesHere={amountKey !== null}
+            fieldLabel={amountField?.label ?? null}
+            sharedCount={SHARED_AMOUNT_CALC_COUNT}
+          />
+        </div>
+        <div className="ml-auth">
+          <AuthBar
+            initialSignedIn={signedIn}
+            initialName={authName}
+            authError={authError}
+            onSignedInChange={setSignedIn}
+            syncStatus={syncStatus}
+            syncMessage={syncMessage}
+          />
+        </div>
+        <button className="ml-report-entry" onClick={() => setShowReport(true)}>
+          我的报告（{reportItems.length}） <span>›</span>
+        </button>
+      </header>
+
+      {/* 一键测算：四套诉讼场景预设，与完整站同一组件。放在 hero 之后、
+          分类列表之前——不塞进 hero，避免本已很长的首屏再变重。 */}
+      <div className="ml-quick-wrap">
+        <QuickCalcCard
+          caseAmount={effectiveAmount}
+          onAmountChange={setSharedAmount}
+          onAddToReport={(items) => setReportItems((prev) => {
+            const ids = new Set(items.map((i) => i.calcId));
+            return [...prev.filter((i) => !ids.has(i.calcId)), ...items];
+          })}
+          onOpenReport={() => setShowReport(true)}
+          restored={boot?.kind === 'quick' ? boot : null}
+          lineOverrides={lineOverrides}
+          onSetLineOverride={setLineOverride}
+        />
+      </div>
+
+      <main className="ml-body">
+        {CATEGORIES.map((cat) => {
+          const calcs = getByCategory(cat.id);
+          const open = openCat === cat.id;
+          return (
+            <section className={`ml-cat${open ? ' open' : ''}`} key={cat.id}>
+              <button
+                className="ml-cat-head"
+                onClick={() => {
+                  markDirty();
+                  setOpenCat(open ? null : cat.id);
+                  setActiveCalc(null);
+                }}
+              >
+                <span className="ml-cat-dot" style={{ background: cat.accent }} />
+                <span className="ml-cat-name">{cat.name}</span>
+                <span className="ml-cat-count">{calcs.length}</span>
+                <span className="ml-cat-arrow">{open ? '−' : '+'}</span>
+              </button>
+              {open && (
+                <div className="ml-cat-body">
+                  <p className="ml-cat-desc">{cat.desc}</p>
+                  {calcs.map((c) => {
+                    const active = activeCalc === c.id;
+                    return (
+                      <div className={`ml-calc${active ? ' active' : ''}`} key={c.id} data-ml-calc={c.id}>
+                        <button className="ml-calc-title" onClick={() => pickCalc(c.id)}>
+                          <span className="ml-calc-glyph">{c.glyph}</span>
+                          <span className="ml-calc-name">{c.name}</span>
+                          <span className="ml-calc-summary">{c.summary}</span>
+                          <span className="ml-calc-arrow">{active ? '收起' : '计算 ›'}</span>
+                        </button>
+                        {active && (
+                          <div className="ml-calc-panel">
+                            <div className="calc-run-wrap">
+                              <button type="button" className="btn btn-primary calc-run" onClick={runCalc}>
+                                开始测算
+                              </button>
+                              {attempted && missingFields.length > 0 && (
+                                <span className="calc-run-tip">
+                                  请先填写：{missingFields.map((f) => f.label).join('、')}
+                                </span>
+                              )}
+                            </div>
+                            <CalcForm
+                              def={c}
+                              values={values}
+                              onChange={(key, v) => {
+                                markDirty();
+                                setBase((prev) => ({ ...prev, [key]: v }));
+                                // 本页金额字段改动回写全局，供其他计算器同步（与完整站一致）
+                                // 保全两项例外：以手工填报为准，不改写全局标的额
+                                if (key === amountKey && !activeManualOnly) {
+                                  const n = Number(v);
+                                  setSharedAmount(Number.isFinite(n) && n > 0 ? n : null);
+                                }
+                              }}
+                              onReset={() => {
+                                markDirty();
+                                setBase(defaultValues(c));
+                                if (amountKey !== null && !activeManualOnly) {
+                                  const n = Number(defaultValues(c)[amountKey]);
+                                  setSharedAmount(Number.isFinite(n) && n > 0 ? n : null);
+                                }
+                              }}
+                              missingKeys={missingFields.map((f) => f.key)}
+                              bare
+                            />
+                            <div className="manual-amount-box">
+                              <div className="manual-amount-head">
+                                <b>手工填报金额</b>
+                                <span>填了以它为准，一键测算同步同一数</span>
+                              </div>
+                              <div className="manual-amount-row">
+                                <input
+                                  type="number"
+                                  min="0"
+                                  step="1"
+                                  aria-label="手工填报金额，留空恢复自动测算"
+                                  value={activeManual !== null ? String(activeManual) : ''}
+                                  placeholder="留空按自动测算"
+                                  onFocus={(e) => e.currentTarget.select()}
+                                  onChange={(e) => setLineOverride(c.id, validOverride(e.target.value))}
+                                />
+                                <span className="manual-amount-unit">元</span>
+                                {activeManual !== null && (
+                                  <button type="button" className="quick-amount-reset" onClick={() => setLineOverride(c.id, null)}>
+                                    恢复自动
+                                  </button>
+                                )}
+                              </div>
+                              {activeManualOnly && <div className="manual-amount-note">本项以手工填报为准，改动不改写案件标的额。</div>}
+                            </div>
+                            {output ? (
+                              <div className="ml-result">
+                                <ResultView
+                                  output={output}
+                                  showBasis={showBasis}
+                                  onToggleBasis={setShowBasis}
+                                />
+                                <button className="ml-add-report" onClick={addToReport}>
+                                  加入报告
+                                </button>
+                                <ShareBar
+                                  payload={{ v: 1, kind: 'calc', calcId: c.id, values: reportValues }}
+                                  view={{
+                                    title: `${c.name} · 测算结果`,
+                                    subtitle: c.summary,
+                                    lines: output.steps.map((s) => ({
+                                      label: s.label,
+                                      value: String(s.value),
+                                      emphasis: !!s.emphasis,
+                                    })),
+                                    totalLabel: output.main.label,
+                                    total: `${output.main.value}${output.main.unit ? ' ' + output.main.unit : ''}`,
+                                    note: output.main.sub || undefined,
+                                  } satisfies ShareView}
+                                  imageName={`${c.name}_测算结果`}
+                                />
+                              </div>
+                            ) : (
+                              <div className="result-pending">
+                                {attempted && missingFields.length > 0
+                                  ? `请先填写：${missingFields.map((f) => f.label).join('、')}`
+                                  : '参数填好后，点「开始测算」查看结果'}
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          );
+        })}
+      </main>
+
+      {/* ── 推广区：查一下（可搜可筛，点开即算） + 下载码 ── */}
+      <section className="ml-promo">
+        <div className="ml-promo-head">
+          <h2>查一下</h2>
+          <span>搜计算器，或按分类找</span>
+        </div>
+        <div className="ml-promo-search">
+          <input
+            type="search"
+            value={promoQuery}
+            onChange={(e) => setPromoQuery(e.target.value)}
+            placeholder="搜：受理费 / 利息 / 工伤 / 违约金 / 时效…"
+            autoComplete="off"
+            aria-label="搜索计算器"
+          />
+        </div>
+        <div className="ml-promo-chips">
+          {['全部', ...CATEGORIES.map((c) => c.name)].map((c) => (
+            <button
+              key={c}
+              type="button"
+              className={`ml-promo-chip${promoCat === c ? ' on' : ''}`}
+              onClick={() => setPromoCat(c)}
+            >
+              {c}
+            </button>
+          ))}
+        </div>
+        {(() => {
+          const catId = promoCat === '全部' ? null : CATEGORIES.find((c) => c.name === promoCat)?.id ?? null;
+          const base = promoQuery.trim() ? searchCalculators(promoQuery) : ALL_CALCULATORS;
+          const list = catId ? base.filter((c) => c.category === catId) : base;
+          if (list.length === 0) return <p className="ml-promo-empty">没查到。换个说法试试。</p>;
+          return (
+            <div className="ml-promo-list">
+              {list.map((c) => (
+                <button
+                  key={c.id}
+                  className="ml-promo-item"
+                  onClick={() => {
+                    pickCalc(c.id);
+                    // 展开它所属分类，滚动到该计算器
+                    setOpenCat(c.category);
+                    window.setTimeout(() => {
+                      const el = document.querySelector<HTMLElement>(`[data-ml-calc="${c.id}"]`);
+                      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    }, 120);
+                  }}
+                >
+                  <span className="ml-promo-glyph">{c.glyph}</span>
+                  <span className="ml-promo-main">
+                    <b>{c.name}</b>
+                    <span>{c.summary}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          );
+        })()}
+      </section>
+
+      <footer className="ml-foot">
+        <div className="ml-promo-head" style={{ marginBottom: 10 }}>
+          <h2>下载</h2>
+          <span>一个在线用，一个装进 WorkBuddy</span>
+        </div>
+        <div className="ml-qr-grid">
+          <div className="ml-qr-box">
+            <img src={QR_TOOL_SITE} alt="网页版二维码" className="ml-qr" />
+            <b>网页版</b>
+            <span>打开就能用，不装东西</span>
+          </div>
+          <div className="ml-qr-box">
+            <img src={QR_SKILL_DOWNLOAD} alt="技能包二维码" className="ml-qr" />
+            <b>技能包</b>
+            <span>装进 WorkBuddy 后说「算一下」</span>
+          </div>
+        </div>
+        <a href={TOOL_SITE} className="ml-qr-link" style={{ display: 'inline-block', marginTop: 10 }}>
+          点此打开完整版 ›
+        </a>
+        <p className="ml-disclaimer">测算结果仅供参考，不构成法律意见。v{VERSION}</p>
+      </footer>
+
+      {showReport && (
+        <div className="ml-drawer-mask" onClick={() => setShowReport(false)}>
+          <div className="ml-drawer" onClick={(e) => e.stopPropagation()}>
+            <div className="ml-drawer-head">
+              <b>我的报告（{reportItems.length}）</b>
+              <button onClick={() => setShowReport(false)}>关闭</button>
+            </div>
+            {!signedIn && (
+              <p className="ml-drawer-tip">当前为本机保存。登录后自动同步到账号，换设备也能看。</p>
+            )}
+            {reportItems.length === 0 ? (
+              <p className="ml-drawer-empty">
+                还没有报告。先点开上面任意一个计算器，填好数字算出结果后，点「加入报告」，这里就会出现条目。
+              </p>
+            ) : (
+              <ul className="ml-report-list">
+                {reportItems.map((it, i) => (
+                  <li key={i}>
+                    <span>{it.title}</span>
+                    <button
+                      onClick={() => setReportItems((prev) => prev.filter((_, idx) => idx !== i))}
+                    >
+                      删除
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      )}
+
+      {toast && <div className="ml-toast">{toast}</div>}
+    </div>
+  );
+}
+
+/** 供调试：暴露计算器总数（与完整站一致） */
+export const CALC_COUNT = ALL_CALCULATORS.length;

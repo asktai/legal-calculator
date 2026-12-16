@@ -13,9 +13,11 @@ interface Props {
   onResetSharedAmount?: () => void;
   /** 只渲染字段、不套面板外壳（方案比对里一处面板下放多个表单时用） */
   bare?: boolean;
+  /** 点「开始测算」后仍缺失的必填字段 key；只有这时才显示红边与报错 */
+  missingKeys?: string[];
 }
 
-export function CalcForm({ def, values, onChange, onReset, amountCarried, onResetSharedAmount, bare }: Props) {
+export function CalcForm({ def, values, onChange, onReset, amountCarried, onResetSharedAmount, bare, missingKeys = [] }: Props) {
   const groups = useMemo(() => {
     const map = new Map<string, FieldDef[]>();
     for (const f of def.fields) {
@@ -48,18 +50,23 @@ export function CalcForm({ def, values, onChange, onReset, amountCarried, onRese
       );
     }
 
+    const missing = missingKeys.includes(f.key);
+
     return (
       <div
-        className={`field${f.emphasis ? ' field-emphasis' : ''}${f.isCaseAmount ? ' field-case-amount' : ''}`}
+        className={`field${f.emphasis ? ' field-emphasis' : ''}${f.isCaseAmount ? ' field-case-amount' : ''}${f.required ? ' field-required' : ''}${missing ? ' field-invalid' : ''}`}
         key={f.key}
+        data-field-key={f.key}
       >
         <label className="field-label">
           {f.label}
+          {f.required && <span className="field-required-star" aria-hidden="true">★</span>}
           {f.emphasis && !f.isCaseAmount && <span className="field-badge">主参数</span>}
         </label>
+        {f.required && f.requiredHint && <div className="field-required-hint">{f.requiredHint}</div>}
         {f.type === 'select' ? (
-          <div className="field-control">
-            <select value={String(val ?? '')} onChange={(e) => onChange(f.key, e.target.value)}>
+          <div className={`field-control${missing ? ' field-control-invalid' : ''}`}>
+            <select value={String(val ?? '')} aria-required={f.required || undefined} aria-invalid={missing || undefined} onChange={(e) => onChange(f.key, e.target.value)}>
               {f.options?.map((o) => (
                 <option key={String(o.value)} value={String(o.value)}>
                   {o.label}
@@ -68,23 +75,26 @@ export function CalcForm({ def, values, onChange, onReset, amountCarried, onRese
             </select>
           </div>
         ) : (
-          <div className="field-control">
+          <div className={`field-control${missing ? ' field-control-invalid' : ''}`}>
             <input
-              type={f.type === 'date' ? 'date' : 'number'}
+              type={f.type === 'date' ? 'date' : f.type === 'text' ? 'text' : 'number'}
               value={String(val ?? '')}
               step={f.step ?? (f.type === 'money' || f.type === 'percent' ? 0.01 : 1)}
               min={f.min}
               max={f.max}
               placeholder={f.placeholder}
+              aria-required={f.required || undefined}
+              aria-invalid={missing || undefined}
               onChange={(e) => {
                 const raw = e.target.value;
-                onChange(f.key, raw === '' ? '' : f.type === 'date' ? raw : Number(raw));
+                onChange(f.key, raw === '' || f.type === 'date' || f.type === 'text' ? raw : Number(raw));
               }}
             />
             {f.unit && <span className="field-unit">{f.unit}</span>}
           </div>
         )}
         {f.hint && <div className="field-hint">{f.hint}</div>}
+        {missing && <div className="field-error">{f.requiredMessage || `请填写${f.label}后再测算`}</div>}
         {/* 案件标的额已在页面顶部的工具条里常驻显示。
             这里再摆一排红框 + 快捷档位是重复：同一个数出现两处、
             两个地方都能改，用户会不知道以哪个为准。

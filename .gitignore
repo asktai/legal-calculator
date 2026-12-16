@@ -28,3 +28,17 @@ skill/lib/.calculators.entry.ts
 skill/lib/.report.entry.ts
 skill/lib/.costSheet.entry.ts
 skill/lib/.lawyerFee.entry.ts
+
+# 构建产物：随身版门面页（dist-mobile/ 由 npm run build:mobile 生成）
+dist-mobile/
+# 技能下载落地页目录（含 downloads 里的二进制包，不入库）
+landing-skill/
+# 根目录旧版门面页产物（mobile.html 是构建中间产物）
+mobile.html
+# 推广物料 / 截图 / 中间图输出目录（生成物，不入库）
+output/
+
+# 本地临时/个人文件（不入库）
+_health-run.sh
+_health-times.txt
+yz-案件测算单/

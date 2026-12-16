@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Sidebar } from './components/Sidebar';
+import { AuthBar, type SyncStatus } from './components/AuthBar';
+import { loadReport, restoreAuth, saveReport, SignInRequired } from './cloud/api';
 import { PRODUCT_NAME } from './core/version';
 import { HomePage } from './components/HomePage';
 import { CalcPage } from './components/CalcPage';
@@ -9,6 +11,9 @@ import { mergeValues } from './core/compare';
 import type { CalcOption, CalcValues } from './core/types';
 import type { ReportItem } from './core/report';
 import { ALL_CALCULATORS, getCalculator } from './core/calculators';
+import { takeSharePayload, bootAmount } from './core/share';
+import type { SharePayload } from './core/share';
+import { loadLineOverrides, saveLineOverrides, withOverride, type LineOverrides } from './core/lineOverrides';
 
 /** 参与共用案件标的额的计算器数量 */
 const SHARED_AMOUNT_CALC_COUNT = ALL_CALCULATORS.filter((d) =>
@@ -30,12 +35,113 @@ function loadSharedAmount(): number | null {
 }
 
 /** 路由：null = 首页，'__report__' = 报告中心，其余为计算器 id */
+/** 分享链接里的计算器字段 key（用于还原顶部标的额） */
+function sharedAmountKey(calcId: string): string | null {
+  return getCalculator(calcId)?.fields.find((f) => f.isCaseAmount)?.key ?? null;
+}
+
 export default function App() {
-  const [route, setRoute] = useState<string | null>(null);
+  /** 启动快照：带数据链接打开时，路由和参数一次定好；模块级只读一次，之后地址栏已清干净 */
+  const [boot] = useState<SharePayload | null>(takeSharePayload);
+  const [route, setRoute] = useState<string | null>(() =>
+    boot?.kind === 'calc' ? boot.calcId : null,
+  );
   const [reportItems, setReportItems] = useState<ReportItem[]>([]);
   const [menuOpen, setMenuOpen] = useState(false);
   /** 案件标的额跨计算器复用：同一案件的受理费、律师费、诉讼成本总览用的是同一个数 */
-  const [sharedAmount, setSharedAmount] = useState<number | null>(loadSharedAmount);
+  const [sharedAmount, setSharedAmount] = useState<number | null>(() =>
+    bootAmount(boot, loadSharedAmount(), sharedAmountKey),
+  );
+  /** 细项手工金额：一键面板与各独立计算器双向同步的单一真源 */
+  const [lineOverrides, setLineOverrides] = useState<LineOverrides>(loadLineOverrides);
+
+  // ── 云服务状态 ──
+  const [authChecked, setAuthChecked] = useState(false);
+  const [signedIn, setSignedIn] = useState(false);
+  const [authName, setAuthName] = useState('');
+  const [authError, setAuthError] = useState('');
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>('local');
+  const [syncMessage, setSyncMessage] = useState('');
+  /** 初次云端加载未完成前不自动保存，避免用空报告覆盖云端已有数据 */
+  const cloudLoaded = useRef(false);
+  /** 报告变化时防抖保存的定时器 */
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // 启动时先做 OAuth 回调分发（换取会话、清理 URL），在任何逻辑之前
+  useEffect(() => {
+    let alive = true;
+    restoreAuth()
+      .then((r) => {
+        if (!alive) return;
+        setSignedIn(r.signedIn);
+        setAuthName(r.name);
+        if (r.error) setAuthError(r.error);
+      })
+      .catch((e) => {
+        if (!alive) return;
+        setAuthError(e instanceof Error ? e.message : '登录状态检查失败');
+      })
+      .finally(() => alive && setAuthChecked(true));
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  // 登录态确定后：已登录 → 拉云端报告覆盖本地；未登录 → 保持本地，标记 local
+  useEffect(() => {
+    if (!authChecked) return;
+    cloudLoaded.current = false;
+    if (!signedIn) {
+      setSyncStatus('local');
+      return;
+    }
+    let alive = true;
+    setSyncStatus('saving');
+    loadReport()
+      .then((items) => {
+        if (!alive) return;
+        setReportItems(items);
+        setSyncStatus('cloud');
+        setSyncMessage('');
+      })
+      .catch((e) => {
+        if (!alive) return;
+        // 未登录竞态：按本地处理，不报错吓人
+        if (e instanceof SignInRequired) {
+          setSyncStatus('local');
+        } else {
+          setSyncStatus('error');
+          setSyncMessage(e instanceof Error ? e.message : '读取云端报告失败');
+        }
+      })
+      .finally(() => {
+        if (alive) cloudLoaded.current = true;
+      });
+    return () => {
+      alive = false;
+    };
+  }, [authChecked, signedIn]);
+
+  // 报告变化 → 防抖 800ms 保存到云端（仅登录态、且初次加载已完成）
+  useEffect(() => {
+    if (!signedIn || !cloudLoaded.current) return;
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => {
+      setSyncStatus('saving');
+      saveReport(reportItems)
+        .then(() => {
+          setSyncStatus('cloud');
+          setSyncMessage('');
+        })
+        .catch((e) => {
+          setSyncStatus('error');
+          setSyncMessage(e instanceof Error ? e.message : '保存失败');
+        });
+    }, 800);
+    return () => {
+      if (saveTimer.current) clearTimeout(saveTimer.current);
+    };
+  }, [reportItems, signedIn]);
 
   useEffect(() => {
     try {
@@ -45,6 +151,15 @@ export default function App() {
       /* 隐私模式禁用 localStorage 时静默降级：本会话内仍可复用 */
     }
   }, [sharedAmount]);
+
+  useEffect(() => {
+    saveLineOverrides(lineOverrides);
+  }, [lineOverrides]);
+
+  /** 手工填报某细项金额：null / 非法值即清除覆盖，回到自动测算值 */
+  const setLineOverride = (calcId: string, amount: number | null) => {
+    setLineOverrides((prev) => withOverride(prev, calcId, amount));
+  };
 
   /** 把该计算器里的案件标的额记下来，供其他计算器复用 */
   const rememberAmount = (calcId: string, v: CalcValues) => {
@@ -56,8 +171,11 @@ export default function App() {
   };
 
   const addToReport = (calcId: string, values: CalcValues, meta: ProjectMetaValue) => {
-    setReportItems((prev) => [...prev, makeReportItem(calcId, values, meta)]);
-    rememberAmount(calcId, values);
+    // 手工填报的细项金额一并带进报告，报告里显示的数字与面板/测算单同源
+    const manual = lineOverrides[calcId];
+    setReportItems((prev) => [...prev, makeReportItem(calcId, values, meta, manual)]);
+    // 保全两项以手工为准：加入报告也不拿它的数额去改写全局标的额
+    if (!['preservation-fee', 'preservation-guarantee-fee'].includes(calcId)) rememberAmount(calcId, values);
   };
 
   /** 多方案比对加入报告：一项里装多套参数，报告侧出对比表 */
@@ -85,6 +203,18 @@ export default function App() {
         reportCount={reportItems.length}
         open={menuOpen}
         onClose={() => setMenuOpen(false)}
+        authSlot={
+          authChecked ? (
+            <AuthBar
+              initialSignedIn={signedIn}
+              initialName={authName}
+              authError={authError}
+              onSignedInChange={setSignedIn}
+              syncStatus={syncStatus}
+              syncMessage={syncMessage}
+            />
+          ) : null
+        }
       />
 
       <main className="main">
@@ -113,6 +243,15 @@ export default function App() {
               caseAmount={sharedAmount}
               onCaseAmountChange={setSharedAmount}
               sharedCount={SHARED_AMOUNT_CALC_COUNT}
+              restoredQuick={boot?.kind === 'quick' ? boot : null}
+              lineOverrides={lineOverrides}
+              onSetLineOverride={setLineOverride}
+              onAddQuickItems={(items) => setReportItems((prev) => {
+                // 同一计算器已存在则替换（保留顺序），避免一键多次点击堆叠重复项
+                const ids = new Set(items.map((i) => i.calcId));
+                const kept = prev.filter((i) => !ids.has(i.calcId));
+                return [...kept, ...items];
+              })}
             />
           )}
           {route === '__report__' && (
@@ -129,10 +268,24 @@ export default function App() {
               sharedAmount={sharedAmount}
               onAmountChange={setSharedAmount}
               onAddCompareToReport={addCompareToReport}
+              restoredValues={boot?.kind === 'calc' && boot.calcId === route ? boot.values : null}
+              manualAmount={lineOverrides[route] ?? null}
+              onSetManualAmount={(amount) => setLineOverride(route, amount)}
             />
           )}
         </div>
       </main>
+
+      {/* 手机端右下角悬浮报告入口：无需点顶栏或展开菜单，一眼可见一按即达 */}
+      <button
+        className="report-fab"
+        onClick={() => setRoute('__report__')}
+        aria-label="打开报告中心"
+      >
+        <span className="fab-icon">📋</span>
+        <span className="fab-text">报告</span>
+        {reportItems.length > 0 && <span className="fab-count">{reportItems.length}</span>}
+      </button>
     </div>
   );
 }

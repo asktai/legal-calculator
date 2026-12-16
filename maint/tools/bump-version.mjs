@@ -105,7 +105,7 @@ function swapAnchors(text) {
 
       // frontmatter / CARD 注册块：version: 1.6.0（可能带引号）
       // 用字符串拼接构造正则，避开模板字符串里 \s 退化成字面 s 的陷阱
-      if (new RegExp('^version:\\s*"?' + esc + '"?$').test(l)) {
+      if (new RegExp('^version:\\s*"?' + esc + '"?\\r?$').test(l)) {
         n++;
         return `version: ${next}`;
       }
@@ -197,7 +197,7 @@ step('skill/SKILL.md', (t) => {
   const [d1, dc1] = swapDates(text, oldDate);
   text = d1;
   count += dc1;
-  text = text.replace(/^updated:\s*\d{4}-\d{2}-\d{2}$/m, () => {
+  text = text.replace(/^updated:\s*\d{4}-\d{2}-\d{2}\r?$/m, () => {
     count++;
     return `updated: ${date}`;
   });

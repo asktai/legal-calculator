@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const FILE = path.join(ROOT, 'dist-single/index.html');
 const PORT = 8973;
-const DL = '/tmp/e2e-downloads';
+const DL = path.join(ROOT, '.e2e-downloads');
 
 fs.rmSync(DL, { recursive: true, force: true });
 fs.mkdirSync(DL, { recursive: true });
@@ -25,8 +25,30 @@ const server = http.createServer((req, res) => {
 });
 await new Promise((r) => server.listen(PORT, r));
 
+/* 浏览器路径：环境变量优先，否则按平台探测（跨平台铁律：不写死单一系统路径）。 */
+function resolveChrome() {
+  if (process.env.CHROME_PATH && fs.existsSync(process.env.CHROME_PATH)) return process.env.CHROME_PATH;
+  const pf = process.env.ProgramFiles || 'C:\\Program Files';
+  const pf86 = process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)';
+  const candidates = process.platform === 'win32'
+    ? [
+        path.join(pf86, 'Microsoft/Edge/Application/msedge.exe'),
+        path.join(pf, 'Microsoft/Edge/Application/msedge.exe'),
+        path.join(pf, 'Google/Chrome/Application/chrome.exe'),
+        path.join(pf86, 'Google/Chrome/Application/chrome.exe'),
+      ]
+    : ['/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/google-chrome'];
+  const found = candidates.find((p) => fs.existsSync(p));
+  if (!found) {
+    throw new Error(
+      `未找到可用浏览器。请设 CHROME_PATH 指向 Chromium/Edge/Chrome 可执行文件。\n已探测：${candidates.join('、')}`,
+    );
+  }
+  return found;
+}
+
 const browser = await puppeteer.launch({
-  executablePath: '/usr/bin/chromium',
+  executablePath: resolveChrome(),
   headless: 'new',
   args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu'],
 });
@@ -41,6 +63,10 @@ const client = await page.createCDPSession();
 await client.send('Browser.setDownloadBehavior', {
   behavior: 'allow', downloadPath: DL, eventsEnabled: true,
 });
+/* 下载诊断：记录 CDP 下载事件，区分「没触发下载」与「下载落错地方」 */
+const dlEvents = [];
+client.on('Browser.downloadWillBegin', (e) => dlEvents.push('begin: ' + (e.suggestedFilename || '?')));
+client.on('Browser.downloadProgress', (e) => { if (e.state === 'completed') dlEvents.push('done: ' + (e.guid || '?')); });
 
 const steps = [];
 const ok = (name, pass, detail = '') => steps.push({ name, pass, detail });
@@ -172,7 +198,12 @@ const clickedBack = await page.evaluate(() => {
 const backHome = await waitFor(/45 个专业计算工具/, 8000);
 ok('返回计算器列表', clickedBack && backHome > 0, `${backHome} ms`);
 
-console.log(JSON.stringify({ steps, errors, downloads: fs.readdirSync(DL) }, null, 2));
+console.log(JSON.stringify({
+  steps, errors,
+  downloadDir: DL,
+  downloads: fs.readdirSync(DL),
+  dlEvents,
+}, null, 2));
 const failed = steps.filter((s) => !s.pass);
 console.log(`\n结果：${steps.length - failed.length}/${steps.length} 通过，控制台错误 ${errors.length} 条`);
 if (failed.length) console.log('失败项：', failed.map((f) => f.name).join('、'));

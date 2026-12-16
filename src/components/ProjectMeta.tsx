@@ -96,7 +96,7 @@ export function ProjectMeta({ value, onChange, fallbackTitle, compact }: Props) 
                 padding: '8px 6px',
                 border: '1px solid var(--border-strong)',
                 borderRadius: 'var(--radius-sm)',
-                background: '#fff',
+                background: 'var(--surface)',
                 color: SIDE_COLOR[p.side],
                 fontWeight: 600,
                 fontSize: 13,

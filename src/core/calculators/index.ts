@@ -22,6 +22,12 @@ export const CATEGORIES: Category[] = [
   { id: 'legalcost', name: '法务成本', desc: '单案件成本、律师计费比选、争议路径对比与部门 ROI', accent: '#ec4899' },
 ];
 
+/**
+ * 「报告中心」不是计算器分类，但首页/侧栏要跟分类卡片同样的圆点标识色。
+ * 收在这里统一管理，避免 UI 里散落写死色值（此前 HomePage 硬编码过 #ec4899）。
+ */
+export const REPORT_CENTER_ACCENT = '#ec4899';
+
 /** 诉讼成本总览放在诉讼费用类最后一位（受理费 → 保全 → 执行 → 律师费 → 其他费用 → 总览） */
 const litigationTotal = litigationCalculators.filter((c) => c.id === 'litigation-total');
 const litigationBase = litigationCalculators.filter((c) => c.id !== 'litigation-total');

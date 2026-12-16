@@ -42,6 +42,21 @@ const TMP = path.join(ROOT, '.buildstage');
 /* 跨平台 python 命令名（Windows 无 `zip`，打包与出图都交给 python 脚本） */
 const PY = process.env.PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
 
+/**
+ * 递归复制目录——不用 fs.cpSync。
+ * Windows + Node 22 上 fs.cpSync(..., {recursive:true}) 会让进程直接 127 退出且无错误输出
+ * （实测 v22.23.4，单文件 OK、递归必崩）。退回最朴素的 mkdir + copyFile，跨机器结果一致。
+ */
+function copyDir(src, dst) {
+  fs.mkdirSync(dst, { recursive: true });
+  for (const ent of fs.readdirSync(src, { withFileTypes: true })) {
+    const s = path.join(src, ent.name);
+    const d = path.join(dst, ent.name);
+    if (ent.isDirectory()) copyDir(s, d);
+    else fs.copyFileSync(s, d);
+  }
+}
+
 /* ── 出包模式：默认干跑，--apply 才真正落盘 ── */
 const APPLY = process.argv.includes('--apply');
 
@@ -259,14 +274,14 @@ fs.mkdirSync(TMP, { recursive: true });
 const rows = [];
 
 /* 1) .skill —— 顶层 <id>/ 包住 skill/，保留真源完整 frontmatter（WorkBuddy 原生形态 / 更新源） */
-fs.cpSync(path.join(ROOT, 'skill'), path.join(TMP, SLUG), { recursive: true });
+copyDir(path.join(ROOT, 'skill'), path.join(TMP, SLUG));
 const skillPath = path.join(REL, `${base}.skill`);
 zipDir(TMP, SLUG, skillPath);
 rows.push({ name: `${base}.skill`, file: skillPath, note: `技能包（顶层 ${SLUG}/，原始 frontmatter）` });
 
 /* 2) .zip —— 扁平通用包：SKILL.md 在包根，WorkBuddy／豆包／千问都能装（最宽容的形态） */
 const flatStage = path.join(TMP, 'flat');
-fs.cpSync(path.join(ROOT, 'skill'), flatStage, { recursive: true });
+copyDir(path.join(ROOT, 'skill'), flatStage);
 const rawSkillMd = fs.readFileSync(path.join(ROOT, 'skill/SKILL.md'), 'utf8');
 fs.writeFileSync(path.join(flatStage, 'SKILL.md'), compatSkillMd(rawSkillMd));
 const flatZip = path.join(REL, `${base}.zip`);
@@ -281,7 +296,7 @@ for (const f of ['index.html', 'package.json', 'package-lock.json', 'README.md',
   fs.copyFileSync(path.join(ROOT, f), path.join(projDir, f));
 }
 for (const d of ['dist', 'examples', 'skill', 'src']) {
-  fs.cpSync(path.join(ROOT, d), path.join(projDir, d), { recursive: true });
+  copyDir(path.join(ROOT, d), path.join(projDir, d));
 }
 const projZip = path.join(REL, `${base}-src.zip`);
 zipDir(projRoot, base, projZip);

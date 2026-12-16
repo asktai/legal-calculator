@@ -8,6 +8,15 @@
       name="description"
       content="面向律师、法务与企业合规人员的在线法律计算工具集，涵盖案件受理费、保全费、执行费、律师费、LPR 利息、迟延履行加倍利息、经济补偿金、工伤赔偿、诉讼时效与法定期限推算。"
     />
+    <script>
+      /* 四主题首屏还原：同步执行，避免闪白。键 lc-theme，teal 为默认（移除属性） */
+      (function () {
+        var KEY = 'lc-theme', VALID = ['teal', 'violet', 'crimson', 'gold'];
+        var d = document.documentElement, cur = 'teal';
+        try { var s = localStorage.getItem(KEY); if (VALID.indexOf(s) >= 0) cur = s; } catch (e) {}
+        if (cur === 'teal') d.removeAttribute('data-theme'); else d.setAttribute('data-theme', cur);
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

@@ -314,6 +314,7 @@ export const otherFeeCalculators: CalculatorDef[] = [
   /* ── 鉴定费 ── */
   {
     id: 'expertise-fee',
+    inQuickCalc: true,
     name: '司法鉴定费',
     category: 'litigation',
     glyph: '鉴',

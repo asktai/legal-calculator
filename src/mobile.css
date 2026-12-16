@@ -1,0 +1,658 @@
+/* ─────────────────────────────────────────────────────────
+   手机竖版门面页 —— 沿用完整站紫金配色，独立作用域（ml- 前缀）
+   只作用于 mobile.html 入口，不影响完整工具站
+   ───────────────────────────────────────────────────────── */
+:root {
+  /* 门面页变量跟随主四主题，切主题时英雄区/按钮/金标一起换色 */
+  --ml-bg: var(--bg);
+  --ml-surface: var(--surface);
+  --ml-ink: var(--text);
+  --ml-ink-2: var(--text-2);
+  --ml-primary: var(--brand-1);
+  --ml-primary-2: var(--brand-deep);
+  --ml-gold: var(--brand-light);
+  --ml-border: var(--border);
+  --ml-radius: 14px;
+}
+
+html,
+body {
+  background: var(--ml-bg);
+}
+
+.ml-page {
+  max-width: 520px;
+  margin: 0 auto;
+  min-height: 100vh;
+  padding: 0 0 env(safe-area-inset-bottom);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  color: var(--ml-ink);
+}
+
+/* ── 顶部英雄区 ── */
+.ml-hero {
+  background: linear-gradient(160deg, var(--brand-3) 0%, var(--brand-2) 55%, var(--brand-1) 100%);
+  color: #fff;
+  padding: calc(20px + env(safe-area-inset-top)) 20px 22px;
+  border-radius: 0 0 26px 26px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.25);
+}
+
+.ml-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.ml-glyph {
+  width: 46px;
+  height: 46px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  font-size: 25px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 12px;
+}
+
+.ml-brand h1 {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+}
+
+.ml-brand p {
+  margin: 3px 0 0;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.ml-tagline {
+  margin: 16px 0 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--on-brand);
+}
+
+.ml-auth {
+  margin-top: 16px;
+}
+
+/* 门面页内覆盖登录条配色，使其在紫色背景上协调 */
+.ml-auth .auth-bar {
+  margin: 0;
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
+.ml-auth .auth-user,
+.ml-auth .auth-sync {
+  color: #fff;
+}
+
+.ml-auth .auth-btn {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.45);
+  color: #fff;
+}
+
+.ml-auth .auth-btn-primary {
+  background: var(--surface);
+  color: var(--ml-primary-2);
+  border-color: #fff;
+}
+
+.ml-auth .auth-btn:hover:not(:disabled) {
+  border-color: #fff;
+  color: #fff;
+}
+
+/* ── 案件标的额工具条（复用完整站 AmountBar，在紫金 hero 内的竖版适配） ── */
+.ml-amount-wrap {
+  margin-top: 16px;
+}
+/* hero 内不吸顶：整块随页面滚动，避免 sticky 在竖版长图里挡住内容 */
+.ml-amount-wrap .amount-bar {
+  position: static;
+  margin-bottom: 0;
+  padding: 12px 14px;
+  border-color: rgba(240, 174, 184, 0.95);
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(255, 246, 247, 0.97) 0%, rgba(255, 255, 255, 0.97) 72%);
+  box-shadow: 0 6px 18px rgba(76, 29, 149, 0.16), 0 2px 8px rgba(184, 75, 96, 0.12);
+  gap: 10px;
+}
+.ml-amount-wrap .amount-bar-label b {
+  color: var(--ml-primary-2);
+}
+.ml-amount-wrap .amount-bar-presets {
+  gap: 6px;
+}
+.ml-amount-wrap .qa-chip {
+  padding: 5px 9px;
+  font-size: 12px;
+}
+.ml-amount-wrap .amount-bar-note {
+  font-size: 11px;
+}
+
+/* 报告入口：主操作级醒目（加大、金色描边），避免用户找不到 */
+.ml-report-entry {
+  margin-top: 14px;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: linear-gradient(135deg, rgba(253, 230, 138, 0.22), rgba(255, 255, 255, 0.12));
+  border: 1.5px solid var(--brand-light);
+  color: #fff;
+  border-radius: 12px;
+  padding: 15px 18px;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+}
+
+.ml-report-entry span {
+  font-size: 22px;
+  line-height: 1;
+  color: var(--brand-light);
+}
+
+/* ── 分类手风琴 ── */
+.ml-body {
+  padding: 16px 14px 8px;
+}
+
+.ml-cat {
+  background: var(--ml-surface);
+  border: 1px solid var(--ml-border);
+  border-radius: var(--ml-radius);
+  margin-bottom: 12px;
+  overflow: hidden;
+  box-shadow: 0 2px 10px rgba(43, 36, 64, 0.05);
+}
+
+.ml-cat.open {
+  border-color: var(--brand-line);
+  box-shadow: 0 4px 18px rgba(124, 58, 237, 0.1);
+}
+
+.ml-cat-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  color: var(--ml-ink);
+  text-align: left;
+}
+
+.ml-cat-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.ml-cat-name {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.ml-cat-count {
+  font-size: 11px;
+  color: var(--ml-ink-2);
+  background: var(--ml-bg);
+  border-radius: 10px;
+  padding: 1px 8px;
+}
+
+.ml-cat-arrow {
+  margin-left: auto;
+  font-size: 18px;
+  color: var(--ml-primary);
+  font-weight: 400;
+}
+
+.ml-cat-body {
+  padding: 0 12px 12px;
+}
+
+.ml-cat-desc {
+  margin: 0 4px 10px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ml-ink-2);
+}
+
+/* ── 计算器条目 ── */
+.ml-calc {
+  border-top: 1px solid var(--ml-border);
+}
+
+.ml-calc-title {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 26px 1fr auto;
+  grid-template-rows: auto auto;
+  align-items: center;
+  gap: 2px 8px;
+  padding: 11px 4px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  color: var(--ml-ink);
+}
+
+.ml-calc.active .ml-calc-title {
+  background: var(--brand-wash);
+  border-radius: 8px;
+}
+
+.ml-calc-glyph {
+  grid-row: 1 / 3;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+  background: var(--tint-cool);
+  color: var(--ml-primary);
+  border-radius: 7px;
+}
+
+.ml-calc-name {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.ml-calc-summary {
+  grid-column: 2;
+  font-size: 11px;
+  color: var(--ml-ink-2);
+  line-height: 1.35;
+}
+
+.ml-calc-arrow {
+  grid-column: 3;
+  grid-row: 1 / 3;
+  font-size: 12px;
+  color: var(--ml-primary);
+  white-space: nowrap;
+}
+
+.ml-calc-panel {
+  padding: 12px 6px 16px;
+  animation: ml-fade 0.18s ease;
+}
+
+@keyframes ml-fade {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* 门面页内让表单/结果更紧凑 */
+.ml-calc-panel .panel {
+  border: 1px solid var(--ml-border);
+  border-radius: 10px;
+  background: var(--ml-bg);
+}
+
+.ml-result {
+  margin-top: 12px;
+}
+
+.ml-add-report {
+  margin-top: 12px;
+  width: 100%;
+  padding: 11px;
+  border: 0;
+  border-radius: 10px;
+  background: linear-gradient(135deg, var(--ml-primary), var(--ml-primary-2));
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ml-add-report:active {
+  transform: scale(0.99);
+}
+
+/* ── 底部二维码引流 ── */
+.ml-foot {
+  padding: 8px 14px calc(28px + env(safe-area-inset-bottom));
+}
+
+.ml-qr-card {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  background: var(--ml-surface);
+  border: 1px solid var(--brand-line);
+  border-radius: var(--ml-radius);
+  padding: 16px;
+  box-shadow: 0 4px 18px rgba(124, 58, 237, 0.08);
+}
+
+.ml-qr {
+  width: 96px;
+  height: 96px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--ml-border);
+}
+
+.ml-qr-text b {
+  font-size: 14px;
+  color: var(--ml-primary-2);
+}
+
+.ml-qr-text p {
+  margin: 5px 0 8px;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--ml-ink-2);
+}
+
+.ml-qr-link {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ml-primary);
+  text-decoration: none;
+}
+
+.ml-disclaimer {
+  text-align: center;
+  font-size: 11px;
+  color: var(--text-3);
+  margin: 18px 0 6px;
+}
+
+/* ── 报告抽屉 ── */
+.ml-drawer-mask {
+  position: fixed;
+  inset: 0;
+  background: rgba(43, 36, 64, 0.45);
+  z-index: 50;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.ml-drawer {
+  width: 100%;
+  max-width: 520px;
+  max-height: 72vh;
+  overflow-y: auto;
+  background: var(--ml-surface);
+  border-radius: 20px 20px 0 0;
+  padding: 20px 18px calc(20px + env(safe-area-inset-bottom));
+}
+
+.ml-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 16px;
+}
+
+.ml-drawer-head button {
+  border: 0;
+  background: var(--ml-bg);
+  color: var(--ml-ink-2);
+  border-radius: 8px;
+  padding: 6px 14px;
+  font-size: 13px;
+}
+
+.ml-drawer-tip {
+  font-size: 12px;
+  color: var(--ml-gold);
+  background: var(--tint-cream);
+  border-radius: 8px;
+  padding: 8px 10px;
+  line-height: 1.5;
+}
+
+.ml-drawer-empty {
+  font-size: 13px;
+  color: var(--ml-ink-2);
+  line-height: 1.6;
+  padding: 16px 0;
+}
+
+.ml-report-list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+}
+
+.ml-report-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--ml-border);
+  font-size: 13px;
+}
+
+.ml-report-list button {
+  flex-shrink: 0;
+  border: 0;
+  background: transparent;
+  color: #dc2626;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+/* ── 轻提示 ── */
+.ml-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 40px;
+  transform: translateX(-50%);
+  background: var(--ml-ink);
+  color: #fff;
+  font-size: 13px;
+  padding: 10px 20px;
+  border-radius: 20px;
+  z-index: 60;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.2);
+}
+
+/* 结果区在竖版下让 hero 字号稍收，避免溢出 */
+.ml-calc-panel .result-hero-value {
+  font-size: clamp(24px, 8vw, 36px);
+}
+.ml-calc-panel .calc-run { width: 100%; }
+.ml-calc-panel .calc-run-tip { font-size: 13px; }
+
+/* ─── 一键测算卡片（随身版竖屏适配；基础样式在 index.css） ─── */
+.ml-quick-wrap { padding: 14px 16px 0; }
+.ml-quick-wrap .quick-card { padding: 16px; margin-bottom: 0; }
+.ml-quick-wrap .quick-head em { font-size: 10px; white-space: nowrap; }
+.ml-quick-wrap .quick-tpl { padding: 7px 11px; font-size: 12px; }
+.ml-quick-wrap .quick-fields { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.ml-quick-wrap .quick-fields input { font-size: 16px; } /* iOS 聚焦不缩放 */
+.ml-quick-wrap .quick-actions { flex-direction: column; }
+
+/* ── 分享测算单：竖屏自适应（基础样式在 index.css） ──
+   五个按钮在 480px 竖屏一行放不下会挤成两行，改 3+2 网格更稳。 */
+.share-bar-buttons { grid-template-columns: repeat(3, 1fr); }
+.share-bar-buttons button { font-size: 11.5px; padding: 10px 4px; }
+.share-ico { font-size: 17px; }
+.ml-calc-panel .share-bar { margin-top: 12px; }
+
+/* ── 一键测算四列表格：竖屏收紧占比列字号，避免表头截断 ── */
+.ml-quick-wrap .quick-lines th,
+.ml-quick-wrap .quick-lines td:nth-child(3),
+.ml-quick-wrap .quick-lines td:nth-child(4) { font-size: 10.5px; }
+.ml-quick-wrap .quick-lines td { padding: 6px 5px; }
+/* 手工填报：竖屏下金额输入框收紧，恢复自动按钮换行显示 */
+.ml-quick-wrap .quick-amount-edit { flex-direction: column; align-items: flex-end; gap: 3px; }
+.ml-quick-wrap .quick-amount-edit input { width: 92px; padding: 5px 6px; font-size: 12px; }
+.ml-quick-wrap .quick-amount-reset { font-size: 10px; padding: 1px 5px; }
+.ml-quick-wrap .quick-edit-hint { font-size: 10.5px; line-height: 1.5; }
+.ml-calc-panel .manual-amount-box { padding: 10px; }
+.ml-calc-panel .manual-amount-row input { max-width: 160px; }
+
+/* ── 推广区：查一下（搜索+分类筛选+列表） + 下载码 ── */
+.ml-promo {
+  padding: 4px 14px 0;
+}
+.ml-promo-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 18px 0 8px;
+}
+.ml-promo-head h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--ml-ink);
+}
+.ml-promo-head span {
+  font-size: 11.5px;
+  color: var(--ml-ink-2);
+}
+.ml-promo-search input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  font-size: 14px;
+  border: 1px solid var(--brand-line);
+  border-radius: var(--ml-radius);
+  background: var(--ml-surface);
+  color: var(--ml-ink);
+  font-family: inherit;
+}
+.ml-promo-search input:focus {
+  outline: none;
+  border-color: var(--ml-primary);
+  box-shadow: 0 0 0 3px var(--primary-soft);
+}
+.ml-promo-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 10px 0;
+}
+.ml-promo-chip {
+  padding: 5px 11px;
+  font-size: 12px;
+  border-radius: 999px;
+  border: 1px solid var(--brand-line);
+  background: var(--ml-surface);
+  color: var(--ml-ink-2);
+  cursor: pointer;
+  font-family: inherit;
+}
+.ml-promo-chip.on {
+  border-color: var(--ml-primary);
+  background: var(--primary-soft);
+  color: var(--ml-primary-2);
+  font-weight: 700;
+}
+.ml-promo-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.ml-promo-item {
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+  text-align: left;
+  padding: 9px 11px;
+  border: 1px solid var(--brand-line);
+  border-radius: var(--ml-radius);
+  background: var(--ml-surface);
+  cursor: pointer;
+  font-family: inherit;
+  width: 100%;
+}
+.ml-promo-item:active {
+  background: var(--primary-soft);
+}
+.ml-promo-glyph {
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: var(--ml-primary);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+}
+.ml-promo-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.ml-promo-main b {
+  font-size: 13px;
+  color: var(--ml-ink);
+}
+.ml-promo-main span {
+  font-size: 11.5px;
+  color: var(--ml-ink-2);
+  line-height: 1.45;
+}
+.ml-promo-empty {
+  font-size: 12.5px;
+  color: var(--ml-ink-2);
+  padding: 6px 0;
+}
+
+/* 下载：两个二维码并排 */
+.ml-qr-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+.ml-qr-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 12px 8px;
+  background: var(--ml-surface);
+  border: 1px solid var(--brand-line);
+  border-radius: var(--ml-radius);
+  box-shadow: 0 4px 18px rgba(124, 58, 237, 0.08);
+}
+.ml-qr-box .ml-qr {
+  width: 110px;
+  height: 110px;
+}
+.ml-qr-box b {
+  font-size: 13px;
+  color: var(--ml-primary-2);
+}
+.ml-qr-box span {
+  font-size: 11.5px;
+  color: var(--ml-ink-2);
+  text-align: center;
+  line-height: 1.5;
+}

@@ -474,8 +474,13 @@ export async function composePng(
       'font-weight', 'font-style', 'line-height', 'letter-spacing', 'text-align',
       'text-decoration', 'vertical-align', 'white-space', 'word-break', 'overflow-wrap',
       'list-style', 'list-style-type', 'padding-inline-start', 'flex', 'flex-wrap',
-      'flex-direction', 'flex-basis', 'flex-grow', 'flex-shrink', 'gap', 'align-items',
+      'flex-direction', 'flex-basis', 'flex-grow', 'flex-shrink', 'gap', 'row-gap', 'column-gap', 'align-items',
       'justify-content', 'float', 'opacity',
+      /* grid 版式：列/行定义若不序列化进 foreignObject，grid 容器会退化成单列堆叠，
+         A4 测算单顶部信息区（4 列）因此文字重叠。补齐这些属性后所有 grid 版式通用受益。 */
+      'display', 'grid-template-columns', 'grid-template-rows', 'grid-auto-flow',
+      'grid-column', 'grid-row', 'grid-column-start', 'grid-column-end',
+      'min-height', 'max-height', 'align-self', 'place-items',
     ];
 
     const walk = (src: Element, dst: Element, win: Window): void => {
@@ -486,18 +491,19 @@ export async function composePng(
         if (v && v !== 'none' && v !== 'normal' && v !== 'auto') cssText += `${p}:${v};`;
       }
       dst.setAttribute('style', cssText);
-      for (let i = 0; i < src.children.length; i++) {
-        const sc = src.children[i];
-        const dc = doc.createElement(sc.tagName.toLowerCase());
-        walk(sc, dc, win);
-        if (sc.children.length === 0) dc.textContent = sc.textContent;
-        dst.appendChild(dc);
-      }
-      /* 文本节点单独拷贝（元素自身既有文字又有子元素时，文字会丢——报告里没有这种结构，
-         但保底处理：若源无子元素则上面已拷；有子元素则补一次前导文本） */
-      if (src.children.length > 0 && src.firstChild?.nodeType === Node.TEXT_NODE) {
-        const t = (src.firstChild as Text).textContent ?? '';
-        if (t.trim()) dst.insertBefore(doc.createTextNode(t), dst.firstChild);
+      /* 按 childNodes 逐个拷贝，文本与元素混排时保序。
+         旧实现只拷 element children + 首个文本节点，导致「文字 <b>数字</b> 文字」这类
+         内联混排行丢掉 <b> 之后的文本（A4「成本大头」行的项目名与口径就曾整段消失）。 */
+      for (const node of Array.from(src.childNodes)) {
+        if (node.nodeType === Node.TEXT_NODE) {
+          const t = node.textContent ?? '';
+          if (t) dst.appendChild(doc.createTextNode(t));
+        } else if (node.nodeType === Node.ELEMENT_NODE) {
+          const el = node as Element;
+          const dc = doc.createElement(el.tagName.toLowerCase());
+          walk(el, dc, win);
+          dst.appendChild(dc);
+        }
       }
     };
 
@@ -510,9 +516,17 @@ export async function composePng(
     );
     cloned.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml');
 
+    /* foreignObject 里的内容按 XML 解析：HTML 的 void 元素（<br>/<hr>/<img> 等）
+       若不闭合，整段 SVG 会解析失败、img.onerror 直接触发。
+       报告长图没踩到是因为它恰好不用 <br>；A4 法律依据段用了 <br>，曾导致一键 PNG 全挂。
+       这里统一补成自闭合，两端通用。 */
+    const xmlBody = cloned.outerHTML.replace(
+      /<(br|hr|img|input|meta|link)([^>]*?)\/?>/gi,
+      '<$1$2/>',
+    );
     const svg =
       `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">` +
-      `<foreignObject x="0" y="0" width="${width}" height="${height}">${cloned.outerHTML}</foreignObject></svg>`;
+      `<foreignObject x="0" y="0" width="${width}" height="${height}">${xmlBody}</foreignObject></svg>`;
 
     const url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
     const img = new Image();

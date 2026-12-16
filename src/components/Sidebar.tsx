@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { CATEGORIES, ALL_CALCULATORS, getByCategory, searchCalculators } from '../core/calculators';
 import { VERSION, RELEASE_DATE, LICENSE, AUTHOR, PRODUCT_NAME } from '../core/version';
 
@@ -10,9 +10,11 @@ interface Props {
   reportCount: number;
   open: boolean;
   onClose: () => void;
+  /** 登录条（云同步入口），插在品牌下方 */
+  authSlot?: ReactNode;
 }
 
-export function Sidebar({ current, onSelect, onHome, onReport, reportCount, open, onClose }: Props) {
+export function Sidebar({ current, onSelect, onHome, onReport, reportCount, open, onClose, authSlot }: Props) {
   const [query, setQuery] = useState('');
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
 
@@ -35,6 +37,8 @@ export function Sidebar({ current, onSelect, onHome, onReport, reportCount, open
           </div>
         </div>
 
+        {authSlot}
+
         <div className="sidebar-search">
           <input
             className="search-input"
@@ -43,6 +47,17 @@ export function Sidebar({ current, onSelect, onHome, onReport, reportCount, open
             onChange={(e) => setQuery(e.target.value)}
           />
         </div>
+
+        {/* 报告中心：固定在搜索框下方的高亮入口，展开侧栏即可见，不随分类列表滚动 */}
+        <button
+          className={`sidebar-report-quick${current === '__report__' ? ' active' : ''}`}
+          onClick={() => { onReport(); onClose(); }}
+        >
+          <span className="srq-icon">📋</span>
+          <span className="srq-label">报告中心</span>
+          {reportCount > 0 && <span className="srq-count">{reportCount} 项</span>}
+          <span className="srq-arrow">›</span>
+        </button>
 
         <nav className="sidebar-nav">
           {query ? (
@@ -69,9 +84,6 @@ export function Sidebar({ current, onSelect, onHome, onReport, reportCount, open
             <>
               <button className={`nav-item${current === null ? ' active' : ''}`} style={{ paddingLeft: 12 }} onClick={() => { onHome(); onClose(); }}>
                 首页概览
-              </button>
-              <button className={`nav-item${current === '__report__' ? ' active' : ''}`} style={{ paddingLeft: 12, marginBottom: 8 }} onClick={() => { onReport(); onClose(); }}>
-                报告中心{reportCount > 0 ? `（${reportCount} 项）` : ''}
               </button>
 
               {CATEGORIES.map((cat) => {

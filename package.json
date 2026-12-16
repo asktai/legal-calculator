@@ -1,7 +1,7 @@
 {
   "name": "legal-calculator",
   "private": true,
-  "version": "1.15.1",
+  "version": "1.15.4",
   "type": "module",
   "description": "法律计算器大全 - 诉讼费用 / 利息违约金 / 劳动争议 / 时效期限 / 税务 / 差旅 / 法务成本",
   "author": "胡皓",
@@ -21,7 +21,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "build:single": "SINGLE=1 vite build",
+    "build:single": "node maint/tools/build-variant.mjs single",
+    "build:mobile": "node maint/tools/build-variant.mjs mobile",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "calc": "tsx skill/scripts/cli.ts",
@@ -32,12 +33,15 @@
     "suggest:verify": "node maint/tools/suggest-verify.mjs"
   },
   "dependencies": {
+    "@tencent-ai/workbuddy-cloud-sdk": "^0.1.4-dev.7a7e653.202612091055",
     "preact": "^10.29.8",
+    "qrcode": "^1.5.4",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
     "@types/node": "^26.6.2",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^4.3.4",

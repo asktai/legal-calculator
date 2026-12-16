@@ -523,11 +523,12 @@ export function ReportBuilder({ items, onChange, onBack }: Props) {
 }
 
 /** 供 App 侧构建初始项 */
-export function makeReportItem(calcId: string, values: CalcValues, meta?: ProjectMetaValue): ReportItem {
+export function makeReportItem(calcId: string, values: CalcValues, meta?: ProjectMetaValue, manualAmount?: number | null): ReportItem {
   const def = getCalculator(calcId);
   return {
     calcId,
     values,
+    ...(manualAmount !== undefined && manualAmount !== null ? { manualAmount } : {}),
     title: meta?.title?.trim() || def?.name,
     date: meta?.date,
     owner: meta?.owner,
