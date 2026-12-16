@@ -223,36 +223,28 @@ export function HomePage({ onSelect, onReport, reportCount, caseAmount, onCaseAm
       </div>
       <div className="promo-panel">
         <p className="promo-hint">
-          网页版扫了就能用，不装东西；技能包扫码下载，装进 WorkBuddy 或支持技能的平台。二维码下面的地址也能直接点，地址都长期不变。
+          网页版扫了就能用，不装东西；技能包扫码下载，装进 WorkBuddy 或支持技能的平台。
         </p>
         <div className="promo-qr-grid">
           <div className="promo-qr-box">
             <img src={QR_TOOL_SITE} alt="网页版二维码" />
             <b>网页版</b>
-            <span>打开就能用，不装东西</span>
-            <a className="promo-link" href={TOOL_SITE} target="_blank" rel="noopener noreferrer">
-              legal-calculator-suite.app.workbuddy.host/?sharecode=H7T3ASDJM6（点击这里）
-            </a>
+            <span>打开就能用，不装东西<br />可存为书签</span>
+            <div className="promo-qlinks">
+              <a href={TOOL_SITE} target="_blank" rel="noopener noreferrer">点击访问主站</a>
+              <a className="alt" href={GHPAGES_SITE} target="_blank" rel="noopener noreferrer">备用站 · GitHub</a>
+            </div>
           </div>
           <div className="promo-qr-box">
             <img src={QR_SKILL_DOWNLOAD} alt="技能包二维码" />
             <b>技能包</b>
-            <span>装进 WorkBuddy 后说「算一下」</span>
-            <a className="promo-link" href={SKILL_SITE} target="_blank" rel="noopener noreferrer">
-              legal-calc-skill.app.workbuddy.host/?sharecode=QMU2663FUP（点击这里）
-            </a>
+            <span>装进 WorkBuddy 后说「算一下」<br />别的平台用通用版 zip</span>
+            <div className="promo-qlinks">
+              <a href={SKILL_SITE} target="_blank" rel="noopener noreferrer">点击访问主站</a>
+              <a className="alt" href={GHPAGES_SITE + 'dl.html'} target="_blank" rel="noopener noreferrer">备用站 · GitHub</a>
+            </div>
           </div>
         </div>
-        <p className="promo-hint" style={{ marginTop: 12 }}>
-          GitHub 备用站（主站打不开时走这个，内容相同）：<br />
-          <a className="promo-link" href={GHPAGES_SITE} target="_blank" rel="noopener noreferrer">
-            asktai.github.io/FAJSQDQ（点击这里）
-          </a>
-          <br />
-          备用站下载页：<a className="promo-link" href={GHPAGES_SITE + 'dl.html'} target="_blank" rel="noopener noreferrer">
-            asktai.github.io/FAJSQDQ/dl.html（点击这里）
-          </a>
-        </p>
       </div>
 
       {/* ── 页尾 ─────────────────────────────────────────── */}
