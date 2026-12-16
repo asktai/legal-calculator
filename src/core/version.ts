@@ -8,10 +8,10 @@
  *   3. skill/VERSION.md 的 版本沿革 表
  *   4. skill/LICENSE.md 头部的版本行
  */
-export const VERSION = '1.15.4';
+export const VERSION = '1.16.0';
 
 /** 发布日期（YYYY-MM-DD） */
-export const RELEASE_DATE = '2026-12-14';
+export const RELEASE_DATE = '2026-12-17';
 
 /** 版本状态：Stable / Beta / RC / Draft */
 export const RELEASE_CHANNEL = 'Stable';
