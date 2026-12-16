@@ -122,6 +122,8 @@ export function MobileLanding() {
   // ── 推广区「查一下」：搜索 + 分类筛选 ──
   const [promoQuery, setPromoQuery] = useState('');
   const [promoCat, setPromoCat] = useState('全部');
+  // ── 底部 tab（照知薇：首页/算/查/下载/关于） ──
+  const [activeTab, setActiveTab] = useState<'home' | 'calc' | 'search' | 'download' | 'about'>('home');
 
   useEffect(() => {
     let alive = true;
@@ -327,6 +329,8 @@ export function MobileLanding() {
 
   return (
     <div className="ml-page">
+      {activeTab === 'home' && (
+      <>
       <header className="ml-hero">
         <div className="ml-brand">
           <span className="ml-glyph">⚖</span>
@@ -377,7 +381,10 @@ export function MobileLanding() {
           onSetLineOverride={setLineOverride}
         />
       </div>
+      </>
+      )}
 
+      {activeTab === 'calc' && (
       <main className="ml-body">
         {CATEGORIES.map((cat) => {
           const calcs = getByCategory(cat.id);
@@ -516,8 +523,10 @@ export function MobileLanding() {
           );
         })}
       </main>
+      )}
 
       {/* ── 推广区：查一下（可搜可筛，点开即算） + 下载码 ── */}
+      {activeTab === 'search' && (
       <section className="ml-promo">
         <div className="ml-promo-head">
           <h2>查一下</h2>
@@ -558,8 +567,9 @@ export function MobileLanding() {
                   className="ml-promo-item"
                   onClick={() => {
                     pickCalc(c.id);
-                    // 展开它所属分类，滚动到该计算器
+                    // 展开它所属分类，切到「算」tab 并滚动到该计算器
                     setOpenCat(c.category);
+                    setActiveTab('calc');
                     window.setTimeout(() => {
                       const el = document.querySelector<HTMLElement>(`[data-ml-calc="${c.id}"]`);
                       if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -577,7 +587,9 @@ export function MobileLanding() {
           );
         })()}
       </section>
+      )}
 
+      {activeTab === 'download' && (
       <footer className="ml-foot">
         <div className="ml-promo-head" style={{ marginBottom: 10 }}>
           <h2>下载</h2>
@@ -608,6 +620,46 @@ export function MobileLanding() {
         </div>
         <p className="ml-disclaimer">测算结果仅供参考，不构成法律意见。v{VERSION}</p>
       </footer>
+      )}
+
+      {activeTab === 'about' && (
+      <section className="ml-about">
+        <div className="ml-about-head">
+          <span className="ml-about-seal">法</span>
+          <div>
+            <b>法律计算器大全</b>
+            <span>把「算不清」变成「当场算准」</span>
+          </div>
+        </div>
+        <p className="ml-about-meta">{ALL_CALCULATORS.length} 个计算器 · 7 大类 · 网页版 V{VERSION} · 本地计算不上传</p>
+        <h3>声明</h3>
+        <div className="ml-about-claim">
+          <p><b>给的是测算，不是替你做判断。</b>工具帮你按法定口径把数字算清、把依据列明；但结果能不能直接用、适用范围对不对，还得你结合案情拍板。</p>
+          <p><b>测算结果仅供参考，不构成法律意见。</b>法律法规与收费标准可能修订，正式使用前请核对现行有效文本。</p>
+          <p><b>本地计算，案件数据不上传。</b>计算全部在本机完成，不收集、不存储你的输入内容。</p>
+          <p><b>许可：</b>个人使用免费；商业使用须取得书面授权。</p>
+        </div>
+        <p className="ml-disclaimer">作者：爱写程序的律师 · 法律计算器大全 · V{VERSION}</p>
+      </section>
+      )}
+
+      <nav className="ml-tabbar">
+        <button className={`ml-tab${activeTab === 'home' ? ' on' : ''}`} onClick={() => setActiveTab('home')}>
+          <span className="g">⌂</span><span>首页</span>
+        </button>
+        <button className={`ml-tab${activeTab === 'calc' ? ' on' : ''}`} onClick={() => setActiveTab('calc')}>
+          <span className="g">Σ</span><span>算</span>
+        </button>
+        <button className={`ml-tab${activeTab === 'search' ? ' on' : ''}`} onClick={() => setActiveTab('search')}>
+          <span className="g">⌕</span><span>查</span>
+        </button>
+        <button className={`ml-tab${activeTab === 'download' ? ' on' : ''}`} onClick={() => setActiveTab('download')}>
+          <span className="g">↓</span><span>下载</span>
+        </button>
+        <button className={`ml-tab${activeTab === 'about' ? ' on' : ''}`} onClick={() => setActiveTab('about')}>
+          <span className="g">ⓘ</span><span>关于</span>
+        </button>
+      </nav>
 
       {showReport && (
         <div className="ml-drawer-mask" onClick={() => setShowReport(false)}>
