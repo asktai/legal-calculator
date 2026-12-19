@@ -10,6 +10,14 @@
 
 ---
 
+## v1.16.1｜ 2026-12-19｜ 主站 viewport 补 viewport-fit=cover
+
+本轮为**一处小修**，计算口径未动。
+- 主站 `index.html` 的 meta viewport 补上 `viewport-fit=cover`（原缺，与 `mobile.html` 不一致）。
+- 起因：`src/index.css` 的 `.report-fab` 用了 `env(safe-area-inset-bottom)`，缺 viewport-fit=cover 时 iOS 上该值恒为 0，bottom 计算无效。
+- 版本由 `bump-version.mjs 1.16.1 --apply` 统一进位，30 处锚点。
+- 只动主站；随身版（legal-calc-mobile）本来就带 viewport-fit=cover。
+
 ## v1.16.0｜ 2026-12-17｜ 随身版底部 tab + 教程页 + 关于页下载区（照知薇样式）
 
 本轮为**随身版导航与下载体验迭代**，计算口径未动。
