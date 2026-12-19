@@ -24,6 +24,19 @@ interface Props {
   /** 细项手工金额（与独立计算器双向同步） */
   lineOverrides: LineOverrides;
   onSetLineOverride: (calcId: string, amount: number | null) => void;
+  /** 是否渲染页尾（算页合并首页内容时由外层把页尾放到整页最末，传 false） */
+  showFoot?: boolean;
+}
+
+/** 页尾版式（首页并入算页后，页尾放在整个「算」页最底） */
+export function PromoFoot() {
+  return (
+    <div className="promo-foot">
+      {PRODUCT_NAME} · 网页版 V{WEB_VERSION} 基于 技能内核 V{VERSION} · 网页版版本号与技能版版本号各自独立
+      <br />
+      作者：{AUTHOR} ｜ 许可：{LICENSE}
+    </div>
+  );
 }
 
 const TOOL_SITE = 'https://legal-calculator-suite.app.workbuddy.host/?sharecode=H7T3ASDJM6';
@@ -96,7 +109,7 @@ function CalcIndex({ onSelect }: { onSelect: (id: string) => void }) {
   );
 }
 
-export function HomePage({ onSelect, onReport, reportCount, caseAmount, onCaseAmountChange, sharedCount, onAddQuickItems, restoredQuick, lineOverrides, onSetLineOverride }: Props) {
+export function HomePage({ onSelect, onReport, reportCount, caseAmount, onCaseAmountChange, sharedCount, onAddQuickItems, restoredQuick, lineOverrides, onSetLineOverride, showFoot = true }: Props) {
   return (
     <div>
       {/* ── 顶部英雄区：与随身版首页同构（品牌 + 标语 + 标的额 + 报告入口） ── */}
@@ -263,12 +276,8 @@ export function HomePage({ onSelect, onReport, reportCount, caseAmount, onCaseAm
         </div>
       </div>
 
-      {/* ── 页尾 ─────────────────────────────────────────── */}
-      <div className="promo-foot">
-        {PRODUCT_NAME} · 网页版 V{WEB_VERSION} 基于 技能内核 V{VERSION} · 网页版版本号与技能版版本号各自独立
-        <br />
-        作者：{AUTHOR} ｜ 许可：{LICENSE}
-      </div>
+      {/* ── 页尾（并入算页时由外层统一放在页末，showFoot=false 不渲染） ── */}
+      {showFoot && <PromoFoot />}
     </div>
   );
 }

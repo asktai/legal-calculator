@@ -5,9 +5,8 @@ import { VERSION, WEB_VERSION, LICENSE, AUTHOR, PRODUCT_NAME } from '../core/ver
 interface Props {
   current: string | null;
   onSelect: (id: string) => void;
-  onHome: () => void;
   onReport: () => void;
-  /** 主导航：首页 / 算 / 查 / 教程 / 关于，沿用随身版五个入口的信息架构 */
+  /** 主导航：算 / 查 / 教程 / 关于（首页已并入「算」） */
   onNav: (route: string | null) => void;
   reportCount: number;
   open: boolean;
@@ -16,16 +15,15 @@ interface Props {
   authSlot?: ReactNode;
 }
 
-/** 五个主入口（与随身版底部 tab 同构；PC 上改为侧栏纵向排列） */
+/** 四个主入口（与随身版底部 tab 同构；PC 上改为侧栏纵向排列） */
 const MAIN_NAV = [
-  { route: null, glyph: '⌂', label: '首页' },
   { route: '__calc__', glyph: 'Σ', label: '算' },
   { route: '__search__', glyph: '⌕', label: '查' },
   { route: '__teach__', glyph: '✎', label: '教程' },
   { route: '__about__', glyph: 'ⓘ', label: '关于' },
 ] as const;
 
-export function Sidebar({ current, onSelect, onHome, onReport, onNav, reportCount, open, onClose, authSlot }: Props) {
+export function Sidebar({ current, onSelect, onReport, onNav, reportCount, open, onClose, authSlot }: Props) {
   const [query, setQuery] = useState('');
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
 
@@ -50,7 +48,7 @@ export function Sidebar({ current, onSelect, onHome, onReport, onNav, reportCoun
 
         {authSlot}
 
-        {/* 五个主入口：随身版信息架构在 PC 侧栏的对应，详情页/报告中心不在此列 */}
+        {/* 四个主入口：随身版信息架构在 PC 侧栏的对应，详情页/报告中心不在此列 */}
         <nav className="sidebar-mainnav">
           {MAIN_NAV.map((item) => (
             <button
@@ -107,10 +105,6 @@ export function Sidebar({ current, onSelect, onHome, onReport, onNav, reportCoun
             </div>
           ) : (
             <>
-              <button className={`nav-item${current === null ? ' active' : ''}`} style={{ paddingLeft: 12 }} onClick={() => { onHome(); onClose(); }}>
-                首页概览
-              </button>
-
               {CATEGORIES.map((cat) => {
                 const list = getByCategory(cat.id);
                 const isCollapsed = collapsed[cat.id];

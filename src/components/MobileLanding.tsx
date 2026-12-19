@@ -122,8 +122,8 @@ export function MobileLanding() {
   // ── 推广区「查一下」：搜索 + 分类筛选 ──
   const [promoQuery, setPromoQuery] = useState('');
   const [promoCat, setPromoCat] = useState('全部');
-  // ── 底部 tab（照知薇：首页/算/查/下载/关于） ──
-  const [activeTab, setActiveTab] = useState<'home' | 'calc' | 'search' | 'teach' | 'about'>('home');
+  // ── 底部 tab（算 / 查 / 教程 / 关于；首页已并入「算」） ──
+  const [activeTab, setActiveTab] = useState<'calc' | 'search' | 'teach' | 'about'>('calc');
 
   useEffect(() => {
     let alive = true;
@@ -329,7 +329,8 @@ export function MobileLanding() {
 
   return (
     <div className="ml-page">
-      {activeTab === 'home' && (
+      {/* 算 = 原首页全部内容（hero / 标的额 / 登录 / 报告入口 / 一键测算）+ 7 大类折叠速算 */}
+      {activeTab === 'calc' && (
       <>
       <header className="ml-hero">
         <div className="ml-brand">
@@ -381,10 +382,6 @@ export function MobileLanding() {
           onSetLineOverride={setLineOverride}
         />
       </div>
-      </>
-      )}
-
-      {activeTab === 'calc' && (
       <main className="ml-body">
         {CATEGORIES.map((cat) => {
           const calcs = getByCategory(cat.id);
@@ -523,6 +520,7 @@ export function MobileLanding() {
           );
         })}
       </main>
+      </>
       )}
 
       {/* ── 推广区：查一下（可搜可筛，点开即算） + 下载码 ── */}
@@ -705,9 +703,6 @@ export function MobileLanding() {
       )}
 
       <nav className="ml-tabbar">
-        <button className={`ml-tab${activeTab === 'home' ? ' on' : ''}`} onClick={() => setActiveTab('home')}>
-          <span className="g">⌂</span><span>首页</span>
-        </button>
         <button className={`ml-tab${activeTab === 'calc' ? ' on' : ''}`} onClick={() => setActiveTab('calc')}>
           <span className="g">Σ</span><span>算</span>
         </button>

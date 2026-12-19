@@ -3,7 +3,7 @@ import { Sidebar } from './components/Sidebar';
 import { AuthBar, type SyncStatus } from './components/AuthBar';
 import { loadReport, restoreAuth, saveReport, SignInRequired } from './cloud/api';
 import { PRODUCT_NAME } from './core/version';
-import { HomePage } from './components/HomePage';
+import { HomePage, PromoFoot } from './components/HomePage';
 import { DesktopCalc } from './components/DesktopCalc';
 import { DesktopSearch } from './components/DesktopSearch';
 import { DesktopTeach } from './components/DesktopTeach';
@@ -38,7 +38,7 @@ function loadSharedAmount(): number | null {
   }
 }
 
-/** 路由保留字：null = 首页，'__report__' = 报告中心，'__calc__/__search__/__teach__/__about__' = 四页，其余为计算器 id */
+/** 路由：'__calc__' = 算（含原首页全部内容），'__report__' = 报告中心，'__search__/__teach__/__about__' = 三页，其余为计算器 id */
 const RESERVED_ROUTES = new Set(['__report__', '__calc__', '__search__', '__teach__', '__about__']);
 /** 分享链接里的计算器字段 key（用于还原顶部标的额） */
 function sharedAmountKey(calcId: string): string | null {
@@ -49,7 +49,7 @@ export default function App() {
   /** 启动快照：带数据链接打开时，路由和参数一次定好；模块级只读一次，之后地址栏已清干净 */
   const [boot] = useState<SharePayload | null>(takeSharePayload);
   const [route, setRoute] = useState<string | null>(() =>
-    boot?.kind === 'calc' ? boot.calcId : null,
+    boot?.kind === 'calc' ? boot.calcId : '__calc__',
   );
   const [reportItems, setReportItems] = useState<ReportItem[]>([]);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -203,7 +203,6 @@ export default function App() {
       <Sidebar
         current={route}
         onSelect={setRoute}
-        onHome={() => setRoute(null)}
         onReport={() => setRoute('__report__')}
         onNav={setRoute}
         reportCount={reportItems.length}
@@ -241,37 +240,41 @@ export default function App() {
         </div>
 
         <div className="main-inner">
-          {route === null && (
-            <HomePage
-              onSelect={setRoute}
-              onReport={() => setRoute('__report__')}
-              reportCount={reportItems.length}
-              caseAmount={sharedAmount}
-              onCaseAmountChange={setSharedAmount}
-              sharedCount={SHARED_AMOUNT_CALC_COUNT}
-              restoredQuick={boot?.kind === 'quick' ? boot : null}
-              lineOverrides={lineOverrides}
-              onSetLineOverride={setLineOverride}
-              onAddQuickItems={(items) => setReportItems((prev) => {
-                // 同一计算器已存在则替换（保留顺序），避免一键多次点击堆叠重复项
-                const ids = new Set(items.map((i) => i.calcId));
-                const kept = prev.filter((i) => !ids.has(i.calcId));
-                return [...kept, ...items];
-              })}
-            />
-          )}
-          {route === '__calc__' && (
-            <DesktopCalc
-              caseAmount={sharedAmount}
-              onCaseAmountChange={setSharedAmount}
-              lineOverrides={lineOverrides}
-              onSetLineOverride={setLineOverride}
-              onAddReport={addToReport}
-              onOpenDetail={setRoute}
-              reportCount={reportItems.length}
-              onOpenReport={() => setRoute('__report__')}
-              sharedCount={SHARED_AMOUNT_CALC_COUNT}
-            />
+          {/* 算 = 原首页全部内容（hero / 关于 / 查一下 / 一键测算 / 分类 / 报告 / 声明 / 下载）
+              + 7 大类折叠速算；首页取消后「算」就是唯一落地页 */}
+          {(route === null || route === '__calc__') && (
+            <>
+              <HomePage
+                onSelect={setRoute}
+                onReport={() => setRoute('__report__')}
+                reportCount={reportItems.length}
+                caseAmount={sharedAmount}
+                onCaseAmountChange={setSharedAmount}
+                sharedCount={SHARED_AMOUNT_CALC_COUNT}
+                restoredQuick={boot?.kind === 'quick' ? boot : null}
+                lineOverrides={lineOverrides}
+                onSetLineOverride={setLineOverride}
+                onAddQuickItems={(items) => setReportItems((prev) => {
+                  // 同一计算器已存在则替换（保留顺序），避免一键多次点击堆叠重复项
+                  const ids = new Set(items.map((i) => i.calcId));
+                  const kept = prev.filter((i) => !ids.has(i.calcId));
+                  return [...kept, ...items];
+                })}
+                showFoot={false}
+              />
+              <DesktopCalc
+                caseAmount={sharedAmount}
+                onCaseAmountChange={setSharedAmount}
+                lineOverrides={lineOverrides}
+                onSetLineOverride={setLineOverride}
+                onAddReport={addToReport}
+                onOpenDetail={setRoute}
+                reportCount={reportItems.length}
+                onOpenReport={() => setRoute('__report__')}
+                sharedCount={SHARED_AMOUNT_CALC_COUNT}
+              />
+              <PromoFoot />
+            </>
           )}
           {route === '__search__' && (
             <DesktopSearch onSelect={setRoute} />
@@ -283,13 +286,13 @@ export default function App() {
             <DesktopAbout />
           )}
           {route === '__report__' && (
-            <ReportBuilder items={reportItems} onChange={setReportItems} onBack={() => setRoute(null)} />
+            <ReportBuilder items={reportItems} onChange={setReportItems} onBack={() => setRoute('__calc__')} />
           )}
           {route !== null && !RESERVED_ROUTES.has(route) && (
             <CalcPage
               key={route}
               calcId={route}
-              onBack={() => setRoute(null)}
+              onBack={() => setRoute('__calc__')}
               onAddToReport={addToReport}
               reportCount={reportItems.length}
               onOpenReport={() => setRoute('__report__')}

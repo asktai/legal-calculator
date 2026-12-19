@@ -185,7 +185,7 @@ export function CalcPage({
       <div className="empty-state">
         <b>未找到该计算器</b>
         <button className="btn" onClick={onBack} style={{ marginTop: 12 }}>
-          返回首页
+          返回算页
         </button>
       </div>
     );
