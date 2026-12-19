@@ -10,6 +10,13 @@
 
 ---
 
+## v1.16.2｜ 2026-12-19｜ 边界澄清：只升版≠发包、只上传≠发包（开发侧规则+包内文档）
+
+本轮为**规则/文档改动**，计算口径未动。
+- DEV-RULES §20.6 澄清：只升版 ≠ 发包、只上传 ≠ 发包；升版/上传本身都不算发布，改完 ≠ 授权发布，发包须另听口令。
+- 同步到其他规则文件：`maint/action-policy.json`（修掉「技能包与网页版口径一起定版」旧说法，改为版本号独立）、`maint/DEV_CARD.md`、`skill/SKILL.md`、`skill/references/development.md`、`skill/references/DEV_SPEC.md` 各补边界澄清。
+- 技能版升 1.16.2（网页版已 1.16.2，两版允许同号）；重出四件套。
+
 ## v1.16.1｜ 2026-12-19｜ 主站 viewport 补 viewport-fit=cover
 
 本轮为**一处小修**，计算口径未动。

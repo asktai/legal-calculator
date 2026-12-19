@@ -13,7 +13,7 @@
         {
           "id": "release",
           "label": "出包 / 发包 / 升包 / 发布 / 推 GitHub / 建 Release",
-          "why": "产物一旦发布出去就撤不回来；版本号一升，技能包与网页版的口径就对外定版了。",
+          "why": "产物一旦发布出去就撤不回来；版本号一升，口径就对外定版了（网页版与技能版版本号各自独立，允许不同步）。",
           "suggestion": "先跑 bump-version.mjs（默认干跑，只打印将改什么），把改动摘要给用户看过再决定升不升版；确认后再 build-release.mjs --apply 出包。",
           "commands": ["node maint/tools/bump-version.mjs patch --note \"…\"", "node maint/tools/build-release.mjs --apply"],
           "gate": "node maint/tools/build-release.mjs"
