@@ -5,7 +5,7 @@
  *   - `VERSION` / `RELEASE_DATE` —— **技能包（技能内核）版本**。
  *     技能 CLI、技能包文档（SKILL.md / VERSION.md / LICENSE.md / CARD.md）、
  *     package.json 的 version、测算单落款（costSheet）都读它。
- *   - `WEB_VERSION` / `WEB_RELEASE_DATE` —— **网页版（界面）版本**。
+ *   - `WEB_VERSION` —— **网页版（界面）版本**。
  *     网页界面的三处——首页页脚（HomePage）、关于 tab（MobileLanding）、侧栏（Sidebar）——读它。
  *
  * 网页版是基于技能内核的界面层：内核换代时网页版可以跟着出，但不是必须；
@@ -27,9 +27,6 @@ export const RELEASE_DATE = '2026-12-19';
  * 现状保留：与技能包同值起步，之后各自 bump。
  */
 export const WEB_VERSION = '1.16.1';
-
-/** 网页版发布日期（YYYY-MM-DD） */
-export const WEB_RELEASE_DATE = '2026-12-19';
 
 /** 版本状态：Stable / Beta / RC / Draft */
 export const RELEASE_CHANNEL = 'Stable';

@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { CATEGORIES, ALL_CALCULATORS, getByCategory, searchCalculators } from '../core/calculators';
-import { WEB_VERSION, WEB_RELEASE_DATE, LICENSE, AUTHOR, PRODUCT_NAME } from '../core/version';
+import { VERSION, WEB_VERSION, LICENSE, AUTHOR, PRODUCT_NAME } from '../core/version';
 
 interface Props {
   current: string | null;
@@ -31,7 +31,7 @@ export function Sidebar({ current, onSelect, onHome, onReport, reportCount, open
           </h1>
           <div className="brand-sub">
             {ALL_CALCULATORS.length} 个专业计算工具
-            <span className="brand-version" title={`${PRODUCT_NAME} · 作者 ${AUTHOR} · 发布日期 ${WEB_RELEASE_DATE} · ${LICENSE}`}>
+            <span className="brand-version" title={`${PRODUCT_NAME} · 网页版 V${WEB_VERSION} 基于 技能内核 V${VERSION} · 版本号各自独立 · 作者 ${AUTHOR} · ${LICENSE}`}>
               V{WEB_VERSION}
             </span>
           </div>
