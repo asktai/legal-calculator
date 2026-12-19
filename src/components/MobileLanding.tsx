@@ -20,7 +20,7 @@ import { AmountBar } from '../components/AmountBar';
 import { QuickCalcCard } from '../components/QuickCalcCard';
 import { AuthBar, type SyncStatus } from '../components/AuthBar';
 import { loadReport, restoreAuth, saveReport, SignInRequired } from '../cloud/api';
-import { PRODUCT_NAME, VERSION } from '../core/version';
+import { PRODUCT_NAME, WEB_VERSION } from '../core/version';
 import { QR_TOOL_SITE, QR_SKILL_DOWNLOAD } from '../assets/qrDataUrl';
 import { takeSharePayload, bootAmount } from '../core/share';
 import type { SharePayload, ShareView } from '../core/share';
@@ -655,7 +655,7 @@ export function MobileLanding() {
           微信内置浏览器不允许直接下载 <code>.skill</code> / <code>.zip</code>。点右上角「⋯」→「在浏览器打开」，同一页再点下载按钮就行。
         </p>
 
-        <p className="ml-disclaimer">测算结果仅供参考，不构成法律意见。v{VERSION}</p>
+        <p className="ml-disclaimer">测算结果仅供参考，不构成法律意见。v{WEB_VERSION}</p>
       </section>
       )}
 
@@ -668,7 +668,7 @@ export function MobileLanding() {
             <span>把「算不清」变成「当场算准」</span>
           </div>
         </div>
-        <p className="ml-about-meta">{ALL_CALCULATORS.length} 个计算器 · 7 大类 · 网页版 V{VERSION} · 本地计算不上传</p>
+        <p className="ml-about-meta">{ALL_CALCULATORS.length} 个计算器 · 7 大类 · 网页版 V{WEB_VERSION} · 本地计算不上传</p>
         <h3>声明</h3>
         <div className="ml-about-claim">
           <p><b>给的是测算，不是替你做判断。</b>工具帮你按法定口径把数字算清、把依据列明；但结果能不能直接用、适用范围对不对，还得你结合案情拍板。</p>
@@ -700,7 +700,7 @@ export function MobileLanding() {
             </div>
           </div>
         </div>
-        <p className="ml-disclaimer">作者：爱写程序的律师 · 法律计算器大全 · V{VERSION}</p>
+        <p className="ml-disclaimer">作者：爱写程序的律师 · 法律计算器大全 · V{WEB_VERSION}</p>
       </section>
       )}
 

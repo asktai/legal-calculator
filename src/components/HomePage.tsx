@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { CATEGORIES, ALL_CALCULATORS, getByCategory, REPORT_CENTER_ACCENT, searchCalculators } from '../core/calculators';
-import { PRODUCT_NAME, VERSION, RELEASE_DATE, AUTHOR, LICENSE } from '../core/version';
+import { PRODUCT_NAME, WEB_VERSION, WEB_RELEASE_DATE, AUTHOR, LICENSE } from '../core/version';
 import { QR_TOOL_SITE, QR_SKILL_DOWNLOAD } from '../assets/qrDataUrl';
 import { AmountBar } from './AmountBar';
 import { QuickCalcCard } from './QuickCalcCard';
@@ -111,7 +111,7 @@ export function HomePage({ onSelect, onReport, reportCount, caseAmount, onCaseAm
             <b>法律计算器大全</b>
             <p>面向律师、企业法务与合规人员的在线计算工具集。诉讼费、利息违约金、劳动争议、时效、税务、差旅、法务成本七大类，每个计算器都带分步明细与法律依据。</p>
             <span className="promo-meta">
-              {ALL_CALCULATORS.length} 个计算器 · {CATEGORIES.length} 大类 · 网页版 V{VERSION} · {RELEASE_DATE}
+              {ALL_CALCULATORS.length} 个计算器 · {CATEGORIES.length} 大类 · 网页版 V{WEB_VERSION} · {WEB_RELEASE_DATE}
             </span>
           </div>
         </div>
@@ -249,7 +249,7 @@ export function HomePage({ onSelect, onReport, reportCount, caseAmount, onCaseAm
 
       {/* ── 页尾 ─────────────────────────────────────────── */}
       <div className="promo-foot">
-        {PRODUCT_NAME} · V{VERSION} · {RELEASE_DATE}
+        {PRODUCT_NAME} · V{WEB_VERSION} · {WEB_RELEASE_DATE}
         <br />
         作者：{AUTHOR} ｜ 许可：{LICENSE}
       </div>
