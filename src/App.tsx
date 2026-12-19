@@ -4,6 +4,10 @@ import { AuthBar, type SyncStatus } from './components/AuthBar';
 import { loadReport, restoreAuth, saveReport, SignInRequired } from './cloud/api';
 import { PRODUCT_NAME } from './core/version';
 import { HomePage } from './components/HomePage';
+import { DesktopCalc } from './components/DesktopCalc';
+import { DesktopSearch } from './components/DesktopSearch';
+import { DesktopTeach } from './components/DesktopTeach';
+import { DesktopAbout } from './components/DesktopAbout';
 import { CalcPage } from './components/CalcPage';
 import { ReportBuilder, makeReportItem } from './components/ReportBuilder';
 import type { ProjectMetaValue } from './components/ProjectMeta';
@@ -34,7 +38,8 @@ function loadSharedAmount(): number | null {
   }
 }
 
-/** 路由：null = 首页，'__report__' = 报告中心，其余为计算器 id */
+/** 路由保留字：null = 首页，'__report__' = 报告中心，'__calc__/__search__/__teach__/__about__' = 四页，其余为计算器 id */
+const RESERVED_ROUTES = new Set(['__report__', '__calc__', '__search__', '__teach__', '__about__']);
 /** 分享链接里的计算器字段 key（用于还原顶部标的额） */
 function sharedAmountKey(calcId: string): string | null {
   return getCalculator(calcId)?.fields.find((f) => f.isCaseAmount)?.key ?? null;
@@ -200,6 +205,7 @@ export default function App() {
         onSelect={setRoute}
         onHome={() => setRoute(null)}
         onReport={() => setRoute('__report__')}
+        onNav={setRoute}
         reportCount={reportItems.length}
         open={menuOpen}
         onClose={() => setMenuOpen(false)}
@@ -254,10 +260,32 @@ export default function App() {
               })}
             />
           )}
+          {route === '__calc__' && (
+            <DesktopCalc
+              caseAmount={sharedAmount}
+              onCaseAmountChange={setSharedAmount}
+              lineOverrides={lineOverrides}
+              onSetLineOverride={setLineOverride}
+              onAddReport={addToReport}
+              onOpenDetail={setRoute}
+              reportCount={reportItems.length}
+              onOpenReport={() => setRoute('__report__')}
+              sharedCount={SHARED_AMOUNT_CALC_COUNT}
+            />
+          )}
+          {route === '__search__' && (
+            <DesktopSearch onSelect={setRoute} />
+          )}
+          {route === '__teach__' && (
+            <DesktopTeach />
+          )}
+          {route === '__about__' && (
+            <DesktopAbout />
+          )}
           {route === '__report__' && (
             <ReportBuilder items={reportItems} onChange={setReportItems} onBack={() => setRoute(null)} />
           )}
-          {route !== null && route !== '__report__' && (
+          {route !== null && !RESERVED_ROUTES.has(route) && (
             <CalcPage
               key={route}
               calcId={route}

@@ -2438,3 +2438,203 @@ select {
 }
 .promo-qr-box .promo-qlinks a.alt { color: #1a73e8; }
 .promo-qr-box .promo-qlinks a:active { opacity: .7; }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   PC 门户页（「首页 hero / 算 / 查 / 教程 / 关于」）—— 随身版布局在宽屏的对应。
+   全部 pc- 前缀，不覆盖任何既有样式；四个主题沿用 :root 的 brand 变量。
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* ── 侧栏五个主入口（首页/算/查/教程/关于） ── */
+.sidebar-mainnav {
+  display: flex;
+  gap: 4px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+}
+.mainnav-item {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 8px 2px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  color: var(--text-2);
+  font-size: 12px;
+  cursor: pointer;
+  transition: background .15s, color .15s;
+}
+.mainnav-item:hover { background: var(--surface-2); color: var(--primary-ink); }
+.mainnav-item.active {
+  background: var(--primary-soft);
+  border-color: var(--primary-line);
+  color: var(--primary-ink);
+  font-weight: 700;
+}
+.mainnav-glyph {
+  font-size: 18px;
+  line-height: 1;
+}
+@media (max-width: 1000px) {
+  .sidebar-mainnav { flex-wrap: wrap; }
+}
+
+/* ── 首页顶部英雄区（宽屏版，跟随身版同构） ── */
+.pc-hero {
+  position: relative;
+  margin: 0 0 22px;
+  padding: 30px 34px 30px;
+  border-radius: 0 0 22px 22px;
+  background: linear-gradient(135deg, var(--brand-3) 0%, var(--brand-2) 55%, var(--brand-1) 100%);
+  color: #fff;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .12);
+}
+.pc-hero-brand { display: flex; align-items: center; gap: 14px; }
+.pc-hero-glyph {
+  width: 52px; height: 52px; flex-shrink: 0;
+  display: grid; place-items: center;
+  font-size: 27px;
+  background: rgba(255, 255, 255, .14);
+  border: 1px solid rgba(255, 255, 255, .3);
+  border-radius: 14px;
+}
+.pc-hero-brand h1 { margin: 0; font-size: 24px; font-weight: 800; letter-spacing: .5px; }
+.pc-hero-brand p { margin: 4px 0 0; font-size: 13px; color: rgba(255, 255, 255, .82); }
+.pc-hero-tagline { margin: 18px 0 0; font-size: 15px; line-height: 1.6; color: var(--on-brand); }
+.pc-hero-amount { margin-top: 20px; max-width: 900px; }
+.pc-hero-amount .amount-bar {
+  position: static;
+  margin: 0;
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .97), rgba(255, 255, 255, .95));
+}
+.pc-hero-amount .amount-bar-label b { color: var(--primary-ink); }
+.pc-hero-report {
+  margin-top: 16px;
+  display: inline-flex; align-items: center; gap: 10px;
+  padding: 12px 20px;
+  background: linear-gradient(135deg, rgba(253, 230, 138, .22), rgba(255, 255, 255, .12));
+  border: 1.5px solid var(--brand-light);
+  border-radius: 12px;
+  color: #fff;
+  font-size: 15px; font-weight: 800;
+  cursor: pointer;
+}
+.pc-hero-report span { font-size: 20px; line-height: 1; color: var(--brand-light); }
+@media (max-width: 860px) {
+  .pc-hero { margin: 0 -16px 18px; padding: 22px 18px; border-radius: 0 0 18px 18px; }
+  .pc-hero-brand h1 { font-size: 20px; }
+}
+
+/* ── 四个 PC 页通用骨架 ── */
+.pc-page { max-width: 1200px; margin: 0 auto; }
+.pc-page-head {
+  display: flex; align-items: baseline; gap: 14px;
+  margin: 4px 0 18px; padding-bottom: 12px;
+  border-bottom: 2px solid var(--brand-line);
+}
+.pc-page-head h2 { margin: 0; font-size: 24px; font-weight: 800; color: var(--primary-ink); }
+.pc-page-head span { font-size: 13px; color: var(--text-3); }
+.pc-panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 22px 24px;
+  box-shadow: var(--shadow-sm);
+}
+.pc-subhead { margin: 26px 0 14px; font-size: 16px; font-weight: 700; color: var(--text); }
+.pc-subhead:first-child { margin-top: 0; }
+.pc-hint { font-size: 13.5px; line-height: 1.7; color: var(--text-2); }
+.pc-hint b { color: var(--primary-ink); }
+.pc-hint code, .pc-teach-install code {
+  background: var(--surface-2); border: 1px solid var(--border);
+  border-radius: 4px; padding: 1px 5px; font-size: 12px;
+}
+.pc-disclaimer { margin-top: 22px; font-size: 12px; color: var(--text-3); }
+.pc-page-foot {
+  margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border);
+  font-size: 12.5px; color: var(--text-3);
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+}
+.pc-link { background: none; border: none; color: var(--primary-ink); font-size: 12.5px; cursor: pointer; padding: 0; }
+.pc-link:hover { text-decoration: underline; }
+
+/* ── 算：7 大类折叠，宽屏双栏 ── */
+.pc-cat-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.pc-cat {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow-sm);
+}
+.pc-cat.open { border-color: var(--brand-line); box-shadow: 0 4px 18px rgba(16, 24, 40, .08); }
+.pc-cat-head {
+  width: 100%; display: flex; align-items: center; gap: 10px;
+  padding: 14px 16px; background: var(--surface-2);
+  border: none; cursor: pointer; text-align: left; font-size: 14.5px; color: var(--text);
+}
+.pc-cat-head:hover { background: var(--brand-wash); }
+.pc-cat-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+.pc-cat-head b { flex: 1; }
+.pc-cat-count { font-size: 12px; color: var(--text-3); }
+.pc-cat-arrow { font-size: 16px; color: var(--primary-ink); }
+.pc-cat-body { padding: 14px 16px 16px; }
+.pc-cat-desc { margin: 0 0 12px; font-size: 12.5px; color: var(--text-3); }
+.pc-calc { border-top: 1px solid var(--border); }
+.pc-calc:first-of-type { border-top: none; }
+.pc-calc-title {
+  width: 100%; display: flex; align-items: center; gap: 10px;
+  padding: 10px 4px; background: none; border: none; cursor: pointer; text-align: left;
+}
+.pc-calc-title:hover .pc-calc-name { color: var(--primary-ink); }
+.pc-calc-glyph { font-size: 16px; width: 20px; text-align: center; flex-shrink: 0; }
+.pc-calc-name { font-size: 13.5px; font-weight: 700; color: var(--text); flex-shrink: 0; }
+.pc-calc-summary { font-size: 11.5px; color: var(--text-3); flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pc-calc-arrow { font-size: 12px; color: var(--primary-ink); flex-shrink: 0; }
+.pc-calc-panel { padding: 12px 0 18px; }
+.pc-calc-panel .calc-run-wrap { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.pc-detail-btn { background: var(--surface); border: 1px solid var(--primary-line); color: var(--primary-ink); }
+.pc-detail-btn:hover { background: var(--primary-soft); }
+.pc-result { margin-top: 14px; }
+@media (max-width: 1000px) { .pc-cat-grid { grid-template-columns: 1fr; } }
+
+/* ── 查：结果多列 ── */
+.pc-search-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 16px; }
+@media (max-width: 860px) { .pc-search-list { grid-template-columns: 1fr; } }
+
+/* ── 教程：五步卡片网格 + 装法步骤 ── */
+.pc-teach-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.pc-teach-step {
+  display: flex; gap: 12px; padding: 16px;
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius);
+}
+.pc-teach-no {
+  width: 30px; height: 30px; flex-shrink: 0;
+  display: grid; place-items: center;
+  background: var(--primary); color: var(--on-primary);
+  border-radius: 50%; font-size: 14px; font-weight: 800;
+}
+.pc-teach-tx { min-width: 0; }
+.pc-teach-tx > b { font-size: 14px; color: var(--text); }
+.pc-teach-tx p { margin: 8px 0 0; font-size: 12.5px; line-height: 1.65; color: var(--text-2); }
+.pc-teach-tx p i {
+  display: inline-block; margin-right: 6px; padding: 1px 6px;
+  background: var(--brand-wash); color: var(--primary-ink);
+  border-radius: 4px; font-size: 11px; font-style: normal; font-weight: 700;
+}
+.pc-teach-tx .ml-teach-bad i { background: var(--danger-soft); color: var(--danger); }
+.pc-teach-install { display: grid; gap: 10px; }
+.pc-teach-install > div { display: flex; align-items: flex-start; gap: 12px; font-size: 13px; line-height: 1.6; }
+.pc-teach-install > div > b {
+  width: 24px; height: 24px; flex-shrink: 0; display: grid; place-items: center;
+  background: var(--brand-wash); color: var(--primary-ink); border-radius: 6px; font-size: 13px;
+}
+@media (max-width: 1000px) { .pc-teach-grid { grid-template-columns: 1fr; } }
+
+/* ── 关于 ── */
+.pc-about-head { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
+.pc-about-head > div { display: flex; flex-direction: column; gap: 3px; }
+.pc-about-head b { font-size: 18px; }
+.pc-about-head span:not(.promo-seal) { font-size: 13px; color: var(--text-3); }
+.pc-about-meta { font-size: 12.5px; color: var(--text-3); margin: 0 0 4px; }

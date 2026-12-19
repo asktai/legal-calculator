@@ -7,6 +7,8 @@ interface Props {
   onSelect: (id: string) => void;
   onHome: () => void;
   onReport: () => void;
+  /** 主导航：首页 / 算 / 查 / 教程 / 关于，沿用随身版五个入口的信息架构 */
+  onNav: (route: string | null) => void;
   reportCount: number;
   open: boolean;
   onClose: () => void;
@@ -14,7 +16,16 @@ interface Props {
   authSlot?: ReactNode;
 }
 
-export function Sidebar({ current, onSelect, onHome, onReport, reportCount, open, onClose, authSlot }: Props) {
+/** 五个主入口（与随身版底部 tab 同构；PC 上改为侧栏纵向排列） */
+const MAIN_NAV = [
+  { route: null, glyph: '⌂', label: '首页' },
+  { route: '__calc__', glyph: 'Σ', label: '算' },
+  { route: '__search__', glyph: '⌕', label: '查' },
+  { route: '__teach__', glyph: '✎', label: '教程' },
+  { route: '__about__', glyph: 'ⓘ', label: '关于' },
+] as const;
+
+export function Sidebar({ current, onSelect, onHome, onReport, onNav, reportCount, open, onClose, authSlot }: Props) {
   const [query, setQuery] = useState('');
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
 
@@ -38,6 +49,20 @@ export function Sidebar({ current, onSelect, onHome, onReport, reportCount, open
         </div>
 
         {authSlot}
+
+        {/* 五个主入口：随身版信息架构在 PC 侧栏的对应，详情页/报告中心不在此列 */}
+        <nav className="sidebar-mainnav">
+          {MAIN_NAV.map((item) => (
+            <button
+              key={item.label}
+              className={`mainnav-item${current === item.route ? ' active' : ''}`}
+              onClick={() => { onNav(item.route); onClose(); }}
+            >
+              <span className="mainnav-glyph">{item.glyph}</span>
+              <span>{item.label}</span>
+            </button>
+          ))}
+        </nav>
 
         <div className="sidebar-search">
           <input
