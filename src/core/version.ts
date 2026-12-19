@@ -26,7 +26,7 @@ export const RELEASE_DATE = '2026-12-19';
  * 网页版（界面）版本号 —— 独立于技能包版本。
  * 现状保留：与技能包同值起步，之后各自 bump。
  */
-export const WEB_VERSION = '1.16.1';
+export const WEB_VERSION = '1.16.2';
 
 /** 版本状态：Stable / Beta / RC / Draft */
 export const RELEASE_CHANNEL = 'Stable';
