@@ -38,7 +38,11 @@ export function DesktopAbout() {
           <p><b>许可：</b>个人使用免费；商业使用须取得书面授权。</p>
         </div>
 
-        <h3 className="pc-subhead">下载</h3>
+        {/* 主次位序：分享 → 下载 → 更多作品（分享最轻、先给人；下载次之；更多作品收尾） */}
+        <h3 className="pc-subhead">分享本作品</h3>
+        <SkillShare label="分享本作品 · 推荐给同行" />
+
+        <h3 className="pc-subhead">下载本网页</h3>
         <p className="pc-hint">
           网页版扫了就能用，不装东西；技能包扫码下载，装进 WorkBuddy 或支持技能的平台。
         </p>
@@ -63,7 +67,10 @@ export function DesktopAbout() {
           </div>
         </div>
 
-        <SkillShare />
+        <h3 className="pc-subhead">更多作品</h3>
+        <div className="promo-panel about-more-works">
+          <p className="pc-hint">更多作品整理中，链接确定后补充。</p>
+        </div>
 
         <div className="promo-foot">
           {PRODUCT_NAME} · 网页版 V{WEB_VERSION} 基于 技能内核 V{VERSION} · 网页版版本号与技能版版本号各自独立

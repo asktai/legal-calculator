@@ -3428,3 +3428,7 @@ html[data-theme="gold"] { /* 墨竹 · 夜间 */
 .hub-results-head { padding: 10px 8px; font-size: 12px; color: var(--text-3); }
 .hub-results-empty { padding: 18px 8px; font-size: 13px; color: var(--text-3); text-align: center; }
 .hub-amount-wrap { margin-bottom: 18px; }
+
+/* 关于页「更多作品」占位卡（链接待用户补充） */
+.about-more-works { padding: 16px 18px; }
+.about-more-works .pc-hint { margin: 0; color: var(--text-3); font-size: 13px; }

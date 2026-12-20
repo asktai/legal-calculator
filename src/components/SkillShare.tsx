@@ -18,7 +18,8 @@ import { downloadBlob } from '../core/report';
 import { PRODUCT_NAME, WEB_VERSION, VERSION } from '../core/version';
 import { FigureModal, QrModal, HistoryModal } from './ShareModals';
 
-export function SkillShare() {
+/** label 可覆盖标题：关于页按主次位序改叫「分享本作品」，算页仍用默认「分享本技能 · 推荐给同行」 */
+export function SkillShare({ label = '分享本技能 · 推荐给同行' }: { label?: string }) {
   const [scope, setScope] = useState<PromoScope>('skill');
   const [toast, setToast] = useState('');
   const [busy, setBusy] = useState('');
@@ -183,7 +184,7 @@ export function SkillShare() {
     <>
       <div className="share-bar" role="group" aria-label="分享本技能">
         <div className="share-bar-head">
-          <span className="share-bar-label">分享本技能 · 推荐给同行</span>
+          <span className="share-bar-label">{label}</span>
           <div className="share-head-acts">
             <span className="share-ver">网页版 V{WEB_VERSION} · 技能内核 V{VERSION}</span>
             <button type="button" className="share-sign-toggle" onClick={() => setHistOpen(true)} title="本机分享历史（最多 12 条）">
