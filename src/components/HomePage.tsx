@@ -113,29 +113,16 @@ function CalcIndex({ onSelect }: { onSelect: (id: string) => void }) {
 export function HomePage({ onSelect, onReport, reportCount, caseAmount, onCaseAmountChange, sharedCount, onAddQuickItems, restoredQuick, lineOverrides, onSetLineOverride, showFoot = true }: Props) {
   return (
     <div>
-      {/* ── 顶部英雄区：与随身版首页同构（品牌 + 标语 + 标的额 + 报告入口） ── */}
-      <header className="pc-hero">
-        <div className="pc-hero-brand">
-          <span className="pc-hero-glyph">⚖</span>
-          <div>
-            <h1>{PRODUCT_NAME}</h1>
-            <p>{ALL_CALCULATORS.length} 项法律计算 · 打开即用</p>
-          </div>
-        </div>
-        <p className="pc-hero-tagline">诉讼费、利息、赔偿金、工伤……填几个数，当场算准。</p>
-        <div className="pc-hero-amount">
-          <AmountBar
-            amount={caseAmount}
-            onChange={onCaseAmountChange}
-            appliesHere={false}
-            fieldLabel={null}
-            sharedCount={sharedCount}
-          />
-        </div>
-        <button className="pc-hero-report" onClick={onReport}>
-          我的报告（{reportCount}） <span>›</span>
-        </button>
-      </header>
+      {/* ── 标的额工具条：首屏（HomeHub）已接管品牌与报告入口，这里只留共用金额条 ── */}
+      <div className="hub-amount-wrap">
+        <AmountBar
+          amount={caseAmount}
+          onChange={onCaseAmountChange}
+          appliesHere={false}
+          fieldLabel={null}
+          sharedCount={sharedCount}
+        />
+      </div>
 
       {/* ── 关于 ─────────────────────────────────────────── */}
       <div className="promo-sect">

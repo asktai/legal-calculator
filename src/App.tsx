@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { AuthBar, type SyncStatus } from './components/AuthBar';
 import { ThemeSwitcher } from './components/ThemeSwitcher';
 import { loadReport, restoreAuth, saveReport, SignInRequired } from './cloud/api';
-import { PRODUCT_NAME, WEB_VERSION } from './core/version';
+import { PRODUCT_NAME } from './core/version';
 import { HomePage, PromoFoot } from './components/HomePage';
+import { HomeHub } from './components/HomeHub';
 import { DesktopCalc } from './components/DesktopCalc';
 import { DesktopSearch } from './components/DesktopSearch';
 import { DesktopTeach } from './components/DesktopTeach';
@@ -249,26 +250,15 @@ export default function App() {
 
   return (
     <div className="app-shell">
-      {/* 顶栏：品牌印章 + 名称 + 版本胶囊 + 右侧登录/皮肤（知薇式，移动优先） */}
+      {/* 顶栏：简化为小印章 + 名称 + 主题按钮；完整品牌区与登录条移到「算」页首屏 */}
       <header className="topbar">
         <div className="brand">
           <span className="seal" aria-hidden="true">法</span>
           <div className="brand-text">
             <strong>{PRODUCT_NAME}</strong>
-            <small>{ALL_CALCULATORS.length} 个专业计算工具 · V{WEB_VERSION}</small>
           </div>
         </div>
         <div className="topright">
-          {authChecked && (
-            <AuthBar
-              initialSignedIn={signedIn}
-              initialName={authName}
-              authError={authError}
-              onSignedInChange={setSignedIn}
-              syncStatus={syncStatus}
-              syncMessage={syncMessage}
-            />
-          )}
           <ThemeSwitcher />
         </div>
       </header>
@@ -280,6 +270,21 @@ export default function App() {
               + 7 大类折叠速算；首页取消后「算」就是唯一落地页 */}
           {(route === null || route === '__calc__') && (
             <>
+              <HomeHub
+                authSlot={authChecked ? (
+                  <AuthBar
+                    initialSignedIn={signedIn}
+                    initialName={authName}
+                    authError={authError}
+                    onSignedInChange={setSignedIn}
+                    syncStatus={syncStatus}
+                    syncMessage={syncMessage}
+                  />
+                ) : null}
+                onSelect={go}
+                onReport={() => go('__report__')}
+                reportCount={reportItems.length}
+              />
               <HomePage
                 onSelect={go}
                 onReport={() => go('__report__')}
