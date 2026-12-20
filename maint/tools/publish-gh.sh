@@ -20,7 +20,9 @@ set -uo pipefail
 REPO="${REPO:-asktai/legal-calculator}"
 WORK="$(cd "$(dirname "$0")/../.." && pwd)"
 PRODUCT='法律计算器大全'
-VER=$(grep -oP "VERSION = '\K[^']+" "$WORK/src/core/version.ts")
+# 行首锚定 export const VERSION：双版本号解耦后 WEB_VERSION 也含 "VERSION = "，
+# 不加 ^export 锚定会同时命中两行，VER 拼成 "1.18.1\n2.2.0"，tag / 资产名全错。
+VER=$(grep -oP "^export const VERSION = '\K[^']+" "$WORK/src/core/version.ts")
 DATE=$(grep -oP "RELEASE_DATE = '\K[^']+" "$WORK/src/core/version.ts" | tr -d '-')
 TAG="v$VER"
 # 技能标识真源：src/core/version.ts 的 SLUG（2026-12-03 起 legal-calculator-suite）
