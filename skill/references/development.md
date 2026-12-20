@@ -18,6 +18,7 @@ legal-calculator-suite/
 ├── LICENSE.md                 # 许可条款与免责声明（专有授权）
 ├── references/
 │   ├── DEV_SPEC.md            # 工程规格与开发纪律（按需加载）
+│   ├── web-ui.md              # 网页版功能模块与界面设计（按需加载）
 │   └── lawyer-fee-sources.md  # 律师费计算标准源头清单（21 省文号 · 效力状态 · 官方出处链接）
 ├── assets/                    # icon.png / icon-128.png / icon.svg / banner.png
 ├── lib/                       # 随包分发的计算内核（由源码打包生成，勿手改）

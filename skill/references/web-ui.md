@@ -1,0 +1,123 @@
+# 网页版：功能模块与界面设计
+
+> 面向维护者与想了解界面的人，按需加载；使用者只要用计算器，不必读本文件。
+> 网页版是技能内核之上的界面层：计算口径全部来自 `src/core/`（与技能包 `lib/` 同一份源码），
+> 界面只负责「填、看、导出、分享」。网页版版本号（`WEB_VERSION`）与技能内核版本号（`VERSION`）各自独立升版。
+
+---
+
+## 一、三套产物与入口
+
+| 产物 | 命令 | 输出 | 用途 |
+| --- | --- | --- | --- |
+| 主站（PC 完整站） | `npm run build` | `dist/` | 桌面浏览器主入口：侧栏 + 主内容区，功能最全 |
+| 随身版（手机竖屏） | `npm run build:mobile` | `dist-mobile/` | 手机入口（`mobile.html`）：底部四 tab，微信里转发打开 |
+| 单文件版 | `npm run build:single` | `dist-single/index.html` | 一个 HTML 自带 JS/CSS/数据，双击即用；随四件套的 `.html` 发布 |
+
+三套共用同一批组件与 `src/core/` 引擎；界面框架用 Preact 兼容层（`vite.config.ts` 的 alias），不是 React 直连。
+
+### 主站页面地图（`src/App.tsx`）
+
+| 路由 | 页面 | 内容 |
+| --- | --- | --- |
+| `__calc__` 算（默认） | `HomePage` + `DesktopCalc` | 顶部英雄区（品牌 + 案件标的额 + 报告入口）、关于、查一下、一键测算、7 大类可折叠计算器列表、汇报与导出入口、声明、下载（双码）、分享本技能、页尾 |
+| `__search__` 查 | `DesktopSearch` | 搜索 + 分类筛选的计算器索引，点开即算 |
+| `__teach__` 教程 | `DesktopTeach` | 五步入门、装法三步、微信内需切浏览器的提示 |
+| `__about__` 关于 | `DesktopAbout` | 声明、下载双码、分享本技能、双版本号与许可 |
+| `__report__` 报告 | `ReportBuilder` | 报告中心：多选、排序、标题/结论备注、实时预览、多格式导出 |
+| `<calcId>` 计算器 | `CalcPage` | 单算 / 多方案比对切换、动态表单、结果、法律依据折叠、加入报告、分享测算单 |
+
+固定层：左侧 `Sidebar`（品牌、搜索、四主入口 算/查/教程/关于、分类列表、报告入口带条数徽标、登录位）＋右侧边缘 `ThemeSwitcher` 四主题把手；toast 与分享/二维码弹层（`.share-toast`、`.share-modal`）。
+
+### 随身版页面地图（`src/components/MobileLanding.tsx`）
+
+| 底部 tab | 内容 |
+| --- | --- |
+| 算（默认） | 英雄区（标的额工具条、登录条、我的报告入口）→ 一键测算四套场景 → 7 大类折叠列表（一次只展开一个计算器：表单 / 结果 / 法律依据 / 分享条） |
+| 查 | 搜索 + 筛选索引，点开即算 |
+| 教程 | 五步入门、装法三步、微信内切浏览器提示 |
+| 关于 | 关于信息与声明、下载双码、分享本技能、版本与作者 |
+
+---
+
+## 二、功能模块清单
+
+| 模块 | 主要源码 | 职责与要点 |
+| --- | --- | --- |
+| 计算引擎 | `core/calculators/*`、`core/types.ts`、`core/format.ts`、`core/progressive.ts`、`core/dateUtils.ts` | 45 个计算器 / 7 大类（诉讼费用、利息与违约金、劳动争议、时效与期限、税务、差旅费用、法务成本）；纯函数、按字段定义动态出表单；网页 / CLI / 技能包共用 |
+| 案件标的额共用 | `components/AmountBar.tsx`、`isCaseAmount` 字段 | 顶部常驻工具条，填一次同步到全部带标的额字段的计算器；持久化键 `legal-calculator.shared-amount` |
+| 一键测算 | `components/QuickCalcCard.tsx`、`core/quickCalc.ts`、`core/costSheet.ts` | 四套场景模板（普通财产纠纷 / 劳动争议 / 交通事故 / 买卖合同·借贷）；标的额与管辖地必填；细项可手动改金额（键 `legal-calculator.line-overrides`，与独立计算器双向同步）；产出 A4 测算单（PNG）与可复制 MD，或一键加入报告 |
+| 独立计算器 | `components/CalcPage.tsx`、`CalcForm.tsx`、`ResultView.tsx` | 动态表单、必填校验、主参数红字加粗、快捷档位；结果先合计后明细；法律依据默认折叠（显示偏好键 `legal-calculator.show-basis`，与「是否写进报告」互不牵连）；加入报告 |
+| 多方案比对 | `core/compare.ts`、`CalcPage.tsx` 对比模式 | 同一计算器下并列多套方案：共用参数只填一次，方案可增删/复制；对比表标最低/最高，单列最大差额；可整组加入报告；带 `compare` 载荷的分享链接打开即还原并直接进比对模式 |
+| 报告中心 | `components/ReportBuilder.tsx`、`core/report.ts`、`core/reportFormats.ts`、`core/xlsxLite.ts` | 勾选项目、上下排序、可编辑报告标题与结论备注、实时预览；7 种导出（Markdown / Word `.doc` / Excel `.xlsx` / HTML / PDF（打印另存）/ 纯文本 / PNG 长图）可多选批量，导出后自动做结构校验 |
+| 分享测算单 | `components/ShareBar.tsx`、`core/share.ts`、`core/reportImage.ts` | 7 个出口：分享到微信、复制文本、分享图片、分享海报（竖版 canvas 带二维码）、发送链接、发送二维码、打印/PDF；落款统一为「网页版 V· 技能内核 V · 测算日期」＋免责声明；可选本机署名（键 `legal-calculator.share-signer`，不进链接） |
+| 分享本技能 | `components/SkillShare.tsx`、`core/skillPromo.ts` | 三处下载区下方各一个推广位；4 个出口：发微信（系统分享海报，不支持时下载海报 + 复制文案 + 弹二维码）、推广文案（卖点 + 三个链接）、推广海报（640 宽竖版 canvas，技能版/网页版双码）、二维码（技能版/网页版/随身版三码可切可下载） |
+| 登录与云同步 | `components/AuthBar.tsx`、`cloud/api.ts`、`cloud/client.ts`、`cloud/config.ts` | WorkBuddy 登录后报告按账号保存（数据库 RLS 隔离，前端不传 owner_id）；未登录照常计算，报告仅本次会话；主站/单文件与随身版走两套云环境（`VITE_CLOUD_VARIANT` 切换）；随身版本地另存键 `legal-calculator.mobile-report` |
+| 下载与二维码 | `assets/qrDataUrl.ts`、下载区、`SkillShare` | 网页版与技能包两枚原生二维码、主站/备用站链接、技能下载落地页；推广位物料由 `skillPromo.ts` 现拼 |
+| 四主题 | `components/ThemeSwitcher.tsx`、`index.css` | 墨绿（默认）/ 紫 / 红 / 灰金夜间；右侧边缘固定把手，选择写入 `lc-theme`，首屏内联脚本先还原防闪白 |
+
+### 分享链接的数据约定（`core/share.ts`）
+
+- 链接查询参数 `s` 只放**输入**（一键测算模板 id + 字段 / 计算器 id + 参数，可选 `compare`），不放结果；打开时用当前规则重算。
+- 载荷先序列化再 `deflate-raw` 压缩（`CompressionStream`）转 base64url，加 `z.` 前缀；压不短则退回明文；旧明文链接照常可读。
+- 入口渲染前 `initSharePayload()` 异步解压并读完即清地址栏参数，路由与参数由启动快照一次定好；无数据链接照常打开默认页。
+- 随身版没有多方案比对界面，带 `compare` 的链接按首个方案单算兜底。
+
+### 本地存储键一览
+
+| 键 | 存什么 |
+| --- | --- |
+| `lc-theme` | 主题（teal 不写 `data-theme`；violet / crimson / gold 写入） |
+| `legal-calculator.shared-amount` | 全站共用的案件标的额 |
+| `legal-calculator.line-overrides` | 一键测算细项手工金额（按计算器 id） |
+| `legal-calculator.show-basis` | 结果页是否显示法律依据（显示偏好） |
+| `legal-calculator.share-signer` | 分享署名（律所 / 团队 / 经办人） |
+| `legal-calculator.mobile-report` | 随身版报告清单 |
+
+---
+
+## 三、界面设计
+
+### 1. 布局与栅格
+
+- **主站**：左侧固定侧栏（`--sidebar-w: 288px`）＋右侧主内容；静态页用 `.pc-page` / `.pc-panel` 圆角卡片与 `.promo-*` 体系（关于 / 查一下 / 声明 / 下载 / 推广位同一套骨架）；右侧边缘固定主题把手；分享条、推广位等强调块用浅粉底 + 玫红细边（`--rose-*`），与主题主色不打架。
+- **随身版**：独立竖屏布局（不是主站简单缩窄）：单列纵向滚动 + 顶部 hero + 底部固定 `.ml-tabbar`（算/查/教程/关于）；卡片更大圆角、按钮更高，触控优先；样式在 `mobile.css` 按 `.ml-*` 覆盖（如分享按钮同样 4 列）。
+- **断点**：主站 1000px / 860px / 720px 三档，多列网格逐级折成单列；随身版为独立入口，不依赖主站断点。
+
+### 2. 视觉体系（四主题 CSS 变量）
+
+- **变量分层**：基底 8（`--bg` / `--surface` / `--border` / `--text*`）＋主色 6（`--primary` 底色 / `--primary-ink` 文字 / `--on-primary` 底上字 / `--primary-soft` 浅底）＋品牌 10（`--brand-1…3` 渐变、`--brand-light/deep/wash/unit/ink`）＋语义状态 11（danger / success / warn / rose-*），另加 `--gold`（报告中心金边）、圆角（12 / 8）、三档阴影。
+- **四主题**：
+  | 主题 | 键值 | 主色 | 备注 |
+  | --- | --- | --- | --- |
+  | 墨绿（默认） | `teal`（不写属性） | `#0f766e` | `:root` 默认值 |
+  | 紫 | `violet` | `#5b3df5` | 原设计值 |
+  | 红 | `crimson` | `#b42318` | 克制版：红只在实底块出现，渐变两端压深 |
+  | 灰金夜间 | `gold` | `#b8934f` | 暖深灰底 + 金；全部变量含语义色一起翻转，不靠纯黑 |
+- **柔红系** `--rose-bg/--rose-border/--rose-line/--rose-ink`：合计金额、分享条、推广位共用，暗色主题下同步翻转。
+- **字体**：系统栈（-apple-system / Segoe UI / PingFang SC / 微软雅黑 / 思源黑体），不引外部字体。
+
+### 3. 组件与交互约定
+
+- **表单**：由字段定义动态生成，新增计算器不改 UI；主参数红字加粗并跨计算器复用共享标的额；必填未填就地提示；快捷档位一键填常见金额；结果区先给合计、再列明细、最后法律依据（默认折叠）。
+- **分享条 / 推广位按钮**：数据驱动（`acts` 数组），4 列网格；增删出口只改数组；点击防重入（`disabled`），结果用底部居中 toast 提示（2.6–3 秒）。
+- **弹层**：`.share-modal` 居中卡片，点遮罩关闭、点卡片不冒泡；二维码弹层内可切换目标并下载。
+- **图片模板**：
+  - 通用结果卡 `resultCardHtml()`——900 宽内联样式 HTML，经 `composePng()`（iframe + SVG foreignObject → canvas，2 倍清晰度）出 PNG；
+  - A4 测算单 `costSheetHtml()`——一页 A4 版式，另出可复制 MD；
+  - 竖版分享海报 `composePosterPng()`、推广海报 `composePromoPng()`——640 宽 canvas 直绘（含二维码、落款与免责声明），不引图表库。
+- **文案口径**：中文口语短句、讲人话；免责声明与版本落款固定话术；落款一律写「网页版 V{WEB_VERSION} · 技能内核 V{VERSION}」。
+
+### 4. 体积与依赖门禁（`skill/scripts/check.ts`）
+
+- 单文件网页版 gzip 上限 **165 KB**（Node zlib 口径，含全部 JS/CSS/数据）；改大文件后先看门禁输出。
+- Preact 兼容层 alias 必须保留（防 React 直连把单文件体积拉回 130 KB 量级）；外部依赖白名单仅 `qrcode`、`xlsxLite` 等必需项，新增依赖须先量体积并同步改白名单。
+- 本轮起（网页版 1.20.0 / 内核 1.16.7）实测约 163.7 KB；海报与结果卡全部本机绘制，不加载远程图片或字体。
+
+---
+
+## 四、与技能内核的边界
+
+- `src/core/` 是计算与报告能力的真源；`skill/lib/*.mjs` 由 `skill/scripts/build-skill-bundles.mjs` 从源码打包，供 CLI 与技能包使用。
+- 技能包只带 `scripts/`、`lib/`、`references/`、`assets/`、`templates/` 与说明文档，**不含前端源码与组件**（`src/components/` 仅开发仓库有）。
+- 改网页界面只升 `WEB_VERSION` 并重建三产物；改 `src/core/` 中进包的模块或 `skill/` 内容要按规则升技能内核并重出四件套。
