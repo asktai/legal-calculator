@@ -3104,3 +3104,17 @@ select {
 }
 .sitenav-calc-chip:hover { border-color: var(--primary-line); background: var(--primary-soft); }
 .sitenav-foot { margin: 20px 0 0; font-size: 11.5px; line-height: 1.7; color: var(--text-3); }
+
+/* ── 网址导航：按场景筛选行（上排）＋ 分组数量与禁用态（下排，可叠加）── */
+.sitenav-scene-row,
+.sitenav-group-row { display: flex; align-items: flex-start; gap: 8px; margin-top: 10px; }
+.sitenav-group-row { margin-top: 8px; }
+.sitenav-chip-label {
+  flex: 0 0 auto; padding-top: 6px;
+  font-size: 11.5px; color: var(--text-3); white-space: nowrap;
+}
+.sitenav-chips { margin: 0; gap: 6px; flex: 1; min-width: 0; }
+.sitenav-chip-n { margin-left: 5px; font-size: 10.5px; font-weight: 500; color: var(--text-3); }
+.promo-chip.on .sitenav-chip-n { color: var(--primary-ink); }
+.promo-chip.off { opacity: .38; cursor: not-allowed; }
+.promo-chip.off:hover { border-color: var(--border-strong); }

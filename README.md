@@ -4,7 +4,7 @@
 
 本版重点补齐了诉讼中最易漏算的四项实际支出：**公告费、公证费、鉴定费、评估费**（并已在上一版覆盖 **保全保险费**）。这五项都不属于案件受理费，法院不代收代付，须由当事人直接支付给第三方机构，往往是诉讼中最大的现金流出。
 
-> **当前版本：v1.16.11**（2026-12-20，Stable）· 作者：胡皓 · **专有作品、非开源** · 版本常量单一来源：`src/core/version.ts`
+> **当前版本：v1.16.12**（2026-12-20，Stable）· 作者：胡皓 · **专有作品、非开源** · 版本常量单一来源：`src/core/version.ts`
 
 ![技能横幅](skill/assets/banner.png)
 
@@ -12,6 +12,7 @@
 
 | 版本 | 日期 | 状态 | 主要变更 |
 | --- | --- | --- | --- |
+| **v1.16.12** | 2026-12-20 | Stable | 网址导航新增按场景筛选（立案起诉/查法条与案例/开庭与举证/申请执行/查企业主体/算钱与算期限/调解与法援），与分组筛选并存可叠加；配套网页版 1.24.0 |
 | **v1.16.11** | 2026-12-20 | Stable | 新增「网址导航」页：6 组 24 个外部实用站点（逐条联网核验可访问），主站侧栏「导航」+ 随身版底栏第 6 tab；配套网页版 1.23.0 |
 | **v1.16.10** | 2026-12-20 | Stable | 「问 AI」统一改称「问AI」：侧栏、随身版底栏、悬浮入口、面板标题与说明文档同步 |
 | **v1.16.9** | 2026-12-20 | Stable | 分享模块强化：四规格主题分享图、独立二维码卡、A4 单页 PDF、一键打包、分享历史、分享范围选择；配套网页版 1.22.0 |
@@ -188,10 +189,10 @@ skill/
 
 | 文件 | 形态 | 传哪里 |
 | --- | --- | --- |
-| `法律计算器大全_v1.16.11_20261220_(legal-calculator-suite).skill` | 顶层 `legal-calculator-suite/`，`skill/` 全部内容（SKILL.md、CARD.md、VERSION.md、LICENSE.md、references/、assets/、scripts/、lib/），**真源完整 frontmatter** | **WorkBuddy 技能包 / 更新源**：解压即技能，自带 `lib/`；也是 `version.ts --watch / --upgrade` 的输入 |
-| `法律计算器大全_v1.16.11_20261220_(legal-calculator-suite).zip` | **扁平**：`SKILL.md` 在包根；frontmatter 为 `name: legal-calculator-suite` / `display_name`（顶层，WorkBuddy 面板读它）/ `description` / `version` / `license` / `metadata{display_name, display_description, version, author, icon}`（豆包、千问读这里，与顶层同值） | **通用安装包（只传这一个）**：WorkBuddy 显示中文、千问显示英文，豆包与千问均已实测可装 |
-| `法律计算器大全_v1.16.11_20261220_(legal-calculator-suite).html` | **单文件网页版**（JS/CSS/xlsx 全内联，约 800 KB） | **双击即用**：无需安装、无需部署，45 个计算器与报告导出全可用 |
-| `法律计算器大全_v1.16.11_20261220_(legal-calculator-suite)-src.zip` | 完整工程（`src/`、`skill/`、`dist/` 静态站点、`examples/`、配置与锁文件） | 源码交付 / 归档：`npm install` 后可跑网页与 CLI；**解压约 7 MiB，勿传技能库** |
+| `法律计算器大全_v1.16.12_20261220_(legal-calculator-suite).skill` | 顶层 `legal-calculator-suite/`，`skill/` 全部内容（SKILL.md、CARD.md、VERSION.md、LICENSE.md、references/、assets/、scripts/、lib/），**真源完整 frontmatter** | **WorkBuddy 技能包 / 更新源**：解压即技能，自带 `lib/`；也是 `version.ts --watch / --upgrade` 的输入 |
+| `法律计算器大全_v1.16.12_20261220_(legal-calculator-suite).zip` | **扁平**：`SKILL.md` 在包根；frontmatter 为 `name: legal-calculator-suite` / `display_name`（顶层，WorkBuddy 面板读它）/ `description` / `version` / `license` / `metadata{display_name, display_description, version, author, icon}`（豆包、千问读这里，与顶层同值） | **通用安装包（只传这一个）**：WorkBuddy 显示中文、千问显示英文，豆包与千问均已实测可装 |
+| `法律计算器大全_v1.16.12_20261220_(legal-calculator-suite).html` | **单文件网页版**（JS/CSS/xlsx 全内联，约 800 KB） | **双击即用**：无需安装、无需部署，45 个计算器与报告导出全可用 |
+| `法律计算器大全_v1.16.12_20261220_(legal-calculator-suite)-src.zip` | 完整工程（`src/`、`skill/`、`dist/` 静态站点、`examples/`、配置与锁文件） | 源码交付 / 归档：`npm install` 后可跑网页与 CLI；**解压约 7 MiB，勿传技能库** |
 | `SHA256SUMS.txt` | 各包的 SHA-256 校验和 | 完整性核对 |
 | `archive/` | **历史版本**（上一版及更早，产品名为「法务计算器大全」） | 存档留查，**不作分发**；包名与内容保持当时原样，不随改名追溯修改 |
 
@@ -284,7 +285,7 @@ maint/tools/publish-gh.sh --apply
 # 校验完整性（在 release/ 内执行——清单里是纯文件名）
 cd release && sha256sum -c SHA256SUMS.txt && cd ..
 # 识别更新源（版本相同则继续比内容指纹）
-cd skill && npx tsx scripts/version.ts --check "../release/法律计算器大全_v1.16.11_20261220_(legal-calculator-suite).skill"
+cd skill && npx tsx scripts/version.ts --check "../release/法律计算器大全_v1.16.12_20261220_(legal-calculator-suite).skill"
 
 # 技能安装：解压 .skill 包，把内层目录拷到 ~/.codebuddy/skills/legal-calculator-suite
 # 升级演练与执行
@@ -296,7 +297,7 @@ npx tsx skill/scripts/check.ts --bump     # 改了代码却没升版本号 → �
 ```
 
 > **为什么必须升版本号**：`升包` 判断新旧只看版本号。内容改了而版本号没动，
-> 比对两侧都是 v1.16.11，会判「已是最新」把安装跳过——改动发不出去、也不报错。
+> 比对两侧都是 v1.16.12，会判「已是最新」把安装跳过——改动发不出去、也不报错。
 > 现在版本号相同时会**继续比内容指纹**：不同则返回退出码 4 并列出差异文件，
 > 明确告诉你「版本号没迭代」，而不是含糊地报最新。
 
@@ -323,7 +324,7 @@ npx tsx skill/scripts/check.ts --bump     # 改了代码却没升版本号 → �
 
 ## 版本与授权
 
-**当前 v1.16.11**（2026-12-20，Stable）｜ 作者：胡皓 ｜ **专有作品、非开源；个人自用授权，商业使用须事先取得作者书面授权**
+**当前 v1.16.12**（2026-12-20，Stable）｜ 作者：胡皓 ｜ **专有作品、非开源；个人自用授权，商业使用须事先取得作者书面授权**
 
 - 完整版本沿革见 [`skill/VERSION.md`](skill/VERSION.md)；许可条款与免责声明全文见 [`skill/LICENSE.md`](skill/LICENSE.md)。
 - 版本身份证与更新检测（**零联网**，更新源由使用者自己给，只提示不自动升级）：

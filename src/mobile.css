@@ -848,3 +848,10 @@ body {
 .ml-nav .sitenav-grid { grid-template-columns: 1fr; }
 .ml-nav .sitenav-card { padding: 11px 12px; }
 .ml-nav .sitenav-foot { margin-top: 16px; }
+
+/* 网址导航：场景/分组两排筛选（随身版收紧） */
+.ml-nav .sitenav-scene-row,
+.ml-nav .sitenav-group-row { gap: 6px; margin-top: 8px; }
+.ml-nav .sitenav-chip-label { padding-top: 5px; font-size: 11px; }
+.ml-nav .sitenav-chips { margin: 0; gap: 6px; }
+.ml-nav .sitenav-chip-n { margin-left: 4px; font-size: 10px; }

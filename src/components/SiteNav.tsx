@@ -1,11 +1,11 @@
 /**
  * 网址导航 —— 主站独立「导航」页与随身版「导航」tab 共用。
- * 6 组 24 个外部实用站点：搜索 + 分组筛选；每组可挂「本站直达」计算器。
+ * 6 组 24 个外部实用站点：搜索 + 按场景筛选（上排）+ 按分组筛选（下排，可叠加）。
  * 外链一律新窗口打开（noopener noreferrer），不经过站内跳转、不做埋点。
  */
 import { useMemo, useState } from 'react';
-import { SITE_NAV, NAV_VERIFIED_AT, NAV_LINK_COUNT } from '../core/siteNav';
-import type { NavTag } from '../core/siteNav';
+import { SITE_NAV, NAV_SCENES, NAV_VERIFIED_AT, NAV_LINK_COUNT } from '../core/siteNav';
+import type { NavTag, NavScene } from '../core/siteNav';
 import { getCalculator } from '../core/calculators';
 
 interface Props {
@@ -31,28 +31,67 @@ function hostOf(url: string): string {
 
 export function SiteNav({ variant = 'desktop', onGoCalc }: Props) {
   const [query, setQuery] = useState('');
+  const [scene, setScene] = useState<'all' | NavScene>('all');
   const [gid, setGid] = useState('all');
+
+  // 每个场景命中条数（场景 chip 上显示）
+  const sceneCount = useMemo(() => {
+    const m: Record<string, number> = {};
+    for (const s of NAV_SCENES) {
+      m[s.id] = SITE_NAV.reduce(
+        (n, g) => n + g.links.filter((l) => l.scenes.includes(s.id)).length,
+        0,
+      );
+    }
+    return m;
+  }, []);
+
+  // 每个分组在当前场景下的条数（用于分组 chip 数量与禁用态）
+  const groupBase = useMemo(
+    () =>
+      SITE_NAV.map((g) => ({
+        g,
+        links: scene === 'all' ? g.links : g.links.filter((l) => l.scenes.includes(scene)),
+      })),
+    [scene],
+  );
+  const groupCount = useMemo(() => {
+    const m: Record<string, number> = {};
+    for (const { g, links } of groupBase) m[g.id] = links.length;
+    return m;
+  }, [groupBase]);
+
+  // 切场景时：已选分组在该场景下为空则回到「全部分组」，避免落到空结果
+  const pickScene = (next: 'all' | NavScene) => {
+    setScene(next);
+    if (gid !== 'all' && next !== 'all') {
+      const g = SITE_NAV.find((x) => x.id === gid);
+      if (!g || !g.links.some((l) => l.scenes.includes(next))) setGid('all');
+    }
+  };
 
   const groups = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return SITE_NAV
-      .filter((g) => gid === 'all' || g.id === gid)
-      .map((g) => ({
+    return groupBase
+      .filter(({ g }) => gid === 'all' || g.id === gid)
+      .map(({ g, links }) => ({
         ...g,
         links: q
-          ? g.links.filter((l) =>
+          ? links.filter((l) =>
               `${l.name} ${l.desc} ${l.url} ${g.title} ${g.sub}`.toLowerCase().includes(q),
             )
-          : g.links,
+          : links,
       }))
       .filter((g) => g.links.length > 0);
-  }, [query, gid]);
+  }, [groupBase, query, gid]);
+
+  const sceneLabel = scene === 'all' ? '' : NAV_SCENES.find((s) => s.id === scene)?.label ?? '';
 
   return (
     <div className={`pc-page sitenav-page sitenav-${variant}`}>
       <div className="pc-page-head">
         <h2>网址导航</h2>
-        <span>{NAV_LINK_COUNT} 个常用法律与计算站点 · 按场景分组 · 外链新窗口打开</span>
+        <span>{NAV_LINK_COUNT} 个常用法律与计算站点 · 按场景筛选 · 外链新窗口打开</span>
       </div>
       <div className="pc-panel">
         <div className="promo-search">
@@ -65,28 +104,70 @@ export function SiteNav({ variant = 'desktop', onGoCalc }: Props) {
             aria-label="搜索导航站点"
           />
         </div>
-        <div className="promo-chips">
-          <button
-            type="button"
-            className={`promo-chip${gid === 'all' ? ' on' : ''}`}
-            onClick={() => setGid('all')}
-          >
-            全部
-          </button>
-          {SITE_NAV.map((g) => (
+
+        {/* 上排：按办事场景（跨分组） */}
+        <div className="sitenav-scene-row">
+          <span className="sitenav-chip-label">按场景</span>
+          <div className="promo-chips sitenav-chips">
             <button
-              key={g.id}
               type="button"
-              className={`promo-chip${gid === g.id ? ' on' : ''}`}
-              onClick={() => setGid(g.id)}
+              className={`promo-chip${scene === 'all' ? ' on' : ''}`}
+              onClick={() => pickScene('all')}
             >
-              {g.title}
+              全部场景
             </button>
-          ))}
+            {NAV_SCENES.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                className={`promo-chip${scene === s.id ? ' on' : ''}`}
+                onClick={() => pickScene(s.id)}
+                title={`只看「${s.label}」相关站点`}
+              >
+                {s.label}
+                <span className="sitenav-chip-n">{sceneCount[s.id]}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* 下排：按资源分组（在所选场景内收窄） */}
+        <div className="sitenav-group-row">
+          <span className="sitenav-chip-label">按分组</span>
+          <div className="promo-chips sitenav-chips">
+            <button
+              type="button"
+              className={`promo-chip${gid === 'all' ? ' on' : ''}`}
+              onClick={() => setGid('all')}
+            >
+             全部分组
+              <span className="sitenav-chip-n">
+                {scene === 'all' ? NAV_LINK_COUNT : groupBase.reduce((n, x) => n + x.links.length, 0)}
+              </span>
+            </button>
+            {SITE_NAV.map((g) => {
+              const n = groupCount[g.id] ?? 0;
+              return (
+                <button
+                  key={g.id}
+                  type="button"
+                  className={`promo-chip${gid === g.id ? ' on' : ''}${n === 0 ? ' off' : ''}`}
+                  disabled={n === 0}
+                  onClick={() => setGid(g.id)}
+                >
+                  {g.title}
+                  <span className="sitenav-chip-n">{n}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {groups.length === 0 && (
-          <p className="promo-empty">没找到对应站点，换个关键词试试（如「文书」「LPR」「计算器」）。</p>
+          <p className="promo-empty">
+            {sceneLabel ? `「${sceneLabel}」场景下没找到对应站点，` : '没找到对应站点，'}
+            换个关键词、分组或场景试试。
+          </p>
         )}
 
         {groups.map((g) => (
