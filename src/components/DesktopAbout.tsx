@@ -5,6 +5,7 @@
 import { ALL_CALCULATORS } from '../core/calculators';
 import { PRODUCT_NAME, VERSION, WEB_VERSION, AUTHOR, LICENSE } from '../core/version';
 import { QR_TOOL_SITE, QR_SKILL_DOWNLOAD } from '../assets/qrDataUrl';
+import { SkillShare } from './SkillShare';
 
 const TOOL_SITE = 'https://legal-calculator-suite.app.workbuddy.host/?sharecode=H7T3ASDJM6';
 const SKILL_SITE = 'https://legal-calc-skill.app.workbuddy.host/?sharecode=QMU2663FUP';
@@ -61,6 +62,8 @@ export function DesktopAbout() {
             </div>
           </div>
         </div>
+
+        <SkillShare />
 
         <div className="promo-foot">
           {PRODUCT_NAME} · 网页版 V{WEB_VERSION} 基于 技能内核 V{VERSION} · 网页版版本号与技能版版本号各自独立

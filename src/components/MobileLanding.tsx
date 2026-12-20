@@ -26,6 +26,7 @@ import { takeSharePayload, bootAmount } from '../core/share';
 import type { SharePayload, ShareView } from '../core/share';
 import { money } from '../core/format';
 import { ShareBar } from '../components/ShareBar';
+import { SkillShare } from '../components/SkillShare';
 import { loadLineOverrides, saveLineOverrides, withOverride, isManualOnly, validOverride, type LineOverrides } from '../core/lineOverrides';
 
 const TOOL_SITE = 'https://legal-calculator-suite.app.workbuddy.host/?sharecode=H7T3ASDJM6';
@@ -698,6 +699,7 @@ export function MobileLanding() {
             </div>
           </div>
         </div>
+        <SkillShare />
         <p className="ml-disclaimer">作者：爱写程序的律师 · 法律计算器大全 · V{WEB_VERSION}</p>
       </section>
       )}

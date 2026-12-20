@@ -3,6 +3,7 @@ import { CATEGORIES, ALL_CALCULATORS, getByCategory, REPORT_CENTER_ACCENT, searc
 import { PRODUCT_NAME, VERSION, WEB_VERSION, AUTHOR, LICENSE } from '../core/version';
 import { QR_TOOL_SITE, QR_SKILL_DOWNLOAD } from '../assets/qrDataUrl';
 import { AmountBar } from './AmountBar';
+import { SkillShare } from './SkillShare';
 import { QuickCalcCard } from './QuickCalcCard';
 import type { ReportItem } from '../core/report';
 import type { SharePayload } from '../core/share';
@@ -274,6 +275,7 @@ export function HomePage({ onSelect, onReport, reportCount, caseAmount, onCaseAm
             </div>
           </div>
         </div>
+        <SkillShare />
       </div>
 
       {/* ── 页尾（并入算页时由外层统一放在页末，showFoot=false 不渲染） ── */}
