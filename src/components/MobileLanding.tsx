@@ -124,7 +124,7 @@ export function MobileLanding() {
   // ── 推广区「查一下」：搜索 + 分类筛选 ──
   const [promoQuery, setPromoQuery] = useState('');
   const [promoCat, setPromoCat] = useState('全部');
-  // ── 底部 tab（算 / 查 / 问 AI / 教程 / 关于；首页已并入「算」） ──
+  // ── 底部 tab（算 / 查 / 问AI / 教程 / 关于；首页已并入「算」） ──
   const [activeTab, setActiveTab] = useState<'calc' | 'search' | 'ai' | 'teach' | 'about'>('calc');
 
   useEffect(() => {
@@ -289,7 +289,7 @@ export function MobileLanding() {
     setShowBasis(false); // 切换计算器时同样默认折叠依据，与初始值一致
   };
 
-  /** 问 AI 计划卡片 → 展开对应计算器并预填：必填齐全直接出结果，缺项只填表单等用户补 */
+  /** 问AI 计划卡片 → 展开对应计算器并预填：必填齐全直接出结果，缺项只填表单等用户补 */
   const goCalcFromAi = (calcId: string, values: CalcValues, run: boolean) => {
     const def = getCalculator(calcId);
     if (!def) return;
@@ -735,11 +735,11 @@ export function MobileLanding() {
       </section>
       )}
 
-      {/* 右下角悬浮入口：任何 tab 一键进问 AI（已在问 AI 页不显示） */}
+      {/* 右下角悬浮入口：任何 tab 一键进问AI（已在问AI 页不显示） */}
       {activeTab !== 'ai' && (
-        <button className="ai-fab ai-fab-ml" onClick={() => setActiveTab('ai')} aria-label="问 AI">
+        <button className="ai-fab ai-fab-ml" onClick={() => setActiveTab('ai')} aria-label="问AI">
           <span className="ai-fab-ico">✦</span>
-          <span>问 AI</span>
+          <span>问AI</span>
         </button>
       )}
 
@@ -751,7 +751,7 @@ export function MobileLanding() {
           <span className="g">⌕</span><span>查</span>
         </button>
         <button className={`ml-tab ml-tab-ai${activeTab === 'ai' ? ' on' : ''}`} onClick={() => setActiveTab('ai')}>
-          <span className="g">✦</span><span>问 AI</span>
+          <span className="g">✦</span><span>问AI</span>
         </button>
         <button className={`ml-tab${activeTab === 'teach' ? ' on' : ''}`} onClick={() => setActiveTab('teach')}>
           <span className="g">✎</span><span>教程</span>

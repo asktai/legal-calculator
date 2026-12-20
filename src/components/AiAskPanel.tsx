@@ -1,5 +1,5 @@
 /**
- * 「问 AI」对话面板 —— 主站（独立页 + 抽屉）、随身版（tab 页）共用同一个组件。
+ * 「问AI」对话面板 —— 主站（独立页 + 抽屉）、随身版（tab 页）共用同一个组件。
  *
  * 状态自己管（消息、输入、流式、额度），父组件只管两件事：
  * - onGoCalc：拿计划卡片里的 calcId + 校验过的参数，跳到计算器并预填；
@@ -283,7 +283,7 @@ export function AiAskPanel({ onGoCalc, onClose, variant = 'page' }: Props) {
     <div className={`ai-panel ai-panel-${variant}`}>
       <div className="ai-head">
         <div className="ai-head-t">
-          <b>问 AI</b>
+          <b>问AI</b>
           <span>说一句话，帮你选计算器、填参数</span>
         </div>
         <div className="ai-head-act">

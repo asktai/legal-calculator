@@ -21,14 +21,14 @@
 | 路由 | 页面 | 内容 |
 | --- | --- | --- |
 | `__calc__` 算（默认） | `HomePage` + `DesktopCalc` | 顶部英雄区（品牌 + 案件标的额 + 报告入口）、关于、查一下、一键测算、7 大类可折叠计算器列表、汇报与导出入口、声明、下载（双码）、分享本技能、页尾 |
-| `__ai__` 问 AI | `AiAskPanel`（独立页） | 大白话提问 → 流式回答 + 计划卡片（选计算器、预填校验过的参数）；免费通道每日 3 次，用完/不可用时提示并可展开「我的 API」配置自己的 OpenAI 兼容接口 |
+| `__ai__` 问AI | `AiAskPanel`（独立页） | 大白话提问 → 流式回答 + 计划卡片（选计算器、预填校验过的参数）；免费通道每日 3 次，用完/不可用时提示并可展开「我的 API」配置自己的 OpenAI 兼容接口 |
 | `__search__` 查 | `DesktopSearch` | 搜索 + 分类筛选的计算器索引，点开即算 |
 | `__teach__` 教程 | `DesktopTeach` | 五步入门、装法三步、微信内需切浏览器的提示 |
 | `__about__` 关于 | `DesktopAbout` | 声明、下载双码、分享本技能、双版本号与许可 |
 | `__report__` 报告 | `ReportBuilder` | 报告中心：多选、排序、标题/结论备注、实时预览、多格式导出 |
 | `<calcId>` 计算器 | `CalcPage` | 单算 / 多方案比对切换、动态表单、结果、法律依据折叠、加入报告、分享测算单 |
 
-固定层：左侧 `Sidebar`（品牌、搜索、主入口 算/问 AI/查/教程/关于、分类列表、报告入口带条数徽标、登录位）＋右侧边缘 `ThemeSwitcher` 四主题把手＋右下角「✦ 问 AI」悬浮按钮（任何页可唤起右侧抽屉，与独立页共用同一面板实例与会话）；toast 与分享/二维码弹层（`.share-toast`、`.share-modal`）。
+固定层：左侧 `Sidebar`（品牌、搜索、主入口 算/问AI/查/教程/关于、分类列表、报告入口带条数徽标、登录位）＋右侧边缘 `ThemeSwitcher` 四主题把手＋右下角「✦ 问AI」悬浮按钮（任何页可唤起右侧抽屉，与独立页共用同一面板实例与会话）；toast 与分享/二维码弹层（`.share-toast`、`.share-modal`）。
 
 ### 随身版页面地图（`src/components/MobileLanding.tsx`）
 
@@ -36,7 +36,7 @@
 | --- | --- |
 | 算（默认） | 英雄区（标的额工具条、登录条、我的报告入口）→ 一键测算四套场景 → 7 大类折叠列表（一次只展开一个计算器：表单 / 结果 / 法律依据 / 分享条） |
 | 查 | 搜索 + 筛选索引，点开即算 |
-| 问 AI | `AiAskPanel`（占满底栏以上区域）；计划卡片跳转 → 切回「算」并展开对应计算器、预填参数（必填齐全直接出结果）；其他 tab 右下角有「✦ 问 AI」悬浮入口 |
+| 问AI | `AiAskPanel`（占满底栏以上区域）；计划卡片跳转 → 切回「算」并展开对应计算器、预填参数（必填齐全直接出结果）；其他 tab 右下角有「✦ 问AI」悬浮入口 |
 | 教程 | 五步入门、装法三步、微信内切浏览器提示 |
 | 关于 | 关于信息与声明、下载双码、分享本技能、版本与作者 |
 
@@ -54,7 +54,7 @@
 | 报告中心 | `components/ReportBuilder.tsx`、`core/report.ts`、`core/reportFormats.ts`、`core/xlsxLite.ts` | 勾选项目、上下排序、可编辑报告标题与结论备注、实时预览；7 种导出（Markdown / Word `.doc` / Excel `.xlsx` / HTML / PDF（打印另存）/ 纯文本 / PNG 长图）可多选批量，导出后自动做结构校验 |
 | 分享测算单 | `components/ShareBar.tsx`、`components/ShareModals.tsx`、`core/share.ts`、`core/shareKit.ts` | 学知薇分享模块：一键打包（系统分享图＋文案＋链接，不支持时复制文案并下载图）、复制文本、分享图（四规格：方图 1:1 / 竖图 3:4 / 长图 9:16 / A4 单，随当前主题配色，可下载 PNG 或 A4 PDF）、下载 PDF（自写单页真 PDF）、发送链接（压缩链接）、二维码卡（独立一码一卡带标题/域名/落款，纯白底黑码、静区 ≥4 模块）、打印 A4；落款统一「网页版 V· 技能内核 V · 测算日期 ·（署名）」＋免责声明；可选本机署名（键 `legal-calculator.share-signer`，不进链接）；右上「记录」看本机分享历史（最多 12 条，可复制链接/删/清空） |
 | 分享本技能 | `components/SkillShare.tsx`、`core/skillPromo.ts` | 三处下载区下方各一个推广位；先选分享范围（技能版 / 网页版 / 随身版，链接、二维码、分享图、文案排序跟着变）；4 个出口：一键打包、推广文案（卖点 + 三个链接，主推项排第一）、推广图（四规格分享图 + A4 PDF）、二维码卡（当前范围）；右上「记录」看本机分享历史 |
-| 问 AI | `components/AiAskPanel.tsx`、`core/aiAsk.ts`、`cloud/client.ts`（`cloud.llm`） | 大白话提问 → 选计算器、抽参数、答法律计算问题。免费通道走应用云服务大模型（匿名可用，本机每日限 3 次，防刷计入 `legal-calculator.ai-quota`）；用完、账号额度受限或校验不通过时，就地提示并展开「我的 API」配置面板（Base URL / API Key / 模型名，OpenAI 兼容，存本机 `legal-calculator.ai-api`，不占免费次数）；模型输出按字段表白名单校验，精确数字只由计算器引擎算；会话存 sessionStorage（键 `legal-calculator.ai-chat`） |
+| 问AI | `components/AiAskPanel.tsx`、`core/aiAsk.ts`、`cloud/client.ts`（`cloud.llm`） | 大白话提问 → 选计算器、抽参数、答法律计算问题。免费通道走应用云服务大模型（匿名可用，本机每日限 3 次，防刷计入 `legal-calculator.ai-quota`）；用完、账号额度受限或校验不通过时，就地提示并展开「我的 API」配置面板（Base URL / API Key / 模型名，OpenAI 兼容，存本机 `legal-calculator.ai-api`，不占免费次数）；模型输出按字段表白名单校验，精确数字只由计算器引擎算；会话存 sessionStorage（键 `legal-calculator.ai-chat`） |
 | 登录与云同步 | `components/AuthBar.tsx`、`cloud/api.ts`、`cloud/client.ts`、`cloud/config.ts` | WorkBuddy 登录后报告按账号保存（数据库 RLS 隔离，前端不传 owner_id）；未登录照常计算，报告仅本次会话；主站/单文件与随身版走两套云环境（`VITE_CLOUD_VARIANT` 切换）；随身版本地另存键 `legal-calculator.mobile-report` |
 | 下载与二维码 | `assets/qrDataUrl.ts`、下载区、`SkillShare` | 网页版与技能包两枚原生二维码、主站/备用站链接、技能下载落地页；推广位物料由 `skillPromo.ts` 现拼 |
 | 四主题 | `components/ThemeSwitcher.tsx`、`index.css` | 墨绿（默认）/ 紫 / 红 / 灰金夜间；右侧边缘固定把手，选择写入 `lc-theme`，首屏内联脚本先还原防闪白 |
@@ -76,9 +76,9 @@
 | `legal-calculator.show-basis` | 结果页是否显示法律依据（显示偏好） |
 | `legal-calculator.share-signer` | 分享署名（律所 / 团队 / 经办人） |
 | `legal-calculator.share-history` | 本机分享历史（最多 12 条：时间 / 方式 / 主题 / 链接） |
-| `legal-calculator.ai-quota` | 问 AI 免费通道当日已用次数（跨日自动清零） |
+| `legal-calculator.ai-quota` | 问AI 免费通道当日已用次数（跨日自动清零） |
 | `legal-calculator.ai-api` | 用户自己的 API 配置（接口地址 / API Key / 模型名；只存本机，不上传） |
-| `legal-calculator.ai-chat`（sessionStorage） | 问 AI 本次会话对话记录（关标签页即清） |
+| `legal-calculator.ai-chat`（sessionStorage） | 问AI 本次会话对话记录（关标签页即清） |
 | `legal-calculator.mobile-report` | 随身版报告清单 |
 
 ---
@@ -109,7 +109,7 @@
 - **表单**：由字段定义动态生成，新增计算器不改 UI；主参数红字加粗并跨计算器复用共享标的额；必填未填就地提示；快捷档位一键填常见金额；结果区先给合计、再列明细、最后法律依据（默认折叠）。
 - **分享条 / 推广位按钮**：数据驱动（`acts` 数组），4 列网格；增删出口只改数组；点击防重入（`disabled`），结果用底部居中 toast 提示（2.6–3 秒）。
 - **分享弹层**：`.share-modal` 居中卡片（`.share-modal-wide` 470 宽、可滚动），点遮罩关闭、点卡片不冒泡；分享图弹层切规格即时重画，二维码卡弹层直出卡面图，历史弹层列最近 12 条。
-- **问 AI 对话面板**：独立页、抽屉、随身版 tab 共用 `AiAskPanel`；流式逐字渲染，可随时「停止」；计划卡片显示已填参数与缺口，一键跳计算器预填（必填齐全直接出结果）；头部「我的 API」展开配置面板，免费次数用完时底部黄条也带「配置我的 API」直达；不改主题变量、不引外部 UI 库。
+- **问AI 对话面板**：独立页、抽屉、随身版 tab 共用 `AiAskPanel`；流式逐字渲染，可随时「停止」；计划卡片显示已填参数与缺口，一键跳计算器预填（必填齐全直接出结果）；头部「我的 API」展开配置面板，免费次数用完时底部黄条也带「配置我的 API」直达；不改主题变量、不引外部 UI 库。
 - **图片模板**：
   - 通用结果卡 `resultCardHtml()`——900 宽内联样式 HTML，经 `composePng()`（iframe + SVG foreignObject → canvas，2 倍清晰度）出 PNG；
   - A4 测算单 `costSheetHtml()`——一页 A4 版式，另出可复制 MD；
@@ -118,9 +118,9 @@
 
 ### 4. 体积与依赖门禁（`skill/scripts/check.ts`）
 
-- 单文件网页版 gzip 上限 **185 KB**（Node zlib 口径，含全部 JS/CSS/数据）；改大文件后先看门禁输出。沿革：1.16.6 放宽 160→165；1.16.8 新增「问 AI」后实测 173.4 KB，放宽 165→175；1.16.9 分享强化（四规格分享图/二维码卡/PDF/历史，删除旧海报与结果卡 HTML 出图）实测 173.3 KB，经用户确认放宽 175→185 留余量。
+- 单文件网页版 gzip 上限 **185 KB**（Node zlib 口径，含全部 JS/CSS/数据）；改大文件后先看门禁输出。沿革：1.16.6 放宽 160→165；1.16.8 新增「问AI」后实测 173.4 KB，放宽 165→175；1.16.9 分享强化（四规格分享图/二维码卡/PDF/历史，删除旧海报与结果卡 HTML 出图）实测 173.3 KB，经用户确认放宽 175→185 留余量。
 - Preact 兼容层 alias 必须保留（防 React 直连把单文件体积拉回 130 KB 量级）；外部依赖白名单仅 `qrcode`、`xlsxLite` 等必需项，新增依赖须先量体积并同步改白名单。
-- 分享图、二维码卡、PDF、海报全部本机绘制，不加载远程图片或字体；问 AI 的免费通道走云 SDK，自配 API 由浏览器直接 `fetch` 用户填的服务商（不新增依赖）。
+- 分享图、二维码卡、PDF、海报全部本机绘制，不加载远程图片或字体；问AI 的免费通道走云 SDK，自配 API 由浏览器直接 `fetch` 用户填的服务商（不新增依赖）。
 
 ---
 

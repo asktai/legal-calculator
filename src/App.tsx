@@ -39,7 +39,7 @@ function loadSharedAmount(): number | null {
   }
 }
 
-/** 路由：'__calc__' = 算（含原首页全部内容），'__report__' = 报告中心，'__ai__' = 问 AI，'__search__/__teach__/__about__' = 三页，其余为计算器 id */
+/** 路由：'__calc__' = 算（含原首页全部内容），'__report__' = 报告中心，'__ai__' = 问AI，'__search__/__teach__/__about__' = 三页，其余为计算器 id */
 const RESERVED_ROUTES = new Set(['__report__', '__calc__', '__ai__', '__search__', '__teach__', '__about__']);
 
 /** AI 计划卡片跳转过来的预填：values 已合并默认值；run=必填齐全直接出结果；seq 让同页重复跳转也能生效 */
@@ -63,9 +63,9 @@ export default function App() {
   );
   /** 细项手工金额：一键面板与各独立计算器双向同步的单一真源 */
   const [lineOverrides, setLineOverrides] = useState<LineOverrides>(loadLineOverrides);
-  /** 问 AI：抽屉开关（独立「问 AI」页用 route='__ai__'，不占这个状态） */
+  /** 问AI：抽屉开关（独立「问AI」页用 route='__ai__'，不占这个状态） */
   const [aiOpen, setAiOpen] = useState(false);
-  /** 问 AI 计划卡片跳转计算器的预填参数 */
+  /** 问AI 计划卡片跳转计算器的预填参数 */
   const [aiPrefill, setAiPrefill] = useState<AiPrefill | null>(null);
   const aiSeq = useRef(0);
 
@@ -333,7 +333,7 @@ export default function App() {
             />
           )}
 
-          {/* 问 AI：独立页（route='__ai__'）或抽屉（aiOpen）共用同一个面板实例，切来切去会话不丢 */}
+          {/* 问AI：独立页（route='__ai__'）或抽屉（aiOpen）共用同一个面板实例，切来切去会话不丢 */}
           {(route === '__ai__' || aiOpen) &&
             (aiOpen ? (
               <div className="ai-drawer-mask" onClick={() => setAiOpen(false)}>
@@ -349,11 +349,11 @@ export default function App() {
         </div>
       </main>
 
-      {/* 右下角悬浮入口：任何页面一键唤起问 AI（已在问 AI 页时不显示） */}
+      {/* 右下角悬浮入口：任何页面一键唤起问AI（已在问AI 页时不显示） */}
       {route !== '__ai__' && (
-        <button className="ai-fab" onClick={() => setAiOpen(true)} aria-label="问 AI">
+        <button className="ai-fab" onClick={() => setAiOpen(true)} aria-label="问AI">
           <span className="ai-fab-ico">✦</span>
-          <span>问 AI</span>
+          <span>问AI</span>
         </button>
       )}
 
