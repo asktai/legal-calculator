@@ -709,7 +709,7 @@ body {
   height: calc(var(--ml-tab-h) + env(safe-area-inset-bottom, 0px));
   padding-bottom: env(safe-area-inset-bottom, 0px);
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   max-width: 520px;
   margin: 0 auto;
   background: var(--ml-surface);
@@ -812,4 +812,18 @@ body {
   background: var(--ml-surface-2, #f1f5f9);
   border-radius: 4px; padding: 1px 5px;
   font-size: 11.5px;
+}
+
+/* ── 问 AI（随身版）：面板占满可视区（底栏之上）；悬浮按钮停在底栏上方 ── */
+.ml-ai { padding: 10px 10px 0; }
+.ml-ai .ai-panel-page {
+  height: calc(100vh - var(--ml-tab-h, 58px) - env(safe-area-inset-bottom, 0px) - 18px);
+  min-height: 380px;
+  border-radius: 14px;
+}
+.ai-fab.ai-fab-ml {
+  right: 14px;
+  bottom: calc(var(--ml-tab-h, 58px) + env(safe-area-inset-bottom, 0px) + 14px);
+  padding: 10px 15px;
+  font-size: 13.5px;
 }

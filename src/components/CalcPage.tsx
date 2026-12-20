@@ -32,6 +32,8 @@ interface Props {
   restoredValues?: CalcValues | null;
   /** 分享链接还原：多方案比对（kind='calc' 且带 compare 载荷） */
   restoredCompare?: { shared: CalcValues; options: CalcOption[] } | null;
+  /** 问 AI 计划卡片跳转：预填参数（已合并默认值）；run=必填齐全直接出结果；seq 变化即重新套用 */
+  prefill?: { values: CalcValues; run: boolean; seq: number } | null;
   /** 一键测算面板手工填报的金额（覆盖自动测算值）；null = 未覆盖 */
   manualAmount?: number | null;
   /** 本页改了金额 → 回写覆盖表，面板同步 */
@@ -81,22 +83,35 @@ export function CalcPage({
   onAddCompareToReport,
   restoredValues,
   restoredCompare = null,
+  prefill = null,
   manualAmount = null,
   onSetManualAmount,
 }: Props) {
   const def = getCalculator(calcId);
-  const [base, setBase] = useState<CalcValues>(() => restoredValues ?? defaultValues(def!));
+  const [base, setBase] = useState<CalcValues>(() => prefill?.values ?? restoredValues ?? defaultValues(def!));
   const [meta, setMeta] = useState<ProjectMetaValue>(() => ({ title: def!.name, parties: [] }));
   const [toast, setToast] = useState<string | null>(null);
   /**
    * 点「开始测算」才定格一组参数出结果。
    * 改参数后立刻清掉快照：结果区不再偷偷跟着变，避免用户以为已经算过。
    */
-  const [runValues, setRunValues] = useState<CalcValues | null>(() => restoredValues ?? null);
+  const [runValues, setRunValues] = useState<CalcValues | null>(() =>
+    prefill?.run ? prefill.values : restoredValues ?? null,
+  );
   const [attempted, setAttempted] = useState(false);
+  /* 问 AI 卡片跳转：已预填（初始 state 套过一次），seq 再变说明同页又跳了一次，重新套用 */
   useEffect(() => {
-    // 切换计算器才清空；带还原值进来时保留，打开即出结果
-    if (!restoredValues) {
+    if (!prefill) return;
+    setBase(prefill.values);
+    setRunValues(prefill.run ? prefill.values : null);
+    setAttempted(false);
+    // 从对话页/抽屉过来时主滚动区可能不在顶部：回到结果最上面
+    const scroller = document.querySelector<HTMLElement>('.main');
+    if (scroller) scroller.scrollTop = 0;
+  }, [prefill?.seq]);
+  useEffect(() => {
+    // 切换计算器才清空；带分享还原值 / 问 AI 预填进来时保留，打开即出结果（或等用户补填）
+    if (!restoredValues && !prefill) {
       setRunValues(null);
       setAttempted(false);
     }

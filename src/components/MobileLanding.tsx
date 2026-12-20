@@ -27,6 +27,7 @@ import type { SharePayload, ShareView } from '../core/share';
 import { money } from '../core/format';
 import { ShareBar } from '../components/ShareBar';
 import { SkillShare } from '../components/SkillShare';
+import { AiAskPanel } from '../components/AiAskPanel';
 import { loadLineOverrides, saveLineOverrides, withOverride, isManualOnly, validOverride, type LineOverrides } from '../core/lineOverrides';
 
 const TOOL_SITE = 'https://legal-calculator-suite.app.workbuddy.host/?sharecode=H7T3ASDJM6';
@@ -123,8 +124,8 @@ export function MobileLanding() {
   // ── 推广区「查一下」：搜索 + 分类筛选 ──
   const [promoQuery, setPromoQuery] = useState('');
   const [promoCat, setPromoCat] = useState('全部');
-  // ── 底部 tab（算 / 查 / 教程 / 关于；首页已并入「算」） ──
-  const [activeTab, setActiveTab] = useState<'calc' | 'search' | 'teach' | 'about'>('calc');
+  // ── 底部 tab（算 / 查 / 问 AI / 教程 / 关于；首页已并入「算」） ──
+  const [activeTab, setActiveTab] = useState<'calc' | 'search' | 'ai' | 'teach' | 'about'>('calc');
 
   useEffect(() => {
     let alive = true;
@@ -286,6 +287,30 @@ export function MobileLanding() {
     setBase(def ? defaultValues(def) : {});
     setActiveCalc(id);
     setShowBasis(false); // 切换计算器时同样默认折叠依据，与初始值一致
+  };
+
+  /** 问 AI 计划卡片 → 展开对应计算器并预填：必填齐全直接出结果，缺项只填表单等用户补 */
+  const goCalcFromAi = (calcId: string, values: CalcValues, run: boolean) => {
+    const def = getCalculator(calcId);
+    if (!def) return;
+    const merged = { ...defaultValues(def), ...values };
+    // 本页有「案件标的额」字段时同步顶部工具条：有值写入、没值清空，避免上次的标的额串进来
+    const af = def.fields.find((f) => f.isCaseAmount);
+    if (af) {
+      const n = Number(merged[af.key]);
+      setSharedAmount(Number.isFinite(n) && n > 0 ? n : null);
+    }
+    setBase(merged);
+    setActiveCalc(calcId);
+    setRunValues(run ? merged : null);
+    setAttempted(false);
+    setShowBasis(false);
+    setOpenCat(def.category);
+    setActiveTab('calc');
+    window.setTimeout(() => {
+      const el = document.querySelector<HTMLElement>(`[data-ml-calc="${calcId}"]`);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 120);
   };
 
   /** 顶部标的额改动：更新全局值，并回写到当前展开计算器的金额字段（两处说同一个数） */
@@ -588,6 +613,12 @@ export function MobileLanding() {
       </section>
       )}
 
+      {activeTab === 'ai' && (
+      <section className="ml-ai">
+        <AiAskPanel onGoCalc={goCalcFromAi} />
+      </section>
+      )}
+
       {activeTab === 'teach' && (
       <section className="ml-teach">
         <div className="ml-promo-head" style={{ marginBottom: 10 }}>
@@ -704,12 +735,23 @@ export function MobileLanding() {
       </section>
       )}
 
+      {/* 右下角悬浮入口：任何 tab 一键进问 AI（已在问 AI 页不显示） */}
+      {activeTab !== 'ai' && (
+        <button className="ai-fab ai-fab-ml" onClick={() => setActiveTab('ai')} aria-label="问 AI">
+          <span className="ai-fab-ico">✦</span>
+          <span>问 AI</span>
+        </button>
+      )}
+
       <nav className="ml-tabbar">
         <button className={`ml-tab${activeTab === 'calc' ? ' on' : ''}`} onClick={() => setActiveTab('calc')}>
           <span className="g">Σ</span><span>算</span>
         </button>
         <button className={`ml-tab${activeTab === 'search' ? ' on' : ''}`} onClick={() => setActiveTab('search')}>
           <span className="g">⌕</span><span>查</span>
+        </button>
+        <button className={`ml-tab ml-tab-ai${activeTab === 'ai' ? ' on' : ''}`} onClick={() => setActiveTab('ai')}>
+          <span className="g">✦</span><span>问 AI</span>
         </button>
         <button className={`ml-tab${activeTab === 'teach' ? ' on' : ''}`} onClick={() => setActiveTab('teach')}>
           <span className="g">✎</span><span>教程</span>

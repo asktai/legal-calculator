@@ -9,12 +9,13 @@ import { DesktopSearch } from './components/DesktopSearch';
 import { DesktopTeach } from './components/DesktopTeach';
 import { DesktopAbout } from './components/DesktopAbout';
 import { CalcPage } from './components/CalcPage';
+import { AiAskPanel } from './components/AiAskPanel';
 import { ReportBuilder, makeReportItem } from './components/ReportBuilder';
 import type { ProjectMetaValue } from './components/ProjectMeta';
 import { mergeValues } from './core/compare';
 import type { CalcOption, CalcValues } from './core/types';
 import type { ReportItem } from './core/report';
-import { ALL_CALCULATORS, getCalculator } from './core/calculators';
+import { ALL_CALCULATORS, defaultValues, getCalculator } from './core/calculators';
 import { takeSharePayload, bootAmount } from './core/share';
 import type { SharePayload } from './core/share';
 import { loadLineOverrides, saveLineOverrides, withOverride, type LineOverrides } from './core/lineOverrides';
@@ -38,8 +39,11 @@ function loadSharedAmount(): number | null {
   }
 }
 
-/** 路由：'__calc__' = 算（含原首页全部内容），'__report__' = 报告中心，'__search__/__teach__/__about__' = 三页，其余为计算器 id */
-const RESERVED_ROUTES = new Set(['__report__', '__calc__', '__search__', '__teach__', '__about__']);
+/** 路由：'__calc__' = 算（含原首页全部内容），'__report__' = 报告中心，'__ai__' = 问 AI，'__search__/__teach__/__about__' = 三页，其余为计算器 id */
+const RESERVED_ROUTES = new Set(['__report__', '__calc__', '__ai__', '__search__', '__teach__', '__about__']);
+
+/** AI 计划卡片跳转过来的预填：values 已合并默认值；run=必填齐全直接出结果；seq 让同页重复跳转也能生效 */
+type AiPrefill = { calcId: string; values: CalcValues; run: boolean; seq: number };
 /** 分享链接里的计算器字段 key（用于还原顶部标的额） */
 function sharedAmountKey(calcId: string): string | null {
   return getCalculator(calcId)?.fields.find((f) => f.isCaseAmount)?.key ?? null;
@@ -59,6 +63,11 @@ export default function App() {
   );
   /** 细项手工金额：一键面板与各独立计算器双向同步的单一真源 */
   const [lineOverrides, setLineOverrides] = useState<LineOverrides>(loadLineOverrides);
+  /** 问 AI：抽屉开关（独立「问 AI」页用 route='__ai__'，不占这个状态） */
+  const [aiOpen, setAiOpen] = useState(false);
+  /** 问 AI 计划卡片跳转计算器的预填参数 */
+  const [aiPrefill, setAiPrefill] = useState<AiPrefill | null>(null);
+  const aiSeq = useRef(0);
 
   // ── 云服务状态 ──
   const [authChecked, setAuthChecked] = useState(false);
@@ -166,6 +175,23 @@ export default function App() {
     setLineOverrides((prev) => withOverride(prev, calcId, amount));
   };
 
+  /** AI 计划卡片 → 打开对应计算器并预填参数：必填齐全直接出结果，缺项只填表单等用户补 */
+  const goCalcFromAi = (calcId: string, values: CalcValues, run: boolean) => {
+    const def = getCalculator(calcId);
+    if (!def) return;
+    const merged = { ...defaultValues(def), ...values };
+    // 本页有「案件标的额」字段时同步顶部工具条：有值写入、没值清空，避免上次的标的额串进来
+    const af = def.fields.find((f) => f.isCaseAmount);
+    if (af) {
+      const n = Number(merged[af.key]);
+      setSharedAmount(Number.isFinite(n) && n > 0 ? n : null);
+    }
+    aiSeq.current += 1;
+    setAiPrefill({ calcId, values: merged, run, seq: aiSeq.current });
+    setAiOpen(false);
+    setRoute(calcId);
+  };
+
   /** 把该计算器里的案件标的额记下来，供其他计算器复用 */
   const rememberAmount = (calcId: string, v: CalcValues) => {
     const def = getCalculator(calcId);
@@ -202,9 +228,9 @@ export default function App() {
     <div className="app">
       <Sidebar
         current={route}
-        onSelect={setRoute}
+        onSelect={(r) => { setAiOpen(false); setRoute(r); }}
         onReport={() => setRoute('__report__')}
-        onNav={setRoute}
+        onNav={(r) => { setAiOpen(false); setRoute(r); }}
         reportCount={reportItems.length}
         open={menuOpen}
         onClose={() => setMenuOpen(false)}
@@ -301,12 +327,35 @@ export default function App() {
               onAddCompareToReport={addCompareToReport}
               restoredValues={boot?.kind === 'calc' && boot.calcId === route ? boot.values : null}
               restoredCompare={boot?.kind === 'calc' && boot.calcId === route ? boot.compare ?? null : null}
+              prefill={aiPrefill && aiPrefill.calcId === route ? aiPrefill : null}
               manualAmount={lineOverrides[route] ?? null}
               onSetManualAmount={(amount) => setLineOverride(route, amount)}
             />
           )}
+
+          {/* 问 AI：独立页（route='__ai__'）或抽屉（aiOpen）共用同一个面板实例，切来切去会话不丢 */}
+          {(route === '__ai__' || aiOpen) &&
+            (aiOpen ? (
+              <div className="ai-drawer-mask" onClick={() => setAiOpen(false)}>
+                <div className="ai-drawer" onClick={(e) => e.stopPropagation()}>
+                  <AiAskPanel variant="drawer" onGoCalc={goCalcFromAi} onClose={() => setAiOpen(false)} />
+                </div>
+              </div>
+            ) : (
+              <div className="ai-page">
+                <AiAskPanel onGoCalc={goCalcFromAi} />
+              </div>
+            ))}
         </div>
       </main>
+
+      {/* 右下角悬浮入口：任何页面一键唤起问 AI（已在问 AI 页时不显示） */}
+      {route !== '__ai__' && (
+        <button className="ai-fab" onClick={() => setAiOpen(true)} aria-label="问 AI">
+          <span className="ai-fab-ico">✦</span>
+          <span>问 AI</span>
+        </button>
+      )}
 
       {/* 手机端右下角悬浮报告入口：无需点顶栏或展开菜单，一眼可见一按即达 */}
       <button
