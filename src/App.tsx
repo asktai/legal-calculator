@@ -10,6 +10,7 @@ import { DesktopTeach } from './components/DesktopTeach';
 import { DesktopAbout } from './components/DesktopAbout';
 import { CalcPage } from './components/CalcPage';
 import { AiAskPanel } from './components/AiAskPanel';
+import { SiteNav } from './components/SiteNav';
 import { ReportBuilder, makeReportItem } from './components/ReportBuilder';
 import type { ProjectMetaValue } from './components/ProjectMeta';
 import { mergeValues } from './core/compare';
@@ -39,8 +40,8 @@ function loadSharedAmount(): number | null {
   }
 }
 
-/** 路由：'__calc__' = 算（含原首页全部内容），'__report__' = 报告中心，'__ai__' = 问AI，'__search__/__teach__/__about__' = 三页，其余为计算器 id */
-const RESERVED_ROUTES = new Set(['__report__', '__calc__', '__ai__', '__search__', '__teach__', '__about__']);
+/** 路由：'__calc__' = 算（含原首页全部内容），'__report__' = 报告中心，'__ai__' = 问AI，'__nav__' = 网址导航，'__search__/__teach__/__about__' = 三页，其余为计算器 id */
+const RESERVED_ROUTES = new Set(['__report__', '__calc__', '__ai__', '__nav__', '__search__', '__teach__', '__about__']);
 
 /** AI 计划卡片跳转过来的预填：values 已合并默认值；run=必填齐全直接出结果；seq 让同页重复跳转也能生效 */
 type AiPrefill = { calcId: string; values: CalcValues; run: boolean; seq: number };
@@ -301,6 +302,9 @@ export default function App() {
               />
               <PromoFoot />
             </>
+          )}
+          {route === '__nav__' && (
+            <SiteNav onGoCalc={(id) => { setAiOpen(false); setRoute(id); }} />
           )}
           {route === '__search__' && (
             <DesktopSearch onSelect={setRoute} />

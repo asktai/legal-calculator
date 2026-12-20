@@ -15,11 +15,12 @@ interface Props {
   authSlot?: ReactNode;
 }
 
-/** 主入口（与随身版底部 tab 同构；PC 上改为侧栏纵向排列）。「问AI」放第二位，不懂用的人第一眼就能看到 */
+/** 主入口（与随身版底部 tab 同构；PC 上改为侧栏纵向排列）。「问AI」放第二位，不懂用的人第一眼就能看到；「导航」收外部实用站点 */
 const MAIN_NAV = [
   { route: '__calc__', glyph: 'Σ', label: '算' },
   { route: '__ai__', glyph: '✦', label: '问AI' },
   { route: '__search__', glyph: '⌕', label: '查' },
+  { route: '__nav__', glyph: '☰', label: '导航' },
   { route: '__teach__', glyph: '✎', label: '教程' },
   { route: '__about__', glyph: 'ⓘ', label: '关于' },
 ] as const;
@@ -49,7 +50,7 @@ export function Sidebar({ current, onSelect, onReport, onNav, reportCount, open,
 
         {authSlot}
 
-        {/* 四个主入口：随身版信息架构在 PC 侧栏的对应，详情页/报告中心不在此列 */}
+        {/* 六个主入口：随身版信息架构在 PC 侧栏的对应，详情页/报告中心不在此列 */}
         <nav className="sidebar-mainnav">
           {MAIN_NAV.map((item) => (
             <button

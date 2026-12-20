@@ -3051,3 +3051,56 @@ select {
     height: calc(100vh - 150px);
   }
 }
+
+/* ── 网址导航（主站独立「导航」页 + 随身版「导航」tab 共用）──
+   6 组 24 条外链：分组头 + 卡片网格 + 每组「本站直达」站内计算器 chip。 */
+.sitenav-group { margin-top: 20px; }
+.sitenav-group:first-of-type { margin-top: 6px; }
+.sitenav-group-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.sitenav-group-glyph {
+  width: 34px; height: 34px; flex: 0 0 auto; border-radius: 10px;
+  display: grid; place-items: center;
+  background: var(--primary-soft); color: var(--primary-ink);
+  border: 1px solid var(--primary-line);
+  font-size: 15px; font-weight: 800;
+}
+.sitenav-group-t { flex: 1; min-width: 0; }
+.sitenav-group-t b { display: block; font-size: 15px; color: var(--text); }
+.sitenav-group-t span { display: block; margin-top: 1px; font-size: 12px; color: var(--text-3); }
+.sitenav-group-count { font-size: 12px; color: var(--text-3); white-space: nowrap; }
+.sitenav-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
+.sitenav-card {
+  display: flex; flex-direction: column; gap: 6px;
+  padding: 12px 13px;
+  border: 1px solid var(--border); border-radius: var(--radius-sm);
+  background: var(--surface-2); color: inherit; text-decoration: none;
+  transition: border-color .15s, box-shadow .15s, transform .15s;
+}
+.sitenav-card:hover {
+  border-color: var(--primary-line);
+  box-shadow: 0 4px 14px rgba(16, 24, 40, .08);
+  transform: translateY(-1px);
+}
+.sitenav-card-top { display: flex; align-items: flex-start; gap: 8px; }
+.sitenav-card-top b { flex: 1; min-width: 0; font-size: 14px; line-height: 1.4; color: var(--text); }
+.sitenav-tag {
+  flex: 0 0 auto; padding: 1px 7px; border: 1px solid transparent; border-radius: 999px;
+  font-size: 10.5px; line-height: 1.6; font-weight: 700;
+}
+.sitenav-tag-gov { color: var(--primary-ink); background: var(--primary-soft); border-color: var(--primary-line); }
+.sitenav-tag-free { color: var(--success); background: var(--success-soft); border-color: var(--border); }
+.sitenav-tag-tool { color: var(--warn); background: var(--warn-soft); border-color: var(--warn-line); }
+.sitenav-card p { margin: 0; font-size: 12.5px; line-height: 1.6; color: var(--text-2); }
+.sitenav-host { font-size: 11.5px; color: var(--text-3); }
+.sitenav-card:hover .sitenav-host { color: var(--primary-ink); }
+.sitenav-calc-row {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+  margin-top: 10px; font-size: 12px; color: var(--text-3);
+}
+.sitenav-calc-chip {
+  padding: 3px 10px; border: 1px solid var(--border); border-radius: 999px;
+  background: var(--surface); color: var(--primary-ink);
+  font: inherit; font-size: 12px; cursor: pointer;
+}
+.sitenav-calc-chip:hover { border-color: var(--primary-line); background: var(--primary-soft); }
+.sitenav-foot { margin: 20px 0 0; font-size: 11.5px; line-height: 1.7; color: var(--text-3); }

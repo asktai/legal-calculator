@@ -28,6 +28,7 @@ import { money } from '../core/format';
 import { ShareBar } from '../components/ShareBar';
 import { SkillShare } from '../components/SkillShare';
 import { AiAskPanel } from '../components/AiAskPanel';
+import { SiteNav } from '../components/SiteNav';
 import { loadLineOverrides, saveLineOverrides, withOverride, isManualOnly, validOverride, type LineOverrides } from '../core/lineOverrides';
 
 const TOOL_SITE = 'https://legal-calculator-suite.app.workbuddy.host/?sharecode=H7T3ASDJM6';
@@ -124,8 +125,8 @@ export function MobileLanding() {
   // ── 推广区「查一下」：搜索 + 分类筛选 ──
   const [promoQuery, setPromoQuery] = useState('');
   const [promoCat, setPromoCat] = useState('全部');
-  // ── 底部 tab（算 / 查 / 问AI / 教程 / 关于；首页已并入「算」） ──
-  const [activeTab, setActiveTab] = useState<'calc' | 'search' | 'ai' | 'teach' | 'about'>('calc');
+  // ── 底部 tab（算 / 查 / 问AI / 导航 / 教程 / 关于；首页已并入「算」） ──
+  const [activeTab, setActiveTab] = useState<'calc' | 'search' | 'ai' | 'nav' | 'teach' | 'about'>('calc');
 
   useEffect(() => {
     let alive = true;
@@ -619,6 +620,12 @@ export function MobileLanding() {
       </section>
       )}
 
+      {activeTab === 'nav' && (
+      <section className="ml-nav">
+        <SiteNav variant="mobile" onGoCalc={(id) => goCalcFromAi(id, {}, false)} />
+      </section>
+      )}
+
       {activeTab === 'teach' && (
       <section className="ml-teach">
         <div className="ml-promo-head" style={{ marginBottom: 10 }}>
@@ -752,6 +759,9 @@ export function MobileLanding() {
         </button>
         <button className={`ml-tab ml-tab-ai${activeTab === 'ai' ? ' on' : ''}`} onClick={() => setActiveTab('ai')}>
           <span className="g">✦</span><span>问AI</span>
+        </button>
+        <button className={`ml-tab${activeTab === 'nav' ? ' on' : ''}`} onClick={() => setActiveTab('nav')}>
+          <span className="g">☰</span><span>导航</span>
         </button>
         <button className={`ml-tab${activeTab === 'teach' ? ' on' : ''}`} onClick={() => setActiveTab('teach')}>
           <span className="g">✎</span><span>教程</span>
