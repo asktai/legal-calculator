@@ -1,16 +1,16 @@
 /**
- * 四主题切换把手 —— 顶栏内胶囊，点开弹出四色标（纸金青版式）。
- * 主题：水绿 teal（默认）／陈宣 violet／海棠 crimson／墨竹夜间 gold。
+ * 四主题切换把手 —— 顶栏内胶囊，点开弹出四色标（清雅现代版式）。
+ * 主题：黛青 teal（默认）／靛蓝 violet／赭石 crimson／墨夜 gold。
  * 键名沿用旧值，用户已存的 lc-theme 继续有效；首屏由 index.html 内联脚本先还原，避免闪白。
  * 主站 / 随身版 / 单文件版共用同一个 App，主题把手挂在顶栏（只有一个入口渲染）。
  */
 import { useEffect, useState } from 'react';
 
 const THEMES = [
-  { key: 'teal', name: '水绿', color: '#4A7C74' },
-  { key: 'violet', name: '陈宣', color: '#8A6526' },
-  { key: 'crimson', name: '海棠', color: '#A34E3E' },
-  { key: 'gold', name: '墨竹', color: '#C1A15E' },
+  { key: 'teal', name: '黛青', color: '#2E6E72' },
+  { key: 'violet', name: '靛蓝', color: '#3C628F' },
+  { key: 'crimson', name: '赭石', color: '#9A6047' },
+  { key: 'gold', name: '墨夜', color: '#7BA9B0' },
 ] as const;
 
 type ThemeKey = (typeof THEMES)[number]['key'];

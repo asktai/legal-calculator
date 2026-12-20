@@ -3172,68 +3172,91 @@ select {
 .ai-drop span { font-size: 12px; color: var(--text-2); }
 
 /* ============================================================
-   H5 统一架构 · 纸金青四主题（2026-12-20，参照知薇工坊 / 老皇历）
-   写在文件末尾统一覆盖旧墨绿四主题的变量值；键名不变，所有组件自动适配。
-   水绿(默认) / 陈宣 / 海棠 / 墨竹，对应原 teal/violet/crimson/gold 键，
-   用户已存的 lc-theme 值继续有效，无需清缓存。
+   H5 统一架构 · 清雅现代四主题（2026-12-21，v2.1.0）
+   冷调高级灰底 + 单一沉稳主色，去土金棕与粉底；键名不变（teal/violet/crimson/gold），
+   用户已存的 lc-theme 值继续有效，无需清缓存。写在文件末尾统一覆盖旧变量。
+   黛青(默认) / 靛蓝 / 赭石 / 墨夜，四套同构：底色灰、主色一个、语义色克制。
    ============================================================ */
 :root {
-  --bg:#FDFBF7; --surface:#FFFFFF; --surface-2:#FBFAF7;
-  --border:#E8E0D4; --border-strong:#D9CDBA;
-  --text:#2E2A25; --text-2:#5B534A; --text-3:#8A8074;
-  --primary:#4A7C74; --primary-soft:#E3EEEB; --primary-hover:#3D6A63;
-  --primary-ink:#4A7C74; --primary-line:#4A7C74; --on-primary:#FFFFFF;
-  --brand-1:#B8894A; --brand-2:#9C6F38; --brand-3:#2E2A25;
-  --brand-light:#D9B380; --brand-line:#E8D9C2; --brand-deep:#6E4F1C;
-  --brand-wash:#F7F2E9; --brand-unit:#A8813A; --brand-ink:#9C6F38; --on-brand:#FFFFFF;
-  --tint-warm:#FFFBF4; --tint-cool:#F1F6F4; --tint-cream:#FBF5E8;
-  --danger:#B4452F; --danger-soft:#FBEEE9;
-  --success:#3E7A55; --success-soft:#E9F2EC;
-  --warn:#A97B22; --warn-soft:#FBF3E2; --warn-line:#E7D3A8;
-  --rose-bg:#FCF3F0; --rose-border:#EBC7BC; --rose-line:#D9A79A; --rose-ink:#A34E3E;
-  --gold:#B8894A;
-  --radius:14px; --radius-sm:10px;
-  --shadow-sm:0 1px 3px rgba(46,42,37,.05);
-  --shadow:0 2px 10px rgba(46,42,37,.06);
-  --shadow-lg:0 8px 26px rgba(46,42,37,.12);
+  --bg:#F5F7F8; --surface:#FFFFFF; --surface-2:#F9FAFB;
+  --border:#E4E9EC; --border-strong:#CBD4D9;
+  --text:#1F2A30; --text-2:#4E5D66; --text-3:#87949C;
+  --primary:#2E6E72; --primary-soft:#E8F1F1; --primary-hover:#245A5E;
+  --primary-ink:#25656A; --primary-line:#2E6E72; --on-primary:#FFFFFF;
+  --brand-1:#3C8287; --brand-2:#2E6E72; --brand-3:#1E4E52;
+  --brand-light:#7CB2B6; --brand-line:#CFE2E3; --brand-deep:#20565A;
+  --brand-wash:#F0F6F6; --brand-unit:#3C8287; --brand-ink:#25656A; --on-brand:#FFFFFF;
+  --tint-warm:#F7F9FA; --tint-cool:#EEF4F5; --tint-cream:#F5F8F6;
+  --danger:#C1493B; --danger-soft:#FBEEEB;
+  --success:#2F7A5B; --success-soft:#E9F2EC;
+  --warn:#A97622; --warn-soft:#FBF3E3; --warn-line:#E7D3A9;
+  --rose-bg:#F1F6F6; --rose-border:#CFE2E3; --rose-line:#A9C9CB; --rose-ink:#25656A;
+  --gold:#2E6E72;
+  --radius:12px; --radius-sm:9px;
+  --shadow-sm:0 1px 2px rgba(24,42,48,.05);
+  --shadow:0 2px 10px rgba(24,42,48,.06);
+  --shadow-lg:0 8px 26px rgba(24,42,48,.11);
   --sidebar-w:236px;
 }
-html[data-theme="violet"] { /* 陈宣 · 老纸 */
-  --bg:#EDE0C4; --surface:#F6EDDA; --surface-2:#FBF4E6;
-  --border:#D2B67C; --border-strong:#B99A5F;
-  --text:#3B2E1F; --text-2:#6B5A44; --text-3:#8A7758;
-  --primary:#5F6B4A; --primary-soft:#ECE6D3; --primary-hover:#4E593B;
-  --primary-ink:#5F6B4A; --primary-line:#5F6B4A;
-  --brand-1:#8A6526; --brand-2:#6E4F1C; --brand-3:#3B2E1F;
-  --brand-light:#D2B67C; --brand-line:#D8C39A; --brand-deep:#4E3A14;
-  --brand-wash:#F2E9D2; --brand-unit:#8A6526; --brand-ink:#6E4F1C;
-  --gold:#8A6526; --tint-warm:#F7EED9; --tint-cool:#ECE5D2; --tint-cream:#F3E7C9;
+html[data-theme="violet"] { /* 靛蓝 */
+  --bg:#F5F7FB; --surface:#FFFFFF; --surface-2:#F8FAFD;
+  --border:#E3E8F1; --border-strong:#C9D3E4;
+  --text:#1E2836; --text-2:#4C5A6E; --text-3:#8592A4;
+  --primary:#3C628F; --primary-soft:#E9F0F8; --primary-hover:#315075;
+  --primary-ink:#34577F; --primary-line:#3C628F; --on-primary:#FFFFFF;
+  --brand-1:#4E78A8; --brand-2:#3C628F; --brand-3:#28466B;
+  --brand-light:#8FB0D2; --brand-line:#D3E0EE; --brand-deep:#2C4E74;
+  --brand-wash:#F0F5FB; --brand-unit:#4E78A8; --brand-ink:#34577F; --on-brand:#FFFFFF;
+  --tint-warm:#F7F9FC; --tint-cool:#EEF3FA; --tint-cream:#F5F7FB;
+  --gold:#3C628F;
+  --danger:#C1493B; --danger-soft:#FBEEEB; --success:#2F7A5B; --success-soft:#E9F2EC;
+  --warn:#A97622; --warn-soft:#FBF3E3; --warn-line:#E7D3A9;
+  --rose-bg:#F0F5FB; --rose-border:#D3E0EE; --rose-line:#AEC6DF; --rose-ink:#34577F;
 }
-html[data-theme="crimson"] { /* 海棠 */
-  --bg:#FDF3F0; --surface:#FFF9F7; --surface-2:#FFF5F1;
-  --border:#EDD3CB; --border-strong:#D9B2A5;
-  --text:#3A2522; --text-2:#6B4A44; --text-3:#9A7A73;
-  --primary:#A34E3E; --primary-soft:#FBEEE9; --primary-hover:#8C3F31;
-  --primary-ink:#A34E3E; --primary-line:#A34E3E;
-  --brand-1:#B8724F; --brand-2:#8C3F31; --brand-3:#3A2522;
-  --brand-light:#DCA98C; --brand-line:#E8C7B8; --brand-deep:#6E2C22;
-  --brand-wash:#FBEDE7; --brand-unit:#A34E3E; --brand-ink:#8C3F31;
-  --gold:#B8724F; --tint-warm:#FDF0E7; --tint-cool:#F7EDEA; --tint-cream:#FCEEE0;
+html[data-theme="crimson"] { /* 赭石 · 暖灰克制 */
+  --bg:#F7F6F4; --surface:#FFFFFF; --surface-2:#FBF9F7;
+  --border:#E7E2DC; --border-strong:#D0C8BE;
+  --text:#2B2723; --text-2:#5A5249; --text-3:#938A7F;
+  --primary:#9A6047; --primary-soft:#F4EDE8; --primary-hover:#7E4E3A;
+  --primary-ink:#8A563F; --primary-line:#9A6047; --on-primary:#FFFFFF;
+  --brand-1:#B27A5E; --brand-2:#9A6047; --brand-3:#6C4433;
+  --brand-light:#D3A98F; --brand-line:#E9D8CC; --brand-deep:#7A4D39;
+  --brand-wash:#F8F2ED; --brand-unit:#B27A5E; --brand-ink:#8A563F; --on-brand:#FFFFFF;
+  --tint-warm:#FAF8F5; --tint-cool:#F2F4F3; --tint-cream:#F8F3EA;
+  --gold:#9A6047;
+  --danger:#BF4A38; --danger-soft:#FAECE8; --success:#3D7458; --success-soft:#EAF1EC;
+  --warn:#A57628; --warn-soft:#FAF2E3; --warn-line:#E4D1A8;
+  --rose-bg:#F7F1ED; --rose-border:#E5D4C9; --rose-line:#C8A896; --rose-ink:#8A563F;
 }
-html[data-theme="gold"] { /* 墨竹 · 夜间 */
-  --bg:#171C1A; --surface:#202624; --surface-2:#262D2A;
-  --border:#33403B; --border-strong:#45544E;
-  --text:#E6EDE9; --text-2:#A8B8B1; --text-3:#7C8C85;
-  --primary:#6FA79A; --primary-soft:#253832; --primary-hover:#86BDB0;
-  --primary-ink:#8FC2B5; --primary-line:#6FA79A;
-  --brand-1:#C1A15E; --brand-2:#8C7442; --brand-3:#2A3A33;
-  --brand-light:#D9BC7E; --brand-line:#4A5A50; --brand-deep:#5E4C28;
-  --brand-wash:#1C2420; --brand-unit:#A88C50; --brand-ink:#C1A15E;
-  --gold:#C1A15E; --tint-warm:#23251F; --tint-cool:#1E2727; --tint-cream:#26251D;
-  --danger:#D4593F; --danger-soft:#36231F; --success:#6FA79A; --success-soft:#1F302A;
+html[data-theme="gold"] { /* 墨夜 · 深灰蓝 */
+  --bg:#15191D; --surface:#1D2328; --surface-2:#242B31;
+  --border:#323C43; --border-strong:#45515A;
+  --text:#E7EDF0; --text-2:#A9B7BF; --text-3:#7D8C95;
+  --primary:#7BA9B0; --primary-soft:#23363A; --primary-hover:#96C0C6;
+  --primary-ink:#9CC6CC; --primary-line:#7BA9B0; --on-primary:#121A1D;
+  --brand-1:#8FB9BF; --brand-2:#6E9AA1; --brand-3:#46686E;
+  --brand-light:#B4D3D7; --brand-line:#3D545A; --brand-deep:#6E9AA1;
+  --brand-wash:#1F2E32; --brand-unit:#8FB9BF; --brand-ink:#9CC6CC; --on-brand:#121A1D;
+  --tint-warm:#22262A; --tint-cool:#1B282D; --tint-cream:#26251F;
+  --gold:#8FB9BF;
+  --danger:#D26050; --danger-soft:#372522; --success:#6FB09A; --success-soft:#1F312B;
   --warn:#C9A45A; --warn-soft:#2C2A20; --warn-line:#4A4633;
-  --rose-bg:#2C2321; --rose-border:#4C3833; --rose-line:#6B4A42; --rose-ink:#D08B7B;
+  --rose-bg:#232E32; --rose-border:#3B5258; --rose-line:#587A80; --rose-ink:#9CC6CC;
 }
+
+/* ── v2.1.0 质感微调：字重层级 / 数字字形 / 印章去宋体 ── */
+.brand-text strong, .hub-brand-text h1 { letter-spacing:.01em; font-weight:700; }
+.hub-brand-text p, .brand-text small { letter-spacing:.02em; }
+.seal, .hub-seal {
+  font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  font-weight:600; letter-spacing:0;
+}
+/* 计算工具：所有数字等宽对齐，结果一眼可读 */
+input, .hub-search-input, .amount-bar input { font-variant-numeric: tabular-nums; }
+.pc-cat-head, .hub-group-head, .promo-sect h2, .pc-subhead { letter-spacing:.01em; }
+/* 卡片呼吸感：首屏与内容区间距略放宽 */
+.app-view .main-inner { padding-left:14px; padding-right:14px; }
+.hub { margin-bottom:18px; }
 
 /* ── H5 应用壳：顶栏 + 单视图 + 底部 tab（宽屏转左侧竖栏） ── */
 .app-shell {
