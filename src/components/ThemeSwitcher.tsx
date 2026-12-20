@@ -3,7 +3,7 @@
  * 主题：米白纸金 teal（默认）／青花瓷 violet／竹影 crimson／夜色金 gold。
  * 四套配色取自形象物「知薇」自己的推广色卡（references/14 色轴），有出处合人设。
  * 键名沿用旧值，用户已存的 lc-theme 继续有效；首屏由 index.html 内联脚本先还原，避免闪白。
- * 主站 / 随身版 / 单文件版共用同一个 App，主题把手挂在顶栏（只有一个入口渲染）。
+ * 主站 / 移动端 / 单文件版共用同一个 App，主题把手挂在顶栏（只有一个入口渲染）。
  */
 import { useEffect, useState } from 'react';
 

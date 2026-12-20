@@ -17,7 +17,8 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const OUT = path.join(ROOT, 'output');
 
 const URLS = {
-  '法律计算器大全_二维码_网页版.png': 'https://legal-calc-mobile.app.workbuddy.host/?sharecode=XRDPVSG335',
+  // 2026-12-21 起不再分随身版：网页版即 H5 手机入口，二维码改指主站固定链接。
+  '法律计算器大全_二维码_网页版.png': 'https://legal-calculator-suite.app.workbuddy.host/?sharecode=H7T3ASDJM6',
   // 技能两版统一走下载站固定路径页（HTML 落地页，页内两个按钮指向 downloads/legal-calculator-suite.{skill,zip}）。
   // 路径与域名永久不变，发版只换站点里的文件、二维码不用重做。
   // 勿改回资料库详情页：手机浏览器下只显示「使用小程序打开」，看不到文件也下载不了。
@@ -107,7 +108,7 @@ for (const c of CARDS) {
     <div class="icon">${c.icon}</div><div class="tag">${c.tag}</div>
     <div class="title">${c.title}</div><div class="desc">${c.desc}</div>
     <div class="spacer"></div><div class="num"><b>${c.big}</b><span>${c.unit}</span></div>
-    <div class="foot"><span>爱写程序的律师 · 出品</span><span>v1.15.4</span></div>
+    <div class="foot"><span>爱写程序的律师 · 出品</span><span>v3.0.0</span></div>
   </div>`, `朋友圈九宫格_${c.k}_${c.tag}.png`);
 }
 
@@ -119,7 +120,7 @@ await shoot(`<div class="slide share">
     <div class="qr"><img src="${qrData['法律计算器大全_二维码_技能版.png']}"><div class="lab">一键导入 .skill</div><div class="sub">扫开选第一个按钮<br>WorkBuddy 直接导入</div><div class="hint">中</div></div>
     <div class="qr"><img src="${qrData['法律计算器大全_二维码_通用版.png']}"><div class="lab">通用版 zip</div><div class="sub">扫开选第二个按钮<br>任意工具可解包</div><div class="hint">右 →</div></div>
   </div>
-  <div class="s-foot">网页版：<b>legal-calc-mobile.app.workbuddy.host</b><br>技能包：扫码进下载页，微信里先点右上角 <b>··· → 在浏览器打开</b></div>
+  <div class="s-foot">网页版：<b>legal-calculator-suite.app.workbuddy.host</b>（H5 手机直接开）<br>技能包：扫码进下载页，微信里先点右上角 <b>··· → 在浏览器打开</b></div>
 </div>`, '朋友圈九宫格_09_扫码.png');
 
 await browser.close();

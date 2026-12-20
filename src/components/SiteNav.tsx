@@ -1,5 +1,5 @@
 /**
- * 网址导航 —— 主站独立「导航」页与随身版「导航」tab 共用。
+ * 网址导航 —— 主站独立「导航」页与移动端「导航」tab 共用。
  * 6 组 24 个外部实用站点：搜索 + 按场景筛选（上排）+ 按分组筛选（下排，可叠加）。
  * 外链一律新窗口打开（noopener noreferrer），不经过站内跳转、不做埋点。
  */
@@ -10,7 +10,7 @@ import { getCalculator } from '../core/calculators';
 
 interface Props {
   variant?: 'desktop' | 'mobile';
-  /** 点「本站直达」计算器：主站 setRoute(id)，随身版展开对应计算器 */
+  /** 点「本站直达」计算器：主站 setRoute(id)，移动端展开对应计算器 */
   onGoCalc?: (calcId: string) => void;
 }
 

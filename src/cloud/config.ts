@@ -5,11 +5,9 @@
  * publishableKey 只标识应用、本身不含权限，服务端按 Origin 精确校验；
  * 任何长期密钥、管理员凭证都不进前端、不进代码库。
  *
- * 完整站（legal-calculator-suite）与随身版（legal-calc-mobile）是两个独立应用、
- * 两套云环境，数据不互通。按构建变体 VITE_CLOUD_VARIANT 选择：
- *   - 默认 / 未指定 → 完整站（dev、单文件版、完整站构建都走这里）
- *   - 'mobile'     → 随身版（MOBILE=1 构建时由 vite.config.ts 注入）
- * 由 vite.config.ts 用 define 注入该常量，运行期不可改。
+ * 2026-12-21 起不再分随身版：法律计算器大全以适配 H5 为主，所有入口
+ * （主站 / 单文件版 / 移动端）统一连同一套云环境，报告按同一账号互通。
+ * 原先随身版独立云环境（legal-calc-mobile）已随应用下线废弃，其历史报告不可再读。
  * endpoint 一律来自 publicConfig，不写死测试域名、不用 window.location 猜。
  */
 type CloudPublicConfig = {
@@ -18,21 +16,11 @@ type CloudPublicConfig = {
   publishableKey: string;
 };
 
-const FULL_SITE: CloudPublicConfig = {
+export const CLOUD_CONFIG: CloudPublicConfig = {
   endpoint: 'https://legal-calculator-suite.app.workbuddy.host',
   oauthRelayBaseUrl: 'https://www.workbuddy.cn/v2/as/genie-baas/oauth',
   publishableKey: 'wbpk_qPDnMvzwxMWwhinJvDe1wy_jVHjQ33bOthCoOJGiP6BlUImxniozeD2',
 };
 
-const MOBILE: CloudPublicConfig = {
-  endpoint: 'https://legal-calc-mobile.app.workbuddy.host',
-  oauthRelayBaseUrl: 'https://www.workbuddy.cn/v2/as/genie-baas/oauth',
-  publishableKey: 'wbpk_nmfG2xH2OJJOdzSpVOcYza_AlhQrxksw2wsYnX43MWJ326i026diMyy',
-};
-
-const variant = String(import.meta.env.VITE_CLOUD_VARIANT ?? '');
-
-export const CLOUD_CONFIG: CloudPublicConfig = variant === 'mobile' ? MOBILE : FULL_SITE;
-
-/** 供调试/日志判断当前构建连的是哪套云环境（不含任何密钥） */
-export const CLOUD_VARIANT = variant === 'mobile' ? 'mobile' : 'full';
+/** 供调试/日志判断当前云环境（不含任何密钥）；口径统一后恒为 full */
+export const CLOUD_VARIANT = 'full';

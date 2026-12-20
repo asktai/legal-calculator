@@ -1,7 +1,7 @@
 /**
  * 朋友圈海报生成（紫金竖版 1080×1920）
  *
- * 一次性物料工具：把「法律计算器大全」的卖点 + 指向手机门面页的二维码
+ * 一次性物料工具：把「法律计算器大全」的卖点 + 指向网页版（H5 自适应）的二维码
  * 渲染成竖版 PNG，可直接发朋友圈 / 存相册转发。
  *
  * 设计口径（就地写全）：
@@ -11,7 +11,7 @@
  * - 文案为通俗种草调性，场景痛点切入；改文案只改下面 HTML，重跑即可。
  *
  * 用法：node maint/tools/make-poster.mjs
- * 输出：output/法律计算器大全_朋友圈海报_v1.15.2.png
+ * 输出：output/法律计算器大全_朋友圈海报_v3.0.0.png
  */
 import puppeteer from 'puppeteer-core';
 import fs from 'node:fs';
@@ -20,7 +20,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const QR_FILE = path.join(ROOT, 'output/法律计算器大全_二维码_手机门面页.png');
-const OUT = path.join(ROOT, 'output/法律计算器大全_朋友圈海报_v1.15.2.png');
+const OUT = path.join(ROOT, 'output/法律计算器大全_朋友圈海报_v3.0.0.png');
 
 function resolveChrome() {
   if (process.env.CHROME_PATH && fs.existsSync(process.env.CHROME_PATH)) return process.env.CHROME_PATH;
@@ -110,8 +110,8 @@ const html = `<!doctype html>
       <img src="${qrDataUrl}" alt="扫码打开">
       <div class="qr-info">
         <div class="big">扫码即用 👉</div>
-        <div class="desc">手机竖版，扫码直接打开<br>收藏到手机，随时算。</div>
-        <div class="code">sharecode=XRDPVSG335</div>
+        <div class="desc">H5 自适应，扫码直接打开<br>收藏到手机，随时算。</div>
+        <div class="code">sharecode=H7T3ASDJM6</div>
       </div>
     </div>
   </div>

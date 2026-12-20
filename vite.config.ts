@@ -12,11 +12,9 @@ const mobile = process.env.MOBILE === '1';
 
 export default defineConfig({
   plugins: [react(), ...(single ? [viteSingleFile()] : [])],
-  // 云服务按构建变体隔离：随身版连随身版环境，完整站/单文件版连完整站环境。
-  // 两套 publicConfig 集中在 src/cloud/config.ts，这里只注入选择用的标记。
-  define: {
-    'import.meta.env.VITE_CLOUD_VARIANT': JSON.stringify(mobile ? 'mobile' : ''),
-  },
+  // 2026-12-21 起不再分随身版：云环境统一（src/cloud/config.ts 只留一套），
+  // 不再按构建变体注入 VITE_CLOUD_VARIANT。dist-mobile 仅为本地手机专版构建能力保留，
+  // 不再单独对外部署为独立应用。
   base: './',
   resolve: {
     // 2026-12-04 性能优化：React → Preact 兼容层

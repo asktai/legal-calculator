@@ -10,11 +10,11 @@
 
 | 产物 | 命令 | 输出 | 用途 |
 | --- | --- | --- | --- |
-| 主站 | `npm run build` | `dist/` | 主入口：H5 顶栏 + 单视图 + 底部 tab（宽屏底栏转左侧竖栏），功能最全 |
-| 随身版 | `npm run build:mobile` | `dist-mobile/` | 手机入口（`mobile.html`）：**与主站同一个 App**，只差 HTML 标题与云环境，微信里转发打开 |
+| 主站 | `npm run build` | `dist/` | 主入口：H5 顶栏 + 单视图 + 底部 tab（宽屏底栏转左侧竖栏），功能最全；2026-12-21 起即手机 / 微信入口，不再另分随身版 |
+| 移动端（本地构建） | `npm run build:mobile` | `dist-mobile/` | 手机专版构建能力（`mobile.html`）：**与主站同一个 App**，只差 HTML 标题；不再单独对外部署（原随身版应用已下线） |
 | 单文件版 | `npm run build:single` | `dist-single/index.html` | 一个 HTML 自带 JS/CSS/数据，双击即用；随四件套的 `.html` 发布 |
 
-三套共用**同一个 `App` 与同一批组件**（2.0.0 起主站/随身版合一，`mobile.tsx` 直接渲染 `App`，不再有独立 `MobileLanding`）；共用 `src/core/` 引擎；界面框架用 Preact 兼容层（`vite.config.ts` 的 alias），不是 React 直连。
+三套共用**同一个 `App` 与同一批组件**（2.0.0 起主站/移动端合一，`mobile.tsx` 直接渲染 `App`，不再有独立 `MobileLanding`）；共用 `src/core/` 引擎；界面框架用 Preact 兼容层（`vite.config.ts` 的 alias），不是 React 直连。2026-12-21 起云环境也统一（不再按构建变体隔离）。
 
 ### 主站页面地图（`src/App.tsx`）
 
@@ -31,9 +31,9 @@
 
 固定层（`src/App.tsx` 的 H5 壳）：顶栏 `.topbar`（2.0.1 起简化为小印章「法」+ 名称 + 四主题把手；版本胶囊与登录位移到「算」页首屏 `HomeHub`）；底部 `.tabbar` 6 列——5 个主 tab「算 / 报告（带条数徽标）/ 问AI / 查 / 导航」+「更多」浮层（教程、关于），点浮层项自动收起（2.0.3 起按主次位序把报告提到第二位）；tab 图标 21px 加粗、文字 12px 加粗、未选中用 `--text-2`、项间细分隔线、选中态金色短线＋浅色胶囊底，底栏 64px；宽屏 ≥900px 时底栏整条移到左侧变竖栏、顶栏横跨、内容居中；切 tab 只换单视图，问AI 面板实例与会话不丢。计算器详情页归「算」高亮，教程/关于归「更多」高亮。右下角两个悬浮球（问AI / 报告）与手机汉堡抽屉已取消。toast 与分享/二维码弹层（`.share-toast`、`.share-modal`）保留。
 
-### 随身版页面地图
+### 移动端页面地图（本地构建）
 
-与主站**同一套页面地图**（上表）。2.0.0 起 `mobile.tsx` 直接渲染 `App`，不再维护独立的 `MobileLanding.tsx` 双份界面；两入口只差 HTML 标题与 `VITE_CLOUD_VARIANT` 云环境（见 `vite.config.ts`）。原随身版专属的 `.ml-*` 样式（`mobile.css`）不再挂载。
+与主站**同一套页面地图**（上表）。2.0.0 起 `mobile.tsx` 直接渲染 `App`，不再维护独立的 `MobileLanding.tsx` 双份界面；2026-12-21 起云环境也统一，`mobile.tsx` 入口只差 HTML 标题。原移动端专属的 `.ml-*` 样式（`mobile.css`）不再挂载；该构建不再单独对外部署（原随身版应用已下线）。
 
 ---
 
@@ -48,10 +48,10 @@
 | 多方案比对 | `core/compare.ts`、`CalcPage.tsx` 对比模式 | 同一计算器下并列多套方案：共用参数只填一次，方案可增删/复制；对比表标最低/最高，单列最大差额；可整组加入报告；带 `compare` 载荷的分享链接打开即还原并直接进比对模式 |
 | 报告中心 | `components/ReportBuilder.tsx`、`core/report.ts`、`core/reportFormats.ts`、`core/xlsxLite.ts` | 勾选项目、上下排序、可编辑报告标题与结论备注、实时预览；7 种导出（Markdown / Word `.doc` / Excel `.xlsx` / HTML / PDF（打印另存）/ 纯文本 / PNG 长图）可多选批量，导出后自动做结构校验 |
 | 分享测算单 | `components/ShareBar.tsx`、`components/ShareModals.tsx`、`core/share.ts`、`core/shareKit.ts` | 学知薇分享模块：一键打包（系统分享图＋文案＋链接，不支持时复制文案并下载图）、复制文本、分享图（四规格：方图 1:1 / 竖图 3:4 / 长图 9:16 / A4 单，随当前主题配色，可下载 PNG 或 A4 PDF）、下载 PDF（自写单页真 PDF）、发送链接（压缩链接）、二维码卡（独立一码一卡带标题/域名/落款，纯白底黑码、静区 ≥4 模块）、打印 A4；落款统一「网页版 V· 技能内核 V · 测算日期 ·（署名）」＋免责声明；可选本机署名（键 `legal-calculator.share-signer`，不进链接）；右上「记录」看本机分享历史（最多 12 条，可复制链接/删/清空） |
-| 分享本技能 | `components/SkillShare.tsx`、`core/skillPromo.ts` | 三处下载区下方各一个推广位；先选分享范围（技能版 / 网页版 / 随身版，链接、二维码、分享图、文案排序跟着变）；4 个出口：一键打包、推广文案（卖点 + 三个链接，主推项排第一）、推广图（四规格分享图 + A4 PDF）、二维码卡（当前范围）；右上「记录」看本机分享历史 |
+| 分享本技能 | `components/SkillShare.tsx`、`core/skillPromo.ts` | 三处下载区下方各一个推广位；先选分享范围（技能版 / 网页版，二选一，链接、二维码、分享图、文案排序跟着变；2026-12-21 起不再分随身版，网页版即手机入口）；4 个出口：一键打包、推广文案（卖点 + 两个链接，主推项排第一）、推广图（四规格分享图 + A4 PDF）、二维码卡（当前范围）；右上「记录」看本机分享历史 |
 | 问AI | `components/AiAskPanel.tsx`、`core/aiAsk.ts`、`core/aiFiles.ts`、`core/aiVoice.ts`、`cloud/client.ts`（`cloud.llm`） | 大白话提问 → 选计算器、抽参数、答法律计算问题。免费通道走应用云服务大模型（匿名可用，本机每日限 3 次，防刷计入 `legal-calculator.ai-quota`）；用完、账号额度受限或校验不通过时，就地提示并展开「我的 API」配置面板（Base URL / API Key / 模型名 / 转写模型，OpenAI 兼容，存本机 `legal-calculator.ai-api`，不占免费次数）；模型输出按字段表白名单校验，精确数字只由计算器引擎算；会话存 sessionStorage（键 `legal-calculator.ai-chat`）。**输入方式**：打字；📷 拍照（`capture=environment` 手机调相机）；🖼 本地图片或文件；拖拽文件到面板；输入框粘贴截图；🎤 浏览器语音识别（Web Speech，边说边进输入框可改再发）；配了 API 后出现 ⏺ 录音（MediaRecorder 录音 → `POST {baseUrl}/audio/transcriptions`，默认模型 whisper-1，可填「转写模型」）。**附件**每次最多 5 个（图片与文件合计）：图片 canvas 压到长边 1280px JPEG（白底）+ 160px 缩略图随消息存；文本文件（.txt/.md/.csv/.json/.log）与 PDF 各读前 2000 字；PDF 用自写轻量提取器（DecompressionStream 解 FlateDecode + ASCII85、合并 ToUnicode CMap、按 /Length 精确切流、扫全部字符串）在本机提字，扫描件/加密 PDF 读不出时提示改拍照/截图；图片以 OpenAI 兼容 `image_url` 多模态内容发给 AI，免费通道自动挑 `supportsImages` 的模型（无看图模型报 `AI_NO_VISION` 提示配视觉 API），附件文字拼进用户消息；附件只存本机、不上传本站 |
-| 网址导航 | `components/SiteNav.tsx`、`core/siteNav.ts` | 6 组 24 条外部实用站点（2026-12-20 逐条联网核验返回 200 才收；核验不通的宁缺毋滥）：法源与法规、案例与裁判、立案与诉讼服务、执行、资产与主体、办案计算与法律工具、通用计算与公开数据；每条含名称 / 网址 / 一句用途 / 属性标签（官方 / 工具 / 免费）/ 办案场景标签 `scenes`（`NAV_SCENES` 7 个场景，可多个）；搜索 + 按场景筛选（上排，chip 带条数；按钮按命中条数从多到少排 `NAV_SCENES_BY_COUNT`，同数按流程原序，条数固定不随搜索变）+ 按分组筛选（下排，按所选场景计数，0 条置灰，切换场景自动退回「全部分组」）；外链一律 `target="_blank" rel="noopener noreferrer"`，不埋点；每组可挂「本站直达」计算器 id，点开进详情页（随身版切回「算」并展开） |
-| 登录与云同步 | `components/AuthBar.tsx`、`cloud/api.ts`、`cloud/client.ts`、`cloud/config.ts` | WorkBuddy 登录后报告按账号保存（数据库 RLS 隔离，前端不传 owner_id）；未登录照常计算，报告仅本次会话；主站/单文件与随身版走两套云环境（`VITE_CLOUD_VARIANT` 切换）；登录条收进顶栏右侧，隐藏长同步文案只留按钮与用户名 |
+| 网址导航 | `components/SiteNav.tsx`、`core/siteNav.ts` | 6 组 24 条外部实用站点（2026-12-20 逐条联网核验返回 200 才收；核验不通的宁缺毋滥）：法源与法规、案例与裁判、立案与诉讼服务、执行、资产与主体、办案计算与法律工具、通用计算与公开数据；每条含名称 / 网址 / 一句用途 / 属性标签（官方 / 工具 / 免费）/ 办案场景标签 `scenes`（`NAV_SCENES` 7 个场景，可多个）；搜索 + 按场景筛选（上排，chip 带条数；按钮按命中条数从多到少排 `NAV_SCENES_BY_COUNT`，同数按流程原序，条数固定不随搜索变）+ 按分组筛选（下排，按所选场景计数，0 条置灰，切换场景自动退回「全部分组」）；外链一律 `target="_blank" rel="noopener noreferrer"`，不埋点；每组可挂「本站直达」计算器 id，点开进详情页（移动端切回「算」并展开） |
+| 登录与云同步 | `components/AuthBar.tsx`、`cloud/api.ts`、`cloud/client.ts`、`cloud/config.ts` | WorkBuddy 登录后报告按账号保存（数据库 RLS 隔离，前端不传 owner_id）；未登录照常计算，报告仅本次会话；2026-12-21 起所有入口统一连同一套云环境（不再按构建变体隔离），报告按同一账号互通；登录条收进顶栏右侧，隐藏长同步文案只留按钮与用户名 |
 | 下载与二维码 | `assets/qrDataUrl.ts`、下载区、`SkillShare` | 网页版与技能包两枚原生二维码、主站/备用站链接、技能下载落地页；推广位物料由 `skillPromo.ts` 现拼 |
 | 四主题 | `components/ThemeSwitcher.tsx`、`index.css` | 知薇色卡系（v2.2.0）：纸金（默认）/ 青花 / 竹影 / 夜金；四套取自形象物知薇自己的推广色卡（references/14 色轴），有出处合人设；把手从右侧竖排改为顶栏胶囊，选择写入 `lc-theme`，首屏内联脚本先还原防闪白；键名沿用旧值，老用户无需清缓存 |
 
@@ -60,7 +60,7 @@
 - 链接查询参数 `s` 只放**输入**（一键测算模板 id + 字段 / 计算器 id + 参数，可选 `compare`），不放结果；打开时用当前规则重算。
 - 载荷先序列化再 `deflate-raw` 压缩（`CompressionStream`）转 base64url，加 `z.` 前缀；压不短则退回明文；旧明文链接照常可读。
 - 入口渲染前 `initSharePayload()` 异步解压并读完即清地址栏参数，路由与参数由启动快照一次定好；无数据链接照常打开默认页。
-- 随身版没有多方案比对界面，带 `compare` 的链接按首个方案单算兜底。
+- 移动端没有多方案比对界面，带 `compare` 的链接按首个方案单算兜底。
 
 ### 本地存储键一览
 
@@ -75,7 +75,7 @@
 | `legal-calculator.ai-quota` | 问AI 免费通道当日已用次数（跨日自动清零） |
 | `legal-calculator.ai-api` | 用户自己的 API 配置（接口地址 / API Key / 模型名；只存本机，不上传） |
 | `legal-calculator.ai-chat`（sessionStorage） | 问AI 本次会话对话记录（关标签页即清） |
-| `legal-calculator.mobile-report` | 随身版报告清单 |
+| `legal-calculator.mobile-report` | 移动端报告清单（key 沿用历史命名，数据随云环境统一已并入主站账号） |
 
 ---
 
@@ -85,7 +85,7 @@
 
 - **统一 H5 壳**：`.app-shell` 三行网格（顶栏 56px / 单视图 1fr / 底栏 64px+安全区，2.0.3 起加高），`height:100dvh`；顶栏 `.topbar` 放小印章「法」+ 名称 + 主题胶囊（2.0.1 起版本胶囊与登录条下移首屏）；「算」页首屏 `.hub` 白卡片：46px 金渐变方章 + 大标题 + 工具数与版本胶囊 → 登录条（主色实底按钮）→ 搜索框 → 报告中心柔红卡 → 7 大类折叠树（`.hub-group-head` / `.hub-item`，点项进计算器详情），类名统一 `.hub-*` 不与侧栏 `.nav-*` 冲突；底栏 `.tabbar` 6 列等分、64px 高、项间细分隔线，5 主 tab（算 / 报告 / 问AI / 查 / 导航）+「更多」（贴底向上浮层），带条数徽标；图标 21px 加粗、文字 12px，选中项金色短线 + 浅底胶囊；宽屏 ≥900px 时整体切两列网格：顶栏横跨，底栏变左侧 215px 竖栏（图标+文字横排，52px 行高，选中左侧金线 + 浅底），内容 `.main-inner` 居中 max-width 920px。分享条、推广位等强调块用 `--rose-*` 柔红系，与金青主色不打架。
 - **断点**：H5 壳只有 900px 一个断点（手机底栏 / 桌面竖栏）；页面内部网格仍保留 1000 / 860 / 720 三档逐级折单列。
-- **随身版**：2.0.0 起不再有独立竖屏布局与 `mobile.css`，与主站同构；`mobile.html` 只换标题与 `theme-color`。
+- **移动端**：2.0.0 起不再有独立竖屏布局与 `mobile.css`，与主站同构；`mobile.html` 只换标题与 `theme-color`，该本地构建不再单独对外部署。
 
 ### 2. 视觉体系（四主题 CSS 变量）
 

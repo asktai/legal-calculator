@@ -17,7 +17,7 @@
  *   3. skill/VERSION.md 的 版本沿革 表
  *   4. skill/LICENSE.md 头部的版本行
  */
-export const VERSION = '1.18.1';
+export const VERSION = '1.18.2';
 
 /** 发布日期（YYYY-MM-DD） */
 export const RELEASE_DATE = '2026-12-21';
@@ -25,8 +25,9 @@ export const RELEASE_DATE = '2026-12-21';
 /**
  * 网页版（界面）版本号 —— 独立于技能包版本。
  * 现状保留：与技能包同值起步，之后各自 bump。
+ * 2026-12-21：不再分随身版（分享口径二选一、云环境统一），改结构升主位 → 3.0.0。
  */
-export const WEB_VERSION = '2.2.0';
+export const WEB_VERSION = '3.0.0';
 
 /** 版本状态：Stable / Beta / RC / Draft */
 export const RELEASE_CHANNEL = 'Stable';

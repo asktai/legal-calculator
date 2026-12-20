@@ -1,5 +1,5 @@
 /**
- * PC 版「关于」页 —— 随身版 about tab 的内容宽屏化，文案一字不改。
+ * PC 版「关于」页 —— 移动端 about tab 的内容宽屏化，文案一字不改。
  * 声明 + 二维码下载区（网页版 / 技能包两码）。
  */
 import { ALL_CALCULATORS } from '../core/calculators';

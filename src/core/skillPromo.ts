@@ -1,24 +1,23 @@
 /**
- * 分享本技能（推广位）：一句话卖点 + 三个落地链接 + 按范围出分享图、二维码卡。
- * 学知薇工坊：先选分享范围（技能版 / 网页版 / 随身版），链接、二维码、海报跟着变。
- * 只在本机拼文案与画图，不上传；三个链接都是公开入口，写死在下面这一处。
+ * 分享本技能（推广位）：一句话卖点 + 两个落地链接 + 按范围出分享图、二维码卡。
+ * 学知薇工坊：先选分享范围（技能版 / 网页版），链接、二维码、海报跟着变。
+ * 只在本机拼文案与画图，不上传；两个链接都是公开入口，写死在下面这一处。
+ * 2026-12-21 起不再分随身版：法律计算器大全以适配 H5 为主，网页版本身即适配手机，
+ * 原「随身版」独立入口（legal-calc-mobile）已下线，网页版链接即手机入口。
  */
 import { PRODUCT_NAME, VERSION, WEB_VERSION, AUTHOR } from './version';
 import type { ShareFigureData, QrCardData } from './shareKit';
 
 /** 技能包下载落地页（主推） */
 export const PROMO_SKILL = 'https://legal-calc-skill.app.workbuddy.host/?sharecode=QMU2663FUP';
-/** 工具网页版（不装也能用） */
+/** 工具网页版（不装也能用，H5 适配手机，即原随身版入口） */
 export const PROMO_TOOL = 'https://legal-calculator-suite.app.workbuddy.host/?sharecode=H7T3ASDJM6';
-/** 随身版（手机竖屏） */
-export const PROMO_MOBILE = 'https://legal-calc-mobile.app.workbuddy.host/';
 
-export type PromoScope = 'skill' | 'tool' | 'mobile';
+export type PromoScope = 'skill' | 'tool';
 
 export const PROMO_SCOPES: { id: PromoScope; label: string; short: string; url: string; how: string }[] = [
   { id: 'skill', label: '技能版', short: '装进 WorkBuddy，说「算一下诉讼费」', url: PROMO_SKILL, how: '装进 WorkBuddy，说「算一下诉讼费」' },
-  { id: 'tool', label: '网页版', short: '打开就能用，不装东西', url: PROMO_TOOL, how: '打开就能用，不装东西，微信里也能先看' },
-  { id: 'mobile', label: '随身版', short: '手机竖屏，像 App 一样用', url: PROMO_MOBILE, how: '手机竖屏，像 App 一样用' },
+  { id: 'tool', label: '网页版', short: '打开就能用，不装东西', url: PROMO_TOOL, how: '打开就能用，不装东西，手机/微信里都能直接用' },
 ];
 
 export function promoScope(id: PromoScope) {
@@ -38,16 +37,16 @@ export const PROMO_POINTS = [
 const PROMO_SIGN = `${PRODUCT_NAME} · 网页版 V${WEB_VERSION} · 技能内核 V${VERSION} · 作者：${AUTHOR}`;
 export const PROMO_DISCLAIMER = '测算结果仅供参考，不构成法律意见；个人自用免费。';
 
-/** 推广文案：三个链接都在，当前范围排第一并标「主推」 */
+/** 推广文案：两个链接都在，当前范围排第一并标「主推」 */
 export function promoText(scope: PromoScope = 'skill'): string {
   const cur = promoScope(scope);
   const ordered = [cur, ...PROMO_SCOPES.filter((s) => s.id !== scope)];
-  const marks = ['①', '②', '③'];
+  const marks = ['①', '②'];
   return [
     `【${PRODUCT_NAME}】${PROMO_TAGLINE}`,
     ...PROMO_POINTS.map((p) => `· ${p}`),
     '',
-    `三种打开方式，个人自用免费（本次主推：${cur.label}）：`,
+    `两种打开方式，个人自用免费（本次主推：${cur.label}）：`,
     ...ordered.map((s, i) => `${marks[i]} ${s.label}（${s.short}）：${s.url}`),
     '',
     `—— ${PROMO_SIGN}`,

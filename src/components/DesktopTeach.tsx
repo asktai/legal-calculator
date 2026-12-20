@@ -1,5 +1,5 @@
 /**
- * PC 版「教程」页 —— 随身版 teach tab 的内容宽屏化，文案一字不改。
+ * PC 版「教程」页 —— 移动端 teach tab 的内容宽屏化，文案一字不改。
  * 这一页讲「怎么用、怎么装」，不讲判据。
  */
 import { WEB_VERSION } from '../core/version';

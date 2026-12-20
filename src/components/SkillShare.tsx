@@ -1,8 +1,9 @@
 /**
- * 分享本技能（下载区旁）：先选分享范围（技能版 / 网页版 / 随身版），链接、二维码、分享图跟着变。
+ * 分享本技能（下载区旁）：先选分享范围（技能版 / 网页版），链接、二维码、分享图跟着变。
  * 四个出口：一键打包（系统分享图＋文案＋链接；不支持时复制文案并下载图）、推广文案、
  * 推广图（四规格分享图 + A4 PDF）、二维码卡（一码一卡）；另有本机分享历史（最多 12 条）。
- * 容器与按钮复用分享测算单的 .share-bar 样式，随身版跟着移动端样式走。
+ * 容器与按钮复用分享测算单的 .share-bar 样式，移动端跟着移动端样式走。
+ * 2026-12-21 起不再分随身版：网页版本身 H5 适配手机，分享范围只剩技能版 / 网页版。
  */
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -78,7 +79,7 @@ export function SkillShare({ label = '分享本技能 · 推荐给同行' }: { l
   const handleCopy = async () => {
     const ok = await copyText(promoText(scope));
     if (ok) pushShareHist('推广文案', cur.label, cur.url);
-    flash(ok ? '推广文案已复制（含三个链接），粘到微信 / 群里即可' : '复制失败，请手动选择文本');
+    flash(ok ? '推广文案已复制（含两个链接），粘到微信 / 群里即可' : '复制失败，请手动选择文本');
   };
 
   /* ── 推广分享图（四规格 + PDF） ── */
@@ -175,7 +176,7 @@ export function SkillShare({ label = '分享本技能 · 推荐给同行' }: { l
 
   const acts: Array<[string, string, string, string, () => void]> = [
     ['pack', '💬', '一键打包', '系统分享图＋文案＋链接；不支持时复制文案并下载图', () => { void pack(); }],
-    ['text', '📄', '推广文案', '复制卖点 + 三个链接，粘到微信 / 群 / 朋友圈', () => { void handleCopy(); }],
+    ['text', '📄', '推广文案', '复制卖点 + 两个链接，粘到微信 / 群 / 朋友圈', () => { void handleCopy(); }],
     ['poster', '🎨', '推广图', '四种规格分享图 + A4 PDF，随当前主题配色', () => openFigure('card')],
     ['qr', '▦', '二维码卡', '一码一卡，当前范围的二维码与落款', () => { void openQr(); }],
   ];
