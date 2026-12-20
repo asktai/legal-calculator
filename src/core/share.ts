@@ -9,37 +9,45 @@
  *    免得刷新反复还原、或把旧载荷再编进新链接。
  */
 import QRCode from 'qrcode';
-import type { CalcValues } from './types';
+import type { CalcOption, CalcValues } from './types';
 import type { QuickFields } from './quickCalc';
 import { money } from './format';
+import { PRODUCT_NAME, VERSION, WEB_VERSION } from './version';
 
 /* ───────────────────────── 载荷 ───────────────────────── */
 
+/** 多方案比对载荷：各方案只带输入，结果照旧由 core 现算 */
+export type ShareCompare = { shared: CalcValues; options: CalcOption[] };
+
 export type SharePayload =
   | { v: 1; kind: 'quick'; templateId: string; fields: QuickFields }
-  | { v: 1; kind: 'calc'; calcId: string; values: CalcValues };
+  | { v: 1; kind: 'calc'; calcId: string; values: CalcValues; compare?: ShareCompare };
 
 const PARAM = 's';
 
+const b64 = (s: string): string => btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const ub64 = (s: string): string => s.replace(/-/g, '+').replace(/_/g, '/');
+
 function encodePayload(p: SharePayload): string {
-  const bytes = new TextEncoder().encode(JSON.stringify(p));
-  let bin = '';
-  bytes.forEach((b) => { bin += String.fromCharCode(b); });
-  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return b64(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(p))));
 }
 
-function decodePayload(s: string): SharePayload | null {
+/** 解析载荷 JSON；旧链接没有 compare 字段也照常通过 */
+function parsePayload(json: string): SharePayload | null {
   try {
-    const b64 = s.replace(/-/g, '+').replace(/_/g, '/');
-    const bin = atob(b64);
-    const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
-    const p = JSON.parse(new TextDecoder().decode(bytes)) as SharePayload;
+    const p = JSON.parse(json) as SharePayload & { compare?: unknown };
     if (!p || p.v !== 1) return null;
     if (p.kind === 'quick') {
       return typeof p.templateId === 'string' && p.fields && Number(p.fields.amount) > 0 ? p : null;
     }
     if (p.kind === 'calc') {
-      return typeof p.calcId === 'string' && p.values && typeof p.values === 'object' ? p : null;
+      if (typeof p.calcId !== 'string' || !p.values || typeof p.values !== 'object') return null;
+      const c = p.compare as ShareCompare | undefined;
+      const ok = !!c && typeof c.shared === 'object' && !!c.shared && Array.isArray(c.options)
+        && c.options.length > 1 && c.options.every((o) => !!o && typeof o.name === 'string' && !!o.values);
+      return ok
+        ? { v: 1, kind: 'calc', calcId: p.calcId, values: p.values, compare: { shared: c!.shared, options: c!.options } }
+        : { v: 1, kind: 'calc', calcId: p.calcId, values: p.values };
     }
     return null;
   } catch {
@@ -47,41 +55,74 @@ function decodePayload(s: string): SharePayload | null {
   }
 }
 
-/** 生成带数据的可还原链接；保留地址栏原有参数（尤其 sharecode） */
-export function buildShareUrl(p: SharePayload): string {
+const unb64 = (s: string): Uint8Array => Uint8Array.from(atob(ub64(s)), (c) => c.charCodeAt(0));
+
+function decodePayload(s: string): SharePayload | null {
+  try {
+    return parsePayload(new TextDecoder().decode(unb64(s)));
+  } catch {
+    return null;
+  }
+}
+
+/** 载荷大（尤其多方案）时用 deflate-raw 压缩，前缀 z. 区分；压不短就用明文 */
+async function packPayload(p: SharePayload): Promise<string> {
+  const plain = encodePayload(p);
+  try {
+    const buf = await new Response(
+      new Blob([JSON.stringify(p)]).stream().pipeThrough(new CompressionStream('deflate-raw')),
+    ).arrayBuffer();
+    const z = 'z.' + b64(String.fromCharCode(...new Uint8Array(buf)));
+    return z.length < plain.length ? z : plain;
+  } catch {
+    return plain;
+  }
+}
+
+async function unpackPayload(s: string): Promise<SharePayload | null> {
+  if (!s.startsWith('z.')) return decodePayload(s);
+  try {
+    const json = await new Response(
+      new Blob([unb64(s.slice(2)).buffer as ArrayBuffer]).stream().pipeThrough(new DecompressionStream('deflate-raw')),
+    ).text();
+    return parsePayload(json);
+  } catch {
+    return null;
+  }
+}
+
+function urlWithPayload(raw: string): string {
   const u = new URL(window.location.href);
-  u.searchParams.set(PARAM, encodePayload(p));
+  u.searchParams.set(PARAM, raw);
   return u.toString();
 }
 
-/** 读取并校验地址栏载荷；非法载荷当没有处理，不抛错吓人 */
-export function readSharePayload(): SharePayload | null {
-  const s = new URLSearchParams(window.location.search).get(PARAM);
-  return s ? decodePayload(s) : null;
+/** 生成带数据的可还原链接（明文同步版）；ShareBar 随后会换成压缩版 */
+export function buildShareUrl(p: SharePayload): string {
+  return urlWithPayload(encodePayload(p));
 }
 
-/** 读完即从地址栏清掉载荷，保留 sharecode 等其他参数 */
-export function clearShareParam(): void {
+/** 压缩版链接：能压短就压，旧链接（明文）照样能读 */
+export async function buildShareUrlCompact(p: SharePayload): Promise<string> {
+  return urlWithPayload(await packPayload(p));
+}
+
+/** 启动快照：入口渲染前 await initSharePayload() 读完载荷（压缩的要异步解压），读完即清地址栏参数 */
+let bootSnapshot: { read: boolean; payload: SharePayload | null } = { read: false, payload: null };
+
+export async function initSharePayload(): Promise<void> {
+  if (bootSnapshot.read) return;
+  bootSnapshot.read = true;
+  const s = new URLSearchParams(window.location.search).get(PARAM);
+  if (!s) return;
+  bootSnapshot.payload = s.startsWith('z.') ? await unpackPayload(s) : decodePayload(s);
   const u = new URL(window.location.href);
-  if (!u.searchParams.has(PARAM)) return;
   u.searchParams.delete(PARAM);
   window.history.replaceState(null, '', u.toString());
 }
 
-/**
- * 启动时取一次载荷并立刻从地址栏清掉。
- * 为什么放在模块级缓存：React StrictMode 会双调用初始化函数，若在组件里
- * 「读 + 清」，第二次就读不到了；模块只求值一次，两个入口页共用同一份快照。
- */
-let bootSnapshot: { read: boolean; payload: SharePayload | null } = { read: false, payload: null };
+/** 取启动时读好的载荷（initSharePayload 已调用） */
 export function takeSharePayload(): SharePayload | null {
-  if (!bootSnapshot.read) {
-    bootSnapshot.read = true;
-    if (typeof window !== 'undefined') {
-      bootSnapshot.payload = readSharePayload();
-      clearShareParam();
-    }
-  }
   return bootSnapshot.payload;
 }
 
@@ -117,7 +158,7 @@ export interface ShareView {
   note?: string;
 }
 
-/** 纯文本：直接可粘进微信 / 备忘录，链接放最后一行 */
+/** 纯文本：直接可粘进微信 / 备忘录，链接放最后；带口径版本、日期与免责声明 */
 export function buildShareText(view: ShareView, url: string): string {
   const out: string[] = [`【${view.title}】`];
   // 项目主题是这份单子的识别信息，紧随抬头单列一行；没有则不留空行
@@ -132,8 +173,28 @@ export function buildShareText(view: ShareView, url: string): string {
   }
   if (view.total) out.push(`★ ${view.totalLabel ?? '合计'}：${view.total}${view.totalPct ? `　${view.totalPct}` : ''}`);
   if (view.note) out.push('', view.note);
-  out.push('', `测算链接：${url}`);
+  const signer = getShareSigner();
+  out.push('', `测算链接：${url}`, '', `—— ${PRODUCT_NAME} · ${shareStamp()}${signer ? ` · 分享人：${signer}` : ''}`, SHARE_DISCLAIMER);
   return out.join('\n');
+}
+
+/* ───────────────────────── 法律要素与署名（分享落款） ───────────────────────── */
+
+export const SHARE_DISCLAIMER = '本测算依据现行规定自动生成，仅供参考，不构成法律意见；具体以司法机关认定及最新规定为准。';
+
+const SIGNER_KEY = 'legal-calculator.share-signer';
+
+/** 署名（律所 / 团队 / 经办人）：只存本机，不进分享链接 */
+export function getShareSigner(): string {
+  try { return localStorage.getItem(SIGNER_KEY)?.trim() ?? ''; } catch { return ''; }
+}
+export function setShareSigner(v: string): void {
+  try { v.trim() ? localStorage.setItem(SIGNER_KEY, v.trim()) : localStorage.removeItem(SIGNER_KEY); } catch { /* 隐私模式静默降级 */ }
+}
+
+/** 口径版本 + 生成日期：对外标明测算时点，避免旧口径被当成现行结论引用 */
+export function shareStamp(): string {
+  return `网页版 V${WEB_VERSION} · 技能内核 V${VERSION} · 测算日期 ${new Date().toLocaleDateString('zh-CN')}`;
 }
 
 /* ───────────────────────── 通用结果卡（普通计算器出图） ───────────────────────── */
@@ -203,8 +264,12 @@ export function resultCardHtml(view: ShareView): string {
       <tbody>${lineHtml}</tbody>
     </table>
     ${totalHtml}${noteHtml}
-    <div style="${st({ marginTop: '22px', paddingTop: '10px', borderTop: `1px dashed ${C.border}`, fontSize: '10.5px', color: C.text3, display: 'flex', justifyContent: 'space-between' })}">
-      <span>法律计算器大全 · 测算结果</span><span>${new Date().toLocaleDateString('zh-CN')}</span>
+    <div style="${st({ marginTop: '22px', paddingTop: '10px', borderTop: `1px dashed ${C.border}`, fontSize: '10.5px', color: C.text3, lineHeight: '1.7' })}">
+      <div style="${st({ display: 'flex', justifyContent: 'space-between', gap: '12px' })}">
+        <span>${esc(PRODUCT_NAME)} · 测算结果${getShareSigner() ? ` · 分享人：${esc(getShareSigner())}` : ''}</span>
+        <span>${esc(shareStamp())}</span>
+      </div>
+      <div>${esc(SHARE_DISCLAIMER)}</div>
     </div>
   </div>
   </body></html>`;
@@ -287,4 +352,91 @@ export function makeQrCode(url: string): Promise<string> {
 /** 金额展示统一走 core/format，避免分享出去的数与面板不一致 */
 export function fmtMoney(n: number): string {
   return `${money(n)} 元`;
+}
+
+/* ───────────────────────── 海报 / 二维码卡片（canvas 直绘，零依赖） ───────────────────────── */
+
+function fitText(g: CanvasRenderingContext2D, s: string, maxW: number): string {
+  if (g.measureText(s).width <= maxW) return s;
+  let t = s;
+  while (t.length > 1 && g.measureText(t + '…').width > maxW) t = t.slice(0, -1);
+  return t + '…';
+}
+
+export async function composePosterPng(view: ShareView, qr: string): Promise<string> {
+  const W = 640, P = 40, M = W - P * 2;
+  const img = new Image();
+  img.src = qr;
+  await img.decode();
+  const rows = view.lines.slice(0, 6);
+  const more = view.lines.length > 6;
+  const H = 470 + (view.total ? 96 : 0) + rows.length * 30 + (more ? 24 : 0);
+  const cv = document.createElement('canvas');
+  cv.width = W;
+  cv.height = H;
+  const g = cv.getContext('2d')!;
+  g.fillStyle = '#fff';
+  g.fillRect(0, 0, W, H);
+  g.fillStyle = '#5b3df5';
+  g.fillRect(0, 0, W, 132);
+  g.fillStyle = '#fff';
+  g.font = `800 22px ${FONT}`;
+  g.fillText(PRODUCT_NAME, P, 56);
+  g.font = `12.5px ${FONT}`;
+  g.fillStyle = 'rgba(255,255,255,.85)';
+  g.fillText(`测算结果分享 · ${shareStamp()}`, P, 86);
+
+  let y = 176;
+  g.fillStyle = C.text;
+  g.font = `700 24px ${FONT}`;
+  g.fillText(fitText(g, view.title, M), P, y);
+  y += 34;
+  if (view.total) {
+    g.fillStyle = C.roseSoft;
+    g.fillRect(P, y, M, 76);
+    g.fillStyle = C.rose;
+    g.font = `600 13px ${FONT}`;
+    g.fillText(fitText(g, view.totalLabel ?? '合计', M - 28), P + 14, y + 26);
+    g.font = `800 28px ${FONT}`;
+    g.fillText(fitText(g, view.total, M - 28), P + 14, y + 60);
+    y += 96;
+  }
+  for (const l of rows) {
+    g.textAlign = 'left';
+    g.fillStyle = C.text2;
+    g.font = `13.5px ${FONT}`;
+    g.fillText(fitText(g, l.label.replace(/^　+/, ''), M - 180), P, y);
+    g.fillStyle = l.emphasis ? C.rose : C.text;
+    g.font = `700 13.5px ${FONT}`;
+    g.textAlign = 'right';
+    g.fillText(fitText(g, l.value, 170), W - P, y);
+    y += 30;
+  }
+  if (more) {
+    g.textAlign = 'left';
+    g.fillStyle = C.text3;
+    g.font = `12px ${FONT}`;
+    g.fillText(`共 ${view.lines.length} 项，扫码看完整明细`, P, y);
+    y += 24;
+  }
+
+  g.fillStyle = C.head;
+  g.fillRect(P, y, M, 188);
+  g.drawImage(img, P + 10, y + 10, 168, 168);
+  g.textAlign = 'left';
+  g.fillStyle = C.text;
+  g.font = `700 15px ${FONT}`;
+  g.fillText('扫码打开这份测算单', P + 196, y + 84);
+  g.fillStyle = C.text2;
+  g.font = `12px ${FONT}`;
+  g.fillText('链接可还原参数，改数复算', P + 196, y + 112);
+  y += 214;
+
+  const signer = getShareSigner();
+  g.fillStyle = C.text3;
+  g.font = `10.5px ${FONT}`;
+  g.fillText(fitText(g, `${shareStamp()}${signer ? ` · 分享人：${signer}` : ''}`, M), P, y);
+  y += 16;
+  g.fillText(fitText(g, SHARE_DISCLAIMER, M), P, y);
+  return cv.toDataURL('image/png');
 }

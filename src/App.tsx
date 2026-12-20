@@ -300,6 +300,7 @@ export default function App() {
               onAmountChange={setSharedAmount}
               onAddCompareToReport={addCompareToReport}
               restoredValues={boot?.kind === 'calc' && boot.calcId === route ? boot.values : null}
+              restoredCompare={boot?.kind === 'calc' && boot.calcId === route ? boot.compare ?? null : null}
               manualAmount={lineOverrides[route] ?? null}
               onSetManualAmount={(amount) => setLineOverride(route, amount)}
             />

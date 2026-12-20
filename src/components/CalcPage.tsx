@@ -30,6 +30,8 @@ interface Props {
   onAddCompareToReport: (calcId: string, options: CalcOption[], meta: ProjectMetaValue) => void;
   /** 分享链接还原：填好参数并直接出结果 */
   restoredValues?: CalcValues | null;
+  /** 分享链接还原：多方案比对（kind='calc' 且带 compare 载荷） */
+  restoredCompare?: { shared: CalcValues; options: CalcOption[] } | null;
   /** 一键测算面板手工填报的金额（覆盖自动测算值）；null = 未覆盖 */
   manualAmount?: number | null;
   /** 本页改了金额 → 回写覆盖表，面板同步 */
@@ -78,6 +80,7 @@ export function CalcPage({
   onAmountChange,
   onAddCompareToReport,
   restoredValues,
+  restoredCompare = null,
   manualAmount = null,
   onSetManualAmount,
 }: Props) {
@@ -108,11 +111,11 @@ export function CalcPage({
       /* 隐私模式禁用 localStorage 时静默降级：仅本次生效 */
     }
   };
-  /** 多方案比对模式 */
-  const [compare, setCompare] = useState(false);
-  const [sharedParams, setSharedParams] = useState<CalcValues>({});
+  /** 多方案比对模式（分享链接带 compare 载荷时直接进比对） */
+  const [compare, setCompare] = useState(!!restoredCompare);
+  const [sharedParams, setSharedParams] = useState<CalcValues>(restoredCompare?.shared ?? {});
   const [options, setOptions] = useState<CalcOption[]>(() =>
-    def ? [makeOption(def, 0), makeOption(def, 1)] : [],
+    restoredCompare?.options ?? (def ? [makeOption(def, 0), makeOption(def, 1)] : []),
   );
   const compareResult = useMemo(
     () => (def ? compareOptions(def, options.map((o) => ({ ...o, values: mergeValues(def, sharedParams, o.values) }))) : null),
@@ -179,6 +182,32 @@ export function CalcPage({
     }
     return result;
   }, [def, runValues, manualAmount]);
+
+  /** 多方案比对分享视图：各方案结果一行一项，最低项高亮，差额单列合计行 */
+  const compareView: ShareView | null = useMemo(() => {
+    if (!def || !compareResult || options.length < 2) return null;
+    const r = compareResult;
+    const lines = r.options.map((o) => {
+      const best = r.comparable && !r.uniform && o.amount !== null && o.amount === r.min;
+      return {
+        label: `${o.name}${o.note ? `（${o.note}）` : ''}${best ? ' · 最低' : ''}`,
+        value: `${o.mainValue}${o.mainUnit ? ` ${o.mainUnit}` : ''}`,
+        emphasis: best,
+      };
+    });
+    const gap = r.comparable && !r.uniform ? money((r.max ?? 0) - (r.min ?? 0)) : null;
+    return {
+      title: `${meta.title?.trim() || def.name} · 多方案比对`,
+      subtitle: `${def.name} · ${options.length} 个方案并列对比`,
+      meta: [
+        ...(meta.date ? [{ label: '项目时间', value: meta.date }] : []),
+        { label: '测算日期', value: new Date().toLocaleDateString('zh-CN') },
+      ],
+      lines,
+      ...(gap ? { totalLabel: '最大差额', total: `${gap} 元` } : {}),
+      note: gap ? '差额 = 最高方案 − 最低方案；逐项参数见方案比对表。' : '各方案结果一致或不可比，仅并列展示。',
+    };
+  }, [def, compareResult, options, meta]);
 
   if (!def) {
     return (
@@ -453,6 +482,7 @@ export function CalcPage({
 
         <div className="result-panel">
           {compare ? (
+            <>
             <div className="panel">
               <div className="panel-head">
                 <span>方案速览</span>
@@ -492,6 +522,20 @@ export function CalcPage({
                 })}
               </div>
             </div>
+            {compareView && (
+              <ShareBar
+                payload={{
+                  v: 1,
+                  kind: 'calc',
+                  calcId,
+                  values: mergeValues(def, sharedParams, options[0].values),
+                  compare: { shared: sharedParams, options },
+                }}
+                view={compareView}
+                imageName={`${projectName}_多方案比对`}
+              />
+            )}
+            </>
           ) : (
           <div className="panel">
             <div className="panel-head">

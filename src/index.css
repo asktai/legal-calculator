@@ -2016,9 +2016,49 @@ select {
   color: var(--rose-ink, #b84b60);
   letter-spacing: .02em;
 }
+.share-bar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 9px;
+}
+.share-bar-head .share-bar-label { margin-bottom: 0; }
+.share-sign-toggle {
+  max-width: 58%;
+  padding: 2px 9px;
+  border: 1px dashed var(--rose-border, #f0aeb8);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--rose-ink, #b84b60);
+  font-size: 11px;
+  line-height: 1.6;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.share-sign-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 9px;
+}
+.share-sign-row input {
+  flex: 1;
+  min-width: 130px;
+  padding: 6px 9px;
+  border: 1px solid var(--rose-border, #f0aeb8);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12px;
+}
+.share-sign-row span { font-size: 11px; color: var(--text-3); }
 .share-bar-buttons {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 8px;
 }
 .share-bar-buttons button {

@@ -8,10 +8,15 @@ import '../src/index.css';
 import './mobile.css';
 import { MobileLanding } from './components/MobileLanding';
 import { ThemeSwitcher } from './components/ThemeSwitcher';
+import { initSharePayload } from './core/share';
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <MobileLanding />
-    <ThemeSwitcher />
-  </StrictMode>,
-);
+const root = createRoot(document.getElementById('root')!);
+/* 分享载荷可能压缩过，解压是异步的：读完再渲染，启动时才一次定好路由与参数 */
+initSharePayload().catch(() => null).finally(() => {
+  root.render(
+    <StrictMode>
+      <MobileLanding />
+      <ThemeSwitcher />
+    </StrictMode>,
+  );
+});

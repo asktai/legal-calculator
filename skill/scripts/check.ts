@@ -805,12 +805,14 @@ function checkBundleWeight(): void {
   }
 
   /* 单文件体积上限（gzip 后）：超了说明又塞进了大东西。
-   * v1.16.0 起放宽 150 → 160 KB：推广页 + 随身版 tab + 教程内容后实测 153.2 KB，属正常增长。 */
+   * v1.16.0 起放宽 150 → 160 KB：推广页 + 随身版 tab + 教程内容后实测 153.2 KB，属正常增长。
+   * v1.16.6（网页版 1.19.0）放宽 160 → 165 KB：分享强化（对比可分享 / 海报 / PDF / 压缩链接）实测 162.0 KB，
+   *   已按用户 2026-12-20 确认放宽，留约 3 KB 余量。 */
   const single = path.join(BASE, 'dist-single/index.html');
   if (fs.existsSync(single)) {
     const gz = zlib.gzipSync(fs.readFileSync(single), { level: 9 }).length;
     const kb = gz / 1024;
-    const LIMIT = 160;
+    const LIMIT = 165;
     if (kb > LIMIT) {
       fail('dist-single/index.html', `gzip 后 ${kb.toFixed(1)} KB，超过 ${LIMIT} KB 上限——首屏传输量是被某个依赖吃掉的，查 package.json`);
     } else {
