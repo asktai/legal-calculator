@@ -2152,6 +2152,37 @@ select {
 }
 .share-modal-actions button:first-child { background: var(--primary); color: #fff; }
 
+/* ── 分享强化：范围选择、规格切换、二维码卡与分享历史弹层 ── */
+.share-head-acts { display: flex; align-items: center; justify-content: flex-end; gap: 6px; min-width: 0; flex-wrap: wrap; }
+.share-head-acts .share-sign-toggle { max-width: 190px; }
+.share-ver { font-size: 11px; color: var(--text-3); white-space: nowrap; }
+.share-scope-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+.share-scope-label { font-size: 11px; color: var(--text-3); }
+.share-chip { padding: 3px 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text-2); font-size: 12px; line-height: 1.6; cursor: pointer; }
+.share-chip.on { border-color: var(--rose-line, var(--primary)); background: var(--rose-bg, var(--primary-soft)); color: var(--rose-ink, var(--primary)); font-weight: 700; }
+.share-chip:disabled { opacity: .55; cursor: wait; }
+.share-scope-url { margin: 0 0 8px; font-size: 11px; color: var(--text-3); word-break: break-all; line-height: 1.45; }
+.share-modal-wide { width: min(94vw, 470px); max-height: 92vh; overflow-y: auto; }
+.share-spec-chips { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; margin-bottom: 12px; }
+.share-fig-preview { display: flex; align-items: center; justify-content: center; min-height: 180px; max-height: 56vh; overflow: hidden; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); }
+.share-fig-preview img { display: block; width: auto; max-width: 100%; max-height: 56vh; height: auto; margin: 0 auto; border: 0; border-radius: 0; }
+.share-fig-preview span, .share-qr-preview span { font-size: 12px; color: var(--text-3); }
+.share-qr-preview { display: flex; align-items: center; justify-content: center; min-height: 180px; }
+.share-qr-preview img { display: block; width: min(78vw, 300px); max-width: 100%; height: auto; border: 1px solid var(--border); border-radius: 12px; }
+.share-modal-actions-wrap { flex-wrap: wrap; }
+.share-modal-actions-wrap button { flex: 1 1 30%; min-width: 96px; }
+.share-hist-card > p { margin-bottom: 12px; }
+.share-hist-empty { padding: 26px 10px; font-size: 12px; color: var(--text-3); text-align: center; border: 1px dashed var(--border); border-radius: 10px; }
+.share-hist-list { display: flex; flex-direction: column; gap: 8px; max-height: 46vh; overflow-y: auto; text-align: left; margin-bottom: 4px; }
+.share-hist-item { padding: 9px 11px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); }
+.share-hist-meta { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.share-hist-meta b { font-size: 12px; color: var(--text); }
+.share-hist-meta span { font-size: 10.5px; color: var(--text-3); white-space: nowrap; }
+.share-hist-url { margin: 4px 0 6px; font-size: 10.5px; color: var(--text-3); word-break: break-all; line-height: 1.4; }
+.share-hist-acts { display: flex; gap: 6px; }
+.share-hist-acts button { padding: 3px 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text-2); font-size: 11px; cursor: pointer; }
+.share-hist-acts button:hover { border-color: var(--primary); color: var(--primary); }
+
 /* ── 四主题切换把手（右侧边缘）── */
 .theme-switcher {
   position: fixed;

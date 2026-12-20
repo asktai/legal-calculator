@@ -827,3 +827,11 @@ body {
   padding: 10px 15px;
   font-size: 13.5px;
 }
+
+/* ── 分享强化（随身版）：头部允许折行，范围与规格 chip 不挤爆 ── */
+.share-bar-head { flex-wrap: wrap; }
+.share-head-acts { flex: 1 1 auto; }
+.share-ver { white-space: normal; }
+.share-modal-wide { padding: 18px 14px 14px; }
+.share-fig-preview { max-height: 46vh; }
+.share-fig-preview img { max-height: 46vh; }

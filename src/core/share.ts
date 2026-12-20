@@ -197,84 +197,6 @@ export function shareStamp(): string {
   return `网页版 V${WEB_VERSION} · 技能内核 V${VERSION} · 测算日期 ${new Date().toLocaleDateString('zh-CN')}`;
 }
 
-/* ───────────────────────── 通用结果卡（普通计算器出图） ───────────────────────── */
-
-const esc = (s: unknown): string => String(s ?? '')
-  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-
-const st = (o: Record<string, string | number>): string =>
-  Object.entries(o).map(([k, v]) => `${k.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase())}:${v}`).join(';');
-
-const FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif";
-const C = {
-  text: '#241b3a', text2: '#5c5470', text3: '#8b8499',
-  primary: '#5b3df5', soft: '#f2efff', rose: '#a8345b', roseSoft: '#fff1f4',
-  border: '#e9e6f0', head: '#faf9fd', white: '#ffffff',
-};
-
-/**
- * 通用结果卡 HTML：内联样式，根节点必须是 report-root（composePng 按此取高度）。
- * 一键测算另有更正式的 A4 测算单，本卡只服务普通计算器的单结果。
- */
-export function resultCardHtml(view: ShareView): string {
-  const metaHtml = (view.meta ?? []).filter((m) => m.value && m.value !== '—').map((m) => `
-    <div style="${st({ display: 'flex', gap: '10px', padding: '7px 0', borderBottom: `1px solid ${C.border}`, fontSize: '12px' })}">
-      <span style="${st({ color: C.text3, minWidth: '84px' })}">${esc(m.label)}</span>
-      <b style="${st({ color: C.text, fontWeight: 600, flex: 1, wordBreak: 'break-word' })}">${esc(m.value)}</b>
-    </div>`).join('');
-
-  /* 占比列按需出现：普通计算器没有「占总费用」口径，传了 pct 才显示，避免整列「—」占地方 */
-  const hasPct = view.lines.some((l) => !!l.pct) || !!view.totalPct;
-  const pctTh = hasPct
-    ? `<th style="${st({ textAlign: 'right', padding: '0 10px 8px', fontSize: '10.5px', color: C.text3, borderBottom: `2px solid ${C.primary}` })}">占总费用 / 占标的</th>`
-    : '';
-  const lineHtml = view.lines.map((l) => `
-    <tr>
-      <td style="${st({ padding: '9px 10px', borderBottom: `1px solid ${C.border}`, fontSize: '12.5px', color: l.emphasis ? C.rose : C.text, fontWeight: l.emphasis ? 700 : 400, lineHeight: '1.55' })}">${esc(l.label)}</td>
-      <td style="${st({ padding: '9px 10px', borderBottom: `1px solid ${C.border}`, fontSize: '12.5px', color: l.emphasis ? C.rose : C.text, fontWeight: 600, textAlign: 'right', whiteSpace: 'nowrap' })}">${esc(l.value)}</td>
-      ${hasPct ? `<td style="${st({ padding: '9px 10px', borderBottom: `1px solid ${C.border}`, fontSize: '10.5px', color: C.text3, textAlign: 'right', whiteSpace: 'nowrap' })}">${esc(l.pct ?? '—')}</td>` : ''}
-    </tr>`).join('');
-
-  const totalHtml = view.total ? `
-    <div style="${st({ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginTop: '14px', padding: '13px 14px', background: C.roseSoft, border: `1px solid #f3c8d4`, borderRadius: '8px' })}">
-      <b style="${st({ fontSize: '13px', color: C.rose })}">${esc(view.totalLabel ?? '合计')}</b>
-      <b style="${st({ fontSize: '19px', color: C.rose })}">${esc(view.total)}</b>
-    </div>` : '';
-
-  const noteHtml = view.note ? `
-    <div style="${st({ marginTop: '14px', padding: '10px 12px', background: C.head, border: `1px solid ${C.border}`, borderRadius: '7px', fontSize: '11px', color: C.text2, lineHeight: '1.7' })}">${esc(view.note)}</div>` : '';
-
-  return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><style>
-    *{box-sizing:border-box}body{margin:0;font-family:${FONT};color:${C.text};background:${C.white}}
-  </style></head><body>
-  <div id="report-root" style="${st({ width: '900px', background: C.white, padding: '34px 40px 40px' })}">
-    <div style="${st({ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px' })}">
-      <span style="${st({ display: 'inline-block', width: '6px', height: '22px', background: C.primary, borderRadius: '3px' })}"></span>
-      <b style="${st({ fontSize: '21px', color: C.text })}">${esc(view.title)}</b>
-    </div>
-    ${view.subject?.trim() ? `<div style="${st({ margin: '2px 0 0 16px', padding: '6px 12px', background: C.roseSoft, border: `1px solid #f3c8d4`, borderRadius: '6px', fontSize: '13px', fontWeight: 700, color: C.rose })}">项目主题：${esc(view.subject.trim())}</div>` : ''}
-    ${view.subtitle ? `<div style="${st({ fontSize: '12px', color: C.text2, margin: '10px 0 16px 16px' })}">${esc(view.subtitle)}</div>` : ''}
-    ${metaHtml ? `<div style="${st({ marginBottom: '16px', padding: '12px 14px', background: C.head, border: `1px solid ${C.border}`, borderRadius: '8px' })}">${metaHtml}</div>` : ''}
-    <table style="${st({ width: '100%', borderCollapse: 'collapse' })}">
-      <thead><tr>
-        <th style="${st({ textAlign: 'left', padding: '0 10px 8px', fontSize: '11px', color: C.text3, borderBottom: `2px solid ${C.primary}` })}">项目</th>
-        <th style="${st({ textAlign: 'right', padding: '0 10px 8px', fontSize: '11px', color: C.text3, borderBottom: `2px solid ${C.primary}` })}">金额 / 结果</th>
-        ${pctTh}
-      </tr></thead>
-      <tbody>${lineHtml}</tbody>
-    </table>
-    ${totalHtml}${noteHtml}
-    <div style="${st({ marginTop: '22px', paddingTop: '10px', borderTop: `1px dashed ${C.border}`, fontSize: '10.5px', color: C.text3, lineHeight: '1.7' })}">
-      <div style="${st({ display: 'flex', justifyContent: 'space-between', gap: '12px' })}">
-        <span>${esc(PRODUCT_NAME)} · 测算结果${getShareSigner() ? ` · 分享人：${esc(getShareSigner())}` : ''}</span>
-        <span>${esc(shareStamp())}</span>
-      </div>
-      <div>${esc(SHARE_DISCLAIMER)}</div>
-    </div>
-  </div>
-  </body></html>`;
-}
-
 /* ───────────────────────── 剪贴板 / 系统分享 / 二维码 ───────────────────────── */
 
 export async function copyText(text: string): Promise<boolean> {
@@ -339,13 +261,13 @@ export async function systemShare(opts: {
   }
 }
 
-/** 二维码内容就是带数据链接；扫码后直接还原测算单 */
+/** 二维码：一律纯白底黑码、静区 ≥4 模块（知薇分享模块规范）；扫码还原测算单 */
 export function makeQrCode(url: string): Promise<string> {
   return QRCode.toDataURL(url, {
-    width: 560,
-    margin: 2,
+    width: 640,
+    margin: 4,
     errorCorrectionLevel: 'M',
-    color: { dark: '#3b2a72', light: '#ffffff' },
+    color: { dark: '#111111', light: '#ffffff' },
   });
 }
 
@@ -354,89 +276,3 @@ export function fmtMoney(n: number): string {
   return `${money(n)} 元`;
 }
 
-/* ───────────────────────── 海报 / 二维码卡片（canvas 直绘，零依赖） ───────────────────────── */
-
-function fitText(g: CanvasRenderingContext2D, s: string, maxW: number): string {
-  if (g.measureText(s).width <= maxW) return s;
-  let t = s;
-  while (t.length > 1 && g.measureText(t + '…').width > maxW) t = t.slice(0, -1);
-  return t + '…';
-}
-
-export async function composePosterPng(view: ShareView, qr: string): Promise<string> {
-  const W = 640, P = 40, M = W - P * 2;
-  const img = new Image();
-  img.src = qr;
-  await img.decode();
-  const rows = view.lines.slice(0, 6);
-  const more = view.lines.length > 6;
-  const H = 470 + (view.total ? 96 : 0) + rows.length * 30 + (more ? 24 : 0);
-  const cv = document.createElement('canvas');
-  cv.width = W;
-  cv.height = H;
-  const g = cv.getContext('2d')!;
-  g.fillStyle = '#fff';
-  g.fillRect(0, 0, W, H);
-  g.fillStyle = '#5b3df5';
-  g.fillRect(0, 0, W, 132);
-  g.fillStyle = '#fff';
-  g.font = `800 22px ${FONT}`;
-  g.fillText(PRODUCT_NAME, P, 56);
-  g.font = `12.5px ${FONT}`;
-  g.fillStyle = 'rgba(255,255,255,.85)';
-  g.fillText(`测算结果分享 · ${shareStamp()}`, P, 86);
-
-  let y = 176;
-  g.fillStyle = C.text;
-  g.font = `700 24px ${FONT}`;
-  g.fillText(fitText(g, view.title, M), P, y);
-  y += 34;
-  if (view.total) {
-    g.fillStyle = C.roseSoft;
-    g.fillRect(P, y, M, 76);
-    g.fillStyle = C.rose;
-    g.font = `600 13px ${FONT}`;
-    g.fillText(fitText(g, view.totalLabel ?? '合计', M - 28), P + 14, y + 26);
-    g.font = `800 28px ${FONT}`;
-    g.fillText(fitText(g, view.total, M - 28), P + 14, y + 60);
-    y += 96;
-  }
-  for (const l of rows) {
-    g.textAlign = 'left';
-    g.fillStyle = C.text2;
-    g.font = `13.5px ${FONT}`;
-    g.fillText(fitText(g, l.label.replace(/^　+/, ''), M - 180), P, y);
-    g.fillStyle = l.emphasis ? C.rose : C.text;
-    g.font = `700 13.5px ${FONT}`;
-    g.textAlign = 'right';
-    g.fillText(fitText(g, l.value, 170), W - P, y);
-    y += 30;
-  }
-  if (more) {
-    g.textAlign = 'left';
-    g.fillStyle = C.text3;
-    g.font = `12px ${FONT}`;
-    g.fillText(`共 ${view.lines.length} 项，扫码看完整明细`, P, y);
-    y += 24;
-  }
-
-  g.fillStyle = C.head;
-  g.fillRect(P, y, M, 188);
-  g.drawImage(img, P + 10, y + 10, 168, 168);
-  g.textAlign = 'left';
-  g.fillStyle = C.text;
-  g.font = `700 15px ${FONT}`;
-  g.fillText('扫码打开这份测算单', P + 196, y + 84);
-  g.fillStyle = C.text2;
-  g.font = `12px ${FONT}`;
-  g.fillText('链接可还原参数，改数复算', P + 196, y + 112);
-  y += 214;
-
-  const signer = getShareSigner();
-  g.fillStyle = C.text3;
-  g.font = `10.5px ${FONT}`;
-  g.fillText(fitText(g, `${shareStamp()}${signer ? ` · 分享人：${signer}` : ''}`, M), P, y);
-  y += 16;
-  g.fillText(fitText(g, SHARE_DISCLAIMER, M), P, y);
-  return cv.toDataURL('image/png');
-}

@@ -809,12 +809,14 @@ function checkBundleWeight(): void {
    * v1.16.6（网页版 1.19.0）放宽 160 → 165 KB：分享强化（对比可分享 / 海报 / PDF / 压缩链接）实测 162.0 KB，
    *   已按用户 2026-12-20 确认放宽，留约 3 KB 余量。
    * v1.16.8（网页版 1.21.0）放宽 165 → 175 KB：新增「问 AI」对话模块（云 LLM 流式 + 对话面板 + 自配 API 面板）后实测 173.4 KB，
-   *   已按用户 2026-12-20 确认「单文件版也装、放宽上限」。 */
+   *   已按用户 2026-12-20 确认「单文件版也装、放宽上限」。
+   * v1.16.9（网页版 1.22.0）放宽 175 → 185 KB：分享模块强化（四规格主题分享图 / 二维码卡 / 真 PDF / 一键打包 / 分享历史 / 范围选择）；
+   *   删除旧海报与结果卡 HTML 出图后实测 173.3 KB，按用户 2026-12-20 确认「放宽到 185 KB」留约 11 KB 余量。 */
   const single = path.join(BASE, 'dist-single/index.html');
   if (fs.existsSync(single)) {
     const gz = zlib.gzipSync(fs.readFileSync(single), { level: 9 }).length;
     const kb = gz / 1024;
-    const LIMIT = 175;
+    const LIMIT = 185;
     if (kb > LIMIT) {
       fail('dist-single/index.html', `gzip 后 ${kb.toFixed(1)} KB，超过 ${LIMIT} KB 上限——首屏传输量是被某个依赖吃掉的，查 package.json`);
     } else {

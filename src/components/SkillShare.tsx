@@ -1,28 +1,35 @@
 /**
- * 分享本技能（下载区旁）：四个出口 —— 发微信、复制推广文案、生成推广海报、三种入口二维码。
- * 文案与海报都带三个落地链接（技能版主推 / 网页版 / 随身版），只在本机生成。
+ * 分享本技能（下载区旁）：先选分享范围（技能版 / 网页版 / 随身版），链接、二维码、分享图跟着变。
+ * 四个出口：一键打包（系统分享图＋文案＋链接；不支持时复制文案并下载图）、推广文案、
+ * 推广图（四规格分享图 + A4 PDF）、二维码卡（一码一卡）；另有本机分享历史（最多 12 条）。
  * 容器与按钮复用分享测算单的 .share-bar 样式，随身版跟着移动端样式走。
  */
-import { useEffect, useState } from 'react';
-import { PROMO_SKILL, PROMO_TOOL, PROMO_MOBILE, promoText, composePromoPng } from '../core/skillPromo';
+import { useEffect, useRef, useState } from 'react';
+import {
+  PROMO_SCOPES, promoScope, promoText, promoFigure, promoQrCard, type PromoScope,
+} from '../core/skillPromo';
 import { copyText, systemShare, makeQrCode } from '../core/share';
+import {
+  composeFigure, composeFigurePdf, composeQrCard, pushShareHist,
+  specOf, type FigSpec, type ShareFigureData, type QrCardData,
+} from '../core/shareKit';
 import { dataUrlToBlob } from '../core/reportImage';
 import { downloadBlob } from '../core/report';
 import { PRODUCT_NAME, WEB_VERSION, VERSION } from '../core/version';
-
-const QRS: [string, string][] = [
-  ['技能版 · 扫码下载', PROMO_SKILL],
-  ['网页版 · 扫码打开', PROMO_TOOL],
-  ['随身版 · 扫码打开', PROMO_MOBILE],
-];
-const POSTER_NAME = `${PRODUCT_NAME}_推广海报.png`;
+import { FigureModal, QrModal, HistoryModal } from './ShareModals';
 
 export function SkillShare() {
+  const [scope, setScope] = useState<PromoScope>('skill');
   const [toast, setToast] = useState('');
   const [busy, setBusy] = useState('');
+  const [histOpen, setHistOpen] = useState(false);
   const [qrOpen, setQrOpen] = useState(false);
-  const [qi, setQi] = useState(0);
-  const [qrUrl, setQrUrl] = useState('');
+  const [qrPreview, setQrPreview] = useState('');
+  const [qrBusy, setQrBusy] = useState(false);
+  const [fig, setFig] = useState<{ spec: FigSpec; preview: string } | null>(null);
+  const [figBusy, setFigBusy] = useState(false);
+  const figSeq = useRef(0);
+  const qrSeq = useRef(0);
 
   useEffect(() => {
     if (!toast) return;
@@ -30,89 +37,177 @@ export function SkillShare() {
     return () => window.clearTimeout(t);
   }, [toast]);
 
-  useEffect(() => {
-    if (!qrOpen) return;
-    let alive = true;
-    setQrUrl('');
-    makeQrCode(QRS[qi][1]).then((u) => { if (alive) setQrUrl(u); }).catch(() => { if (alive) setToast('二维码生成失败，请重试'); });
-    return () => { alive = false; };
-  }, [qrOpen, qi]);
-
   const flash = (m: string) => setToast(m);
+  const cur = promoScope(scope);
 
-  /** 海报：技能版主码 + 网页版副码，canvas 直绘 */
-  const makePoster = async (): Promise<Blob> => dataUrlToBlob(
-    await composePromoPng(await makeQrCode(PROMO_SKILL), await makeQrCode(PROMO_TOOL)),
-  );
+  const figureData = (qr: string): ShareFigureData => promoFigure(scope, qr);
+  const qrCardData = (qr: string): QrCardData => promoQrCard(scope, qr);
+
+  /* ── 一键打包 ── */
+  const pack = async () => {
+    if (busy) return;
+    setBusy('pack');
+    const sc = promoScope(scope);
+    try {
+      const qr = await makeQrCode(sc.url);
+      const png = await composeFigure('card', promoFigure(scope, qr));
+      const blob = dataUrlToBlob(png);
+      const txt = promoText(scope);
+      const r = await systemShare({ title: `${PRODUCT_NAME} · 分享本技能`, text: txt, url: sc.url, image: blob, imageOnly: true });
+      if (r === 'shared') {
+        pushShareHist('一键打包', `${sc.label} · ${specOf('card').name}`, sc.url);
+        flash('已调起系统分享，选微信即可发出');
+        return;
+      }
+      if (r === 'cancelled') {
+        flash('已取消分享');
+        return;
+      }
+      const ok = await copyText(txt);
+      downloadBlob(blob, `${PRODUCT_NAME}_${sc.label}_分享图.png`);
+      pushShareHist('一键打包', `${sc.label} · 复制＋下载图`, sc.url);
+      flash(ok ? '已复制推广文案，并下载分享图' : '分享图已下载；文案复制未成功，请点「推广文案」');
+    } catch {
+      flash('一键打包失败，请改用推广文案或二维码卡');
+    } finally {
+      setBusy('');
+    }
+  };
 
   const handleCopy = async () => {
-    flash((await copyText(promoText())) ? '推广文案已复制（含三个链接），粘到微信 / 群里即可' : '复制失败，请手动选择文本');
+    const ok = await copyText(promoText(scope));
+    if (ok) pushShareHist('推广文案', cur.label, cur.url);
+    flash(ok ? '推广文案已复制（含三个链接），粘到微信 / 群里即可' : '复制失败，请手动选择文本');
   };
 
-  const handlePoster = async () => {
-    if (busy) return;
-    setBusy('poster');
+  /* ── 推广分享图（四规格 + PDF） ── */
+  const paintFigure = async (spec: FigSpec) => {
+    const seq = ++figSeq.current;
+    setFig((f) => (f ? { ...f, spec, preview: '' } : f));
+    setFigBusy(true);
     try {
-      downloadBlob(await makePoster(), POSTER_NAME);
-      flash('推广海报已生成并下载，可直接发图');
+      const qr = await makeQrCode(cur.url);
+      const preview = await composeFigure(spec, figureData(qr));
+      if (seq === figSeq.current) setFig({ spec, preview });
     } catch {
-      flash('海报生成失败，请重试');
+      if (seq === figSeq.current) {
+        setFig(null);
+        flash('推广图生成失败，请重试');
+      }
+    } finally {
+      if (seq === figSeq.current) setFigBusy(false);
+    }
+  };
+
+  const openFigure = (spec: FigSpec = 'card') => {
+    if (busy) return;
+    setFig({ spec, preview: '' });
+    void paintFigure(spec);
+  };
+
+  const closeFigure = () => {
+    figSeq.current++;
+    setFig(null);
+    setFigBusy(false);
+  };
+
+  const downloadFigure = () => {
+    if (!fig?.preview) return;
+    const sp = specOf(fig.spec);
+    downloadBlob(dataUrlToBlob(fig.preview), `${PRODUCT_NAME}_${cur.label}_${sp.file}.png`);
+    pushShareHist('推广分享图', `${cur.label} · ${sp.name}`, cur.url);
+    flash(`已下载「${cur.label} · ${sp.name}」；手机也可长按图片保存`);
+  };
+
+  const downloadPdf = async () => {
+    if (busy) return;
+    setBusy('pdf');
+    try {
+      const qr = await makeQrCode(cur.url);
+      const blob = await composeFigurePdf(promoFigure(scope, qr));
+      downloadBlob(blob, `${PRODUCT_NAME}_${cur.label}_A4.pdf`);
+      pushShareHist('推广 PDF', `${cur.label} · A4 单页`, cur.url);
+      flash('A4 PDF 已开始下载');
+    } catch {
+      flash('PDF 生成失败，请重试');
     } finally {
       setBusy('');
     }
   };
 
-  const handleWechat = async () => {
+  /* ── 二维码卡 ── */
+  const openQr = async () => {
     if (busy) return;
-    setBusy('wechat');
+    const seq = ++qrSeq.current;
+    setQrPreview('');
+    setQrOpen(true);
+    setQrBusy(true);
     try {
-      const blob = await makePoster().catch(() => null);
-      const r = await systemShare({
-        title: `${PRODUCT_NAME} · 分享本技能`,
-        text: promoText(),
-        url: PROMO_SKILL,
-        image: blob ?? undefined,
-        imageOnly: !!blob,
-      }).catch(() => 'unsupported' as const);
-      if (r === 'shared') { flash('已唤起系统分享，选微信即可发出'); return; }
-      if (r === 'cancelled') { flash('已取消分享'); return; }
-      /* 桌面端 / 微信内置浏览器：下载海报 + 复制文案 + 弹二维码兜底 */
-      if (blob) downloadBlob(blob, POSTER_NAME);
-      await copyText(promoText());
-      setQi(0);
-      setQrOpen(true);
-      flash('推广文案已复制、海报已下载；也可让对方面对面扫码');
+      const qr = await makeQrCode(cur.url);
+      const card = await composeQrCard(qrCardData(qr));
+      if (seq === qrSeq.current) setQrPreview(card);
     } catch {
-      flash('分享失败，请改用推广文案或二维码');
+      if (seq === qrSeq.current) flash('二维码生成失败，请重试');
     } finally {
-      setBusy('');
+      if (seq === qrSeq.current) setQrBusy(false);
     }
+  };
+
+  const closeQr = () => {
+    qrSeq.current++;
+    setQrOpen(false);
+    setQrBusy(false);
+  };
+
+  const downloadQr = () => {
+    if (!qrPreview) return;
+    downloadBlob(dataUrlToBlob(qrPreview), `${PRODUCT_NAME}_${cur.label}_二维码卡.png`);
+    pushShareHist('推广二维码卡', cur.label, cur.url);
+    flash('已下载二维码卡；手机也可长按图片保存');
+  };
+
+  const copyCurLink = async () => {
+    const ok = await copyText(cur.url);
+    if (ok) pushShareHist('复制链接', cur.label, cur.url);
+    flash(ok ? `${cur.label}链接已复制` : '复制失败，请手动复制');
   };
 
   const acts: Array<[string, string, string, string, () => void]> = [
-    ['wechat', '💬', '发微信', '唤起系统分享推广海报；不支持时下载海报、复制文案并弹二维码', handleWechat],
-    ['text', '📄', '推广文案', '复制一句话卖点 + 三个链接，粘到微信 / 群 / 朋友圈', handleCopy],
-    ['poster', '🎨', '推广海报', '竖版海报：卖点 + 技能版 / 网页版双码 + 三个链接', handlePoster],
-    ['qr', '▦', '二维码', '技能版 / 网页版 / 随身版三种码，现场让对方扫', () => { setQi(0); setQrOpen(true); }],
+    ['pack', '💬', '一键打包', '系统分享图＋文案＋链接；不支持时复制文案并下载图', () => { void pack(); }],
+    ['text', '📄', '推广文案', '复制卖点 + 三个链接，粘到微信 / 群 / 朋友圈', () => { void handleCopy(); }],
+    ['poster', '🎨', '推广图', '四种规格分享图 + A4 PDF，随当前主题配色', () => openFigure('card')],
+    ['qr', '▦', '二维码卡', '一码一卡，当前范围的二维码与落款', () => { void openQr(); }],
   ];
-
-  const dlQr = () => {
-    if (!qrUrl) return;
-    const a = document.createElement('a');
-    a.href = qrUrl;
-    a.download = `${PRODUCT_NAME}_${['技能版', '网页版', '随身版'][qi]}_二维码.png`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-  };
 
   return (
     <>
       <div className="share-bar" role="group" aria-label="分享本技能">
         <div className="share-bar-head">
           <span className="share-bar-label">分享本技能 · 推荐给同行</span>
-          <span style={{ fontSize: 11, color: 'var(--text-3)' }}>网页版 V{WEB_VERSION} · 技能内核 V{VERSION}</span>
+          <div className="share-head-acts">
+            <span className="share-ver">网页版 V{WEB_VERSION} · 技能内核 V{VERSION}</span>
+            <button type="button" className="share-sign-toggle" onClick={() => setHistOpen(true)} title="本机分享历史（最多 12 条）">
+              记录
+            </button>
+          </div>
         </div>
+        <div className="share-scope-row" role="tablist" aria-label="分享范围">
+          <span className="share-scope-label">分享范围</span>
+          {PROMO_SCOPES.map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              role="tab"
+              aria-selected={scope === s.id}
+              className={`share-chip${scope === s.id ? ' on' : ''}`}
+              onClick={() => setScope(s.id)}
+              title={`${s.label}：${s.how}`}
+            >
+              {s.label}
+            </button>
+          ))}
+        </div>
+        <div className="share-scope-url">{cur.url}</div>
         <div className="share-bar-buttons">
           {acts.map(([k, ico, label, tip, fn]) => (
             <button key={k} type="button" onClick={fn} disabled={!!busy} title={tip}>
@@ -124,37 +219,32 @@ export function SkillShare() {
 
       {toast && <div className="share-toast" role="status">{toast}</div>}
 
-      {qrOpen && (
-        <div className="share-modal" onClick={() => setQrOpen(false)} role="presentation">
-          <div className="share-modal-card" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="分享本技能二维码">
-            <b>{QRS[qi][0]}</b>
-            <p>把技能推给同行：扫码即到对应入口，个人自用免费</p>
-            <div style={{ display: 'flex', gap: 6, justifyContent: 'center', marginBottom: 12 }}>
-              {QRS.map(([label], i) => (
-                <button
-                  key={label}
-                  type="button"
-                  onClick={() => setQi(i)}
-                  style={{
-                    padding: '5px 10px', borderRadius: 999, fontSize: 12, cursor: 'pointer',
-                    ...(i === qi
-                      ? { border: '1px solid var(--primary)', background: 'var(--primary-soft)', color: 'var(--primary-ink)', fontWeight: 700 }
-                      : { border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text-2)' }),
-                  }}
-                >
-                  {label.split(' · ')[0]}
-                </button>
-              ))}
-            </div>
-            {qrUrl ? <img src={qrUrl} alt="分享二维码" /> : <span>生成中…</span>}
-            <p style={{ margin: '10px 0 0', fontSize: 11, wordBreak: 'break-all' }}>{QRS[qi][1]}</p>
-            <div className="share-modal-actions">
-              <button type="button" onClick={dlQr}>下载二维码</button>
-              <button type="button" onClick={() => setQrOpen(false)}>关闭</button>
-            </div>
-          </div>
-        </div>
+      {fig && (
+        <FigureModal
+          heading={`推广图 · ${cur.label}`}
+          spec={fig.spec}
+          preview={fig.preview}
+          busy={figBusy}
+          onSpec={(s) => { void paintFigure(s); }}
+          onDownloadPng={downloadFigure}
+          onDownloadPdf={() => { void downloadPdf(); }}
+          onClose={closeFigure}
+        />
       )}
+
+      {qrOpen && (
+        <QrModal
+          heading={`${cur.label} · 二维码卡`}
+          desc="一码一卡：标题、二维码、域名与落款都在卡上；当前范围是上面所选的那一项"
+          preview={qrPreview}
+          busy={qrBusy}
+          onDownload={downloadQr}
+          onCopyLink={() => { void copyCurLink(); }}
+          onClose={closeQr}
+        />
+      )}
+
+      {histOpen && <HistoryModal onClose={() => setHistOpen(false)} onToast={flash} />}
     </>
   );
 }

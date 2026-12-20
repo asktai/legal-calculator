@@ -1,43 +1,49 @@
 /**
- * 分享测算单：一键测算 / 全部计算器 / 随身版 / 对比视图共用同一条。
- *
- * 七种出口：微信（系统分享，失败退回复制文案+二维码）、复制文本、分享图片、
- * 分享海报（竖版带二维码）、发送链接（压缩链接）、发送二维码（带标题卡片）、
- * 打印/PDF（调起打印另存 PDF）。
- * 落款统一带：网页版版本 · 技能内核版本 · 测算日期 ·（可选署名）· 免责声明。
+ * 分享测算单（学知薇工坊分享模块）：
+ * 一键打包（系统分享图＋文案＋链接，不支持时复制文案并下载图）、复制文本、四规格分享图
+ * （方图 1:1 / 竖图 3:4 / 长图 9:16 / A4 单，随当前主题配色）、真实 A4 PDF 下载、发送链接、
+ * 独立二维码卡（纯白底黑码、静区 ≥4 模块，带标题/域名/落款）、打印 A4、本机分享历史。
+ * 一键测算 / 全部计算器 / 随身版 / 对比视图共用同一条。
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   buildShareUrl, buildShareUrlCompact, buildShareText, copyText, systemShare, makeQrCode,
-  resultCardHtml, composePosterPng,
-  getShareSigner, setShareSigner, type SharePayload, type ShareView,
+  getShareSigner, setShareSigner, shareStamp, SHARE_DISCLAIMER,
+  type SharePayload, type ShareView,
 } from '../core/share';
-import { composePng, dataUrlToBlob } from '../core/reportImage';
+import {
+  composeFigure, composeFigurePdf, composeQrCard, printA4Image, pushShareHist,
+  specOf, safeShareName, type FigSpec, type ShareFigureData, type QrCardData,
+} from '../core/shareKit';
+import { dataUrlToBlob } from '../core/reportImage';
 import { downloadBlob } from '../core/report';
+import { FigureModal, QrModal, HistoryModal } from './ShareModals';
 
 interface Props {
   payload: SharePayload;
   view: ShareView;
-  /** 一键测算传 A4 测算单 HTML（传函数则每次出图现取，署名/日期即最新）；不传则用通用结果卡 */
-  imageHtml?: string;
   /** 图片文件名前缀 */
   imageName?: string;
 }
 
-const safeName = (s: string) => s.replace(/[\\/:*?"<>|]/g, '');
-
-export function ShareBar({ payload, view, imageHtml, imageName = '测算结果' }: Props) {
+export function ShareBar({ payload, view, imageName = '测算结果' }: Props) {
   const [toast, setToast] = useState('');
   const [busy, setBusy] = useState('');
-  const [qrOpen, setQrOpen] = useState(false);
-  const [qrUrl, setQrUrl] = useState('');
   const [link, setLink] = useState(() => buildShareUrl(payload));
   const [signer, setSigner] = useState(() => getShareSigner());
   const [signOpen, setSignOpen] = useState(false);
+  const [histOpen, setHistOpen] = useState(false);
+  const [qrOpen, setQrOpen] = useState(false);
+  const [qrPreview, setQrPreview] = useState('');
+  const [qrBusy, setQrBusy] = useState(false);
+  const [fig, setFig] = useState<{ spec: FigSpec; preview: string } | null>(null);
+  const [figBusy, setFigBusy] = useState(false);
+  const figSeq = useRef(0);
+  const qrSeq = useRef(0);
 
   useEffect(() => {
     if (!toast) return;
-    const t = window.setTimeout(() => setToast(''), 2600);
+    const t = window.setTimeout(() => setToast(''), 2800);
     return () => window.clearTimeout(t);
   }, [toast]);
 
@@ -50,142 +56,193 @@ export function ShareBar({ payload, view, imageHtml, imageName = '测算结果' 
     return () => { alive = false; };
   }, [payload]);
 
-  const shareText = buildShareText(view, link);
   const flash = (msg: string) => setToast(msg);
+  const shareText = buildShareText(view, link);
 
-  /** 出图用 HTML：一键测算用 A4（补网页版/署名落款），其余用通用结果卡 */
-  const sheetHtml = (): string => imageHtml ?? resultCardHtml(view);
-
-  const makeImage = async (): Promise<Blob> => {
-    const { dataUrl } = await composePng(sheetHtml(), { width: 900, scale: 2 });
-    return dataUrlToBlob(dataUrl);
+  const figureData = (qr: string): ShareFigureData => {
+    const sg = getShareSigner();
+    return {
+      banner: '测算结果分享',
+      title: view.title,
+      subtitle: view.subtitle,
+      totalLabel: view.totalLabel ?? '合计',
+      total: view.total,
+      lines: view.lines.map((l) => ({ label: l.label.replace(/^　+/, ''), value: l.value, emphasis: l.emphasis })),
+      qr,
+      qrTitle: '扫码打开这份测算单',
+      qrSub: '链接可还原参数，改数复算',
+      footer: `${shareStamp()}${sg ? ` · 分享人：${sg}` : ''}`,
+      disclaimer: SHARE_DISCLAIMER,
+    };
   };
 
-  /** 图片 Blob 交给系统分享；不支持就下载 */
-  const sendImageFile = async (blob: Blob, name: string, okMsg: string) => {
-    const r = await systemShare({ title: view.title, text: view.title, url: link, image: blob, imageOnly: true });
-    if (r === 'shared') {
-      flash(okMsg);
-      return;
-    }
-    downloadBlob(blob, `${safeName(name)}.png`);
-    flash(r === 'cancelled' ? '已取消分享，图片已下载' : '图片已下载，可发到任意渠道');
+  const qrCardData = (qr: string): QrCardData => {
+    const sg = getShareSigner();
+    return {
+      heading: view.title,
+      sub: '扫码打开这份测算单 · 链接可还原参数、改数复算',
+      url: link,
+      qr,
+      footer: `${shareStamp()}${sg ? ` · 分享人：${sg}` : ''}`,
+      disclaimer: SHARE_DISCLAIMER,
+    };
   };
 
-  const openQrCard = async () => {
-    setQrUrl(await makeQrCode(link));
-    setQrOpen(true);
-  };
-
-  const handleCopyText = async () => {
-    flash((await copyText(shareText)) ? '测算单文本已复制，可直接粘贴' : '复制失败，请手动选择文本');
-  };
-  const handleCopyLink = async () => {
-    flash((await copyText(link)) ? '可还原链接已复制，打开即出结果' : '复制失败，请手动复制链接');
-  };
-
-  const handlePic = async (poster: boolean) => {
+  /* ── 一键打包：系统分享带图；不支持则复制文案并下载图（知薇同款口径） ── */
+  const packShare = async (spec: FigSpec = 'card') => {
     if (busy) return;
-    setBusy(poster ? 'poster' : 'image');
+    setBusy('pack');
     try {
-      const blob = poster
-        ? dataUrlToBlob(await composePosterPng(view, await makeQrCode(link)))
-        : await makeImage();
-      await sendImageFile(blob, poster ? `${imageName}_海报` : imageName, poster ? '海报已交给系统分享' : '图片已交给系统分享');
-    } catch (e) {
-      flash(e instanceof Error ? `${poster ? '出海报' : '出图'}失败：${e.message}` : '生成失败，请重试');
-    } finally {
-      setBusy('');
-    }
-  };
-
-  const handleQr = async () => {
-    if (busy) return;
-    setBusy('qr');
-    try {
-      await openQrCard();
-    } catch {
-      flash('二维码生成失败，请重试');
-    } finally {
-      setBusy('');
-    }
-  };
-
-  const handleWechat = async () => {
-    if (busy) return;
-    setBusy('wechat');
-    try {
-      const blob = await makeImage().catch(() => null);
-      const r = await systemShare({
-        title: view.title,
-        text: `${view.title}｜${view.total ?? view.lines[0]?.value ?? ''}`,
-        url: link,
-        image: blob ?? undefined,
-      });
+      const qr = await makeQrCode(link);
+      const png = await composeFigure(spec, figureData(qr));
+      const blob = dataUrlToBlob(png);
+      const sp = specOf(spec);
+      const fname = `${safeShareName(imageName)}_${sp.file}.png`;
+      const r = await systemShare({ title: view.title, text: shareText, url: link, image: blob, imageOnly: true });
       if (r === 'shared') {
-        flash('已调起分享，选择微信即可发送给好友');
+        pushShareHist('一键打包', sp.name, link);
+        flash('已调起系统分享，选微信即可发出');
         return;
       }
       if (r === 'cancelled') {
         flash('已取消分享');
         return;
       }
-      // 微信内置浏览器 / 桌面端不支持系统分享：复制文案 + 弹二维码兜底
       const ok = await copyText(shareText);
-      await openQrCard();
-      flash(ok ? '文案已复制，粘贴到微信即可；也可让对方扫二维码' : '请长按识别下方二维码，或截图发到微信');
+      downloadBlob(blob, fname);
+      pushShareHist('一键打包', `${sp.name} · 复制＋下载图`, link);
+      flash(ok ? '已复制文案＋链接，并下载分享图' : '分享图已下载；文案复制未成功，请点「复制文本」');
     } catch {
-      flash('分享失败，请改用复制文本或二维码');
+      flash('一键打包失败，请改用复制文本或二维码卡');
     } finally {
       setBusy('');
     }
   };
 
-  /** 打印 / 另存为 PDF：用隐藏 iframe 渲染与出图同一份 HTML */
-  const handlePrint = () => {
-    const html = sheetHtml();
-    const frame = document.createElement('iframe');
-    frame.setAttribute('aria-hidden', 'true');
-    frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;opacity:0;';
-    document.body.appendChild(frame);
-    const doc = frame.contentDocument;
-    if (!doc) {
-      frame.remove();
-      flash('打印窗口不可用，请改用分享图片');
-      return;
-    }
-    doc.open();
-    doc.write(/<\/head>/i.test(html) ? html.replace(/<\/head>/i, `<title>${view.title.replace(/[<>&"]/g, '')}</title></head>`) : html);
-    doc.close();
-    flash('已打开打印窗口，目标选「另存为 PDF」即可');
-    window.setTimeout(() => {
-      try {
-        frame.contentWindow?.focus();
-        frame.contentWindow?.print();
-      } finally {
-        window.setTimeout(() => frame.remove(), 1500);
+  const handleCopyText = async () => {
+    const ok = await copyText(shareText);
+    if (ok) pushShareHist('复制文本', '', link);
+    flash(ok ? '测算单文本已复制，可直接粘贴' : '复制失败，请手动选择文本');
+  };
+
+  const handleCopyLink = async () => {
+    const ok = await copyText(link);
+    if (ok) pushShareHist('复制链接', '', link);
+    flash(ok ? '可还原链接已复制，打开即出结果' : '复制失败，请手动复制链接');
+    return ok;
+  };
+
+  /* ── 四规格分享图 ── */
+  const paintFigure = async (spec: FigSpec) => {
+    const seq = ++figSeq.current;
+    setFig((f) => (f ? { ...f, spec, preview: '' } : f));
+    setFigBusy(true);
+    try {
+      const qr = await makeQrCode(link);
+      const preview = await composeFigure(spec, figureData(qr));
+      if (seq === figSeq.current) setFig({ spec, preview });
+    } catch {
+      if (seq === figSeq.current) {
+        setFig(null);
+        flash('分享图生成失败，请重试');
       }
-    }, 280);
+    } finally {
+      if (seq === figSeq.current) setFigBusy(false);
+    }
+  };
+
+  const openFigure = (spec: FigSpec = 'card') => {
+    if (busy) return;
+    setFig({ spec, preview: '' });
+    void paintFigure(spec);
+  };
+
+  const closeFigure = () => {
+    figSeq.current++;
+    setFig(null);
+    setFigBusy(false);
+  };
+
+  const downloadFigure = () => {
+    if (!fig?.preview) return;
+    const sp = specOf(fig.spec);
+    downloadBlob(dataUrlToBlob(fig.preview), `${safeShareName(imageName)}_${sp.file}.png`);
+    pushShareHist('分享图', sp.name, link);
+    flash(`已下载「${sp.name}」；手机也可长按图片保存`);
+  };
+
+  const downloadPdf = async () => {
+    if (busy) return;
+    setBusy('pdf');
+    try {
+      const qr = await makeQrCode(link);
+      const blob = await composeFigurePdf(figureData(qr));
+      downloadBlob(blob, `${safeShareName(imageName)}_A4.pdf`);
+      pushShareHist('PDF', 'A4 单页', link);
+      flash('A4 PDF 已开始下载');
+    } catch {
+      flash('PDF 生成失败，请改用打印');
+    } finally {
+      setBusy('');
+    }
+  };
+
+  /* ── 二维码卡 ── */
+  const openQr = async () => {
+    if (busy) return;
+    const seq = ++qrSeq.current;
+    setQrPreview('');
+    setQrOpen(true);
+    setQrBusy(true);
+    try {
+      const qr = await makeQrCode(link);
+      const card = await composeQrCard(qrCardData(qr));
+      if (seq === qrSeq.current) setQrPreview(card);
+    } catch {
+      if (seq === qrSeq.current) flash('二维码生成失败，请重试');
+    } finally {
+      if (seq === qrSeq.current) setQrBusy(false);
+    }
+  };
+
+  const closeQr = () => {
+    qrSeq.current++;
+    setQrOpen(false);
+    setQrBusy(false);
   };
 
   const downloadQr = () => {
-    if (!qrUrl) return;
-    const a = document.createElement('a');
-    a.href = qrUrl;
-    a.download = `${safeName(imageName)}_二维码.png`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
+    if (!qrPreview) return;
+    downloadBlob(dataUrlToBlob(qrPreview), `${safeShareName(imageName)}_二维码卡.png`);
+    pushShareHist('二维码卡', '', link);
+    flash('已下载二维码卡；手机也可长按图片保存');
+  };
+
+  /* ── 打印 A4（与 PDF 同一张 A4 图） ── */
+  const handlePrint = async () => {
+    if (busy) return;
+    setBusy('print');
+    try {
+      const qr = await makeQrCode(link);
+      const png = await composeFigure('a4', figureData(qr));
+      printA4Image(png);
+      pushShareHist('打印 / PDF', 'A4 单', link);
+      flash('已调起打印；在弹窗里选「另存为 PDF」');
+    } catch {
+      flash('打印没调起，请用「下载 PDF」');
+    } finally {
+      setBusy('');
+    }
   };
 
   const acts: Array<[string, string, string, string, () => void]> = [
-    ['wechat', '💬', '分享到微信', '发到微信；不支持时复制文案并弹码', handleWechat],
-    ['text', '📄', '复制文本', '复制明细、口径与免责声明', handleCopyText],
-    ['image', '🖼', '分享图片', imageHtml ? '导出 A4 测算单图片' : '生成结果卡图片', () => { void handlePic(false); }],
-    ['poster', '🎨', '分享海报', '竖版海报，带二维码与落款', () => { void handlePic(true); }],
-    ['link', '🔗', '发送链接', '复制可还原链接', handleCopyLink],
-    ['qr', '▦', '发送二维码', '扫码打开这份测算单', handleQr],
-    ['print', '🖨', '打印 / PDF', '打开打印，可选另存为 PDF', handlePrint],
+    ['pack', '💬', '一键打包', '系统分享图＋文案＋链接；不支持时复制文案并下载图', () => { void packShare('card'); }],
+    ['text', '📄', '复制文本', '复制明细、口径与免责声明', () => { void handleCopyText(); }],
+    ['image', '🖼', '分享图', '四种规格分享图，随当前主题配色', () => openFigure('card')],
+    ['pdf', '📕', '下载 PDF', '直接下载 A4 单页 PDF 文件', () => { void downloadPdf(); }],
+    ['link', '🔗', '发送链接', '复制可还原链接，打开即出结果', () => { void handleCopyLink(); }],
+    ['qr', '▦', '二维码卡', '一码一卡，带标题、域名与落款', () => { void openQr(); }],
+    ['print', '🖨', '打印', '调起打印，可选另存为 PDF', () => { void handlePrint(); }],
   ];
 
   return (
@@ -193,14 +250,19 @@ export function ShareBar({ payload, view, imageHtml, imageName = '测算结果' 
       <div className="share-bar" role="group" aria-label="分享测算单">
         <div className="share-bar-head">
           <span className="share-bar-label">分享测算单</span>
-          <button
-            type="button"
-            className="share-sign-toggle"
-            onClick={() => setSignOpen((v) => !v)}
-            title="设置分享署名（律所 / 团队 / 经办人），只存本机"
-          >
-            {signer ? `署名：${signer}` : '＋ 署名'}
-          </button>
+          <div className="share-head-acts">
+            <button type="button" className="share-sign-toggle" onClick={() => setHistOpen(true)} title="本机分享历史（最多 12 条）">
+              记录
+            </button>
+            <button
+              type="button"
+              className="share-sign-toggle"
+              onClick={() => setSignOpen((v) => !v)}
+              title="设置分享署名（律所 / 团队 / 经办人），只存本机"
+            >
+              {signer ? `署名：${signer}` : '＋ 署名'}
+            </button>
+          </div>
         </div>
         {signOpen && (
           <div className="share-sign-row">
@@ -228,20 +290,32 @@ export function ShareBar({ payload, view, imageHtml, imageName = '测算结果' 
 
       {toast && <div className="share-toast" role="status">{toast}</div>}
 
-      {qrOpen && (
-        <div className="share-modal" onClick={() => setQrOpen(false)} role="presentation">
-          <div className="share-modal-card" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="分享二维码">
-            <b>扫码打开这份测算单</b>
-            <p>链接带全部参数，打开即见同样结果（版本与测算日期随单标注）</p>
-            {qrUrl && <img src={qrUrl} alt="测算单二维码" />}
-            <div className="share-modal-actions">
-              <button type="button" onClick={downloadQr}>下载二维码</button>
-              <button type="button" onClick={() => { void handleCopyLink(); }}>复制链接</button>
-              <button type="button" onClick={() => setQrOpen(false)}>关闭</button>
-            </div>
-          </div>
-        </div>
+      {fig && (
+        <FigureModal
+          heading="分享图 · 四种规格"
+          spec={fig.spec}
+          preview={fig.preview}
+          busy={figBusy}
+          onSpec={(s) => { void paintFigure(s); }}
+          onDownloadPng={downloadFigure}
+          onDownloadPdf={() => { void downloadPdf(); }}
+          onClose={closeFigure}
+        />
       )}
+
+      {qrOpen && (
+        <QrModal
+          heading="分享二维码卡"
+          desc="一码一卡：标题、二维码、域名与落款都在卡上；扫码打开链接，参数自动还原"
+          preview={qrPreview}
+          busy={qrBusy}
+          onDownload={downloadQr}
+          onCopyLink={() => { void handleCopyLink(); }}
+          onClose={closeQr}
+        />
+      )}
+
+      {histOpen && <HistoryModal onClose={() => setHistOpen(false)} onToast={flash} />}
     </>
   );
 }

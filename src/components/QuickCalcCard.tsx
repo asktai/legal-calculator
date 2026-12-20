@@ -3,13 +3,12 @@
  *
  * 两个出口：
  * 1. 加入报告 —— 把 plan.items 交给上层追加进报告中心，可核对/改参数/导出多格式；
- * 2. A4 测算单 —— costSheetHtml + composePng 出 PNG 直接下载（呈批/报价用）。
+ * 2. 分享 / 导出 —— 分享条：四规格分享图（随主题配色）、二维码卡、A4 单页 PDF（呈批/报价用）。
  *
  * 数据全部来自 core/quickCalc，本组件只管交互与展示，不碰任何费率规则。
  */
 import { useEffect, useRef, useState } from 'react';
 import { QUICK_TEMPLATES, buildQuickPlan, type QuickPlan } from '../core/quickCalc';
-import { costSheetHtml } from '../core/costSheet';
 import type { ReportItem } from '../core/report';
 import { money, percent } from '../core/format';
 import { ShareBar } from './ShareBar';
@@ -331,7 +330,6 @@ export function QuickCalcCard({ caseAmount, onAmountChange, onAddToReport, onOpe
               totalPct: `占总 100% · 占标的 ${percent((plan.total / plan.fields.amount) * 100)}%`,
               note: plan.lawyerNote,
             } satisfies ShareView}
-            imageHtml={costSheetHtml(plan.costSheet)}
             imageName={`诉讼成本测算单_${plan.templateName}_${plan.fields.amount}元`}
           />
         </div>
