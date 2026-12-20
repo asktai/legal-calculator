@@ -47,10 +47,10 @@ const RESERVED_ROUTES = new Set(['__report__', '__calc__', '__ai__', '__nav__', 
 /** H5 底部导航：5 个主 tab + 「更多」浮层（教程、关于照知薇版式收纳） */
 const MAIN_TABS = [
   { route: '__calc__', glyph: 'Σ', label: '算' },
+  { route: '__report__', glyph: '▤', label: '报告' },
   { route: '__ai__', glyph: '✦', label: '问AI' },
   { route: '__search__', glyph: '⌕', label: '查' },
   { route: '__nav__', glyph: '☰', label: '导航' },
-  { route: '__report__', glyph: '▤', label: '报告' },
 ] as const;
 const MORE_TABS = [
   { route: '__teach__', glyph: '✎', label: '教程' },
