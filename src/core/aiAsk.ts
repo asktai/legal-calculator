@@ -12,9 +12,11 @@
  *    用户配置了自己的 API 时不再走免费通道、不占免费次数。
  */
 import { cloud } from '../cloud/client';
+import type { ChatCompletionRequestMessage, PublicLLMModel } from '@tencent-ai/workbuddy-cloud-sdk';
 import { ALL_CALCULATORS, getCalculator, defaultValues } from './calculators';
 import { missingRequiredFields } from './types';
 import type { CalcValues, CalculatorDef, FieldDef } from './types';
+import type { AiAttachment } from './aiFiles';
 
 /** 免费通道每日提问上限（匿名可用；用完提示并引导配置自己的 API） */
 export const AI_DAILY_LIMIT = 3;
@@ -35,8 +37,10 @@ export interface CustomApiConfig {
   baseUrl: string;
   /** API Key；本地服务（如 Ollama）可为空 */
   apiKey: string;
-  /** 模型名，如 deepseek-chat */
+  /** 模型名，如 deepseek-chat（带图提问需换成支持看图的模型，如 glm-4v / qwen-vl / gpt-4o-mini） */
   model: string;
+  /** 语音转写模型（可选；录音转写走 /audio/transcriptions，留空用 whisper-1） */
+  asrModel?: string;
 }
 
 /** 读本机保存的自定义 API；未配置或格式不合法返回 null */
@@ -47,8 +51,9 @@ export function getCustomApi(): CustomApiConfig | null {
     const baseUrl = raw.baseUrl.trim().replace(/\/+$/, '');
     const model = raw.model.trim();
     const apiKey = typeof raw.apiKey === 'string' ? raw.apiKey.trim() : '';
+    const asrModel = typeof raw.asrModel === 'string' ? raw.asrModel.trim() : '';
     if (!/^https?:\/\//i.test(baseUrl) || !model) return null;
-    return { baseUrl, apiKey, model };
+    return { baseUrl, apiKey, model, ...(asrModel ? { asrModel } : {}) };
   } catch {
     return null;
   }
@@ -59,8 +64,9 @@ export function saveCustomApi(cfg: CustomApiConfig): CustomApiConfig | null {
   const baseUrl = cfg.baseUrl.trim().replace(/\/+$/, '');
   const model = cfg.model.trim();
   const apiKey = cfg.apiKey.trim();
+  const asrModel = (cfg.asrModel ?? '').trim();
   if (!/^https?:\/\//i.test(baseUrl) || !model) return null;
-  const clean: CustomApiConfig = { baseUrl, apiKey, model };
+  const clean: CustomApiConfig = { baseUrl, apiKey, model, ...(asrModel ? { asrModel } : {}) };
   try {
     localStorage.setItem(API_CFG_KEY, JSON.stringify(clean));
   } catch {
@@ -326,20 +332,30 @@ const PREFER_MODELS = [
 ];
 
 let modelIdCache: string | null = null;
+let visionModelCache: string | null = null;
 
-async function pickModel(signal?: AbortSignal): Promise<string> {
-  if (modelIdCache) return modelIdCache;
-  let list: { id: string; disabled?: boolean }[] = [];
+/** 模型是否明确支持看图（supportsImages / capabilities.vision；缺省不算支持） */
+function canSee(m: PublicLLMModel): boolean {
+  return m.supportsImages === true || m.capabilities?.vision === true;
+}
+
+/** 挑可用模型：带图提问只挑明确支持看图的模型，没有就抛 AI_NO_VISION */
+async function pickModel(signal?: AbortSignal, needVision = false): Promise<string> {
+  if (needVision && visionModelCache) return visionModelCache;
+  if (!needVision && modelIdCache) return modelIdCache;
+  let list: PublicLLMModel[] = [];
   try {
-    list = (await cloud.llm.models.list(signal)) as { id: string; disabled?: boolean }[];
+    list = await cloud.llm.models.list(signal);
   } catch (e) {
     if (signal?.aborted) throw e;
     list = [];
   }
   const usable = list.filter((m) => m && m.id && m.disabled !== true);
-  const hit = PREFER_MODELS.map((id) => usable.find((m) => m.id === id)).find(Boolean) ?? usable[0];
-  if (!hit) throw new Error('AI_NO_MODEL');
-  modelIdCache = hit.id;
+  const pool = needVision ? usable.filter(canSee) : usable;
+  if (!pool.length) throw codeError(needVision ? 'AI_NO_VISION' : 'AI_NO_MODEL');
+  const hit = PREFER_MODELS.map((id) => pool.find((m) => m.id === id)).find(Boolean) ?? pool[0];
+  if (needVision) visionModelCache = hit.id;
+  else modelIdCache = hit.id;
   return hit.id;
 }
 
@@ -351,16 +367,37 @@ export interface AiHistoryItem {
 export interface AskAiParams {
   question: string;
   history: AiHistoryItem[];
+  /** 本次提问带上的附件（图片走多模态 image_url；文本 / PDF 文字拼进用户消息） */
+  attachments?: AiAttachment[];
   /** 每次收到新片段回调：已去掉指令块、只含给用户看的文字 */
   onDelta?: (textSoFar: string) => void;
   signal?: AbortSignal;
 }
 
-function buildMessages(question: string, history: AiHistoryItem[]) {
+function buildMessages(
+  question: string,
+  history: AiHistoryItem[],
+  attachments: AiAttachment[] = [],
+): ChatCompletionRequestMessage[] {
+  const imgs = attachments.filter((a) => a.kind === 'image' && a.dataUrl).map((a) => a.dataUrl as string);
+  const docs = attachments.filter((a) => a.kind === 'text' && a.text).map((a) => `【附件 ${a.name}】\n${a.text}`);
+  const q = cleanInput(question);
+  const body = [q || (imgs.length ? '请看附件里的图片，帮我说说这是什么情况、该怎么办。' : ''), ...docs]
+    .filter(Boolean)
+    .join('\n\n');
+  const userMsg: ChatCompletionRequestMessage = imgs.length
+    ? {
+        role: 'user',
+        content: [
+          { type: 'text', text: body },
+          ...imgs.map((url) => ({ type: 'image_url' as const, image_url: { url } })),
+        ],
+      }
+    : { role: 'user', content: body };
   return [
-    { role: 'system' as const, content: buildSystemPrompt() },
-    ...history.slice(-6).map((h) => ({ role: h.role, content: h.content.slice(0, 600) })),
-    { role: 'user' as const, content: cleanInput(question) },
+    { role: 'system', content: buildSystemPrompt() },
+    ...history.slice(-6).map((h) => ({ role: h.role, content: h.content.slice(0, 600) }) as ChatCompletionRequestMessage),
+    userMsg,
   ];
 }
 
@@ -382,10 +419,12 @@ function codeError(code: string, status?: number): Error & { code: string; statu
  * 用户主动中止（signal.abort）时按已收到的内容返回或抛出 AbortError，由面板兜住。
  */
 export async function askAi(p: AskAiParams): Promise<AiReply> {
-  const messages = buildMessages(p.question, p.history);
+  const atts = p.attachments ?? [];
+  const needVision = atts.some((a) => a.kind === 'image' && !!a.dataUrl);
+  const messages = buildMessages(p.question, p.history, atts);
   const custom = getCustomApi();
   if (custom) return askCustomApi(custom, messages, p);
-  const model = await pickModel(p.signal);
+  const model = await pickModel(p.signal, needVision);
   let buf = '';
   for await (const chunk of cloud.llm.chat.completions.create({
     model,
@@ -403,7 +442,7 @@ export async function askAi(p: AskAiParams): Promise<AiReply> {
 /** 直连用户自己的 OpenAI 兼容接口（SSE 流式；个别接口忽略 stream 时按整段 JSON 解析） */
 async function askCustomApi(
   cfg: CustomApiConfig,
-  messages: ReturnType<typeof buildMessages>,
+  messages: ChatCompletionRequestMessage[],
   p: AskAiParams,
 ): Promise<AiReply> {
   const url = /\/chat\/completions$/i.test(cfg.baseUrl) ? cfg.baseUrl : `${cfg.baseUrl}/chat/completions`;
@@ -430,6 +469,7 @@ async function askCustomApi(
     if (res.status === 401 || res.status === 403) throw codeError('custom_auth', res.status);
     if (res.status === 429) throw codeError('custom_rate', res.status);
     if (res.status === 404) throw codeError('custom_notfound', res.status);
+    if (res.status === 400 || res.status === 422) throw codeError('custom_badreq', res.status);
     throw codeError('custom_http', res.status);
   }
   let buf = '';
@@ -486,7 +526,12 @@ async function askCustomApi(
 export function isFreeChannelBlocked(e: unknown): boolean {
   const err = e as { error?: { code?: string | null }; code?: string | null } | null;
   const code = String(err?.error?.code ?? err?.code ?? '');
-  return code === 'AI_NO_MODEL' || code.startsWith('auth_') || (code.startsWith('quota_') && code !== 'quota_rate_limited');
+  return (
+    code === 'AI_NO_MODEL' ||
+    code === 'AI_NO_VISION' ||
+    code.startsWith('auth_') ||
+    (code.startsWith('quota_') && code !== 'quota_rate_limited')
+  );
 }
 
 /** 把 SDK / 网络错误翻成一句人话（不暴露后端细节） */
@@ -494,6 +539,9 @@ export function aiErrorText(e: unknown): string {
   const err = e as { error?: { code?: string | null }; code?: string | null; name?: string; message?: string; status?: number } | null;
   const code = String(err?.error?.code ?? err?.code ?? '');
   if (code === 'AI_NO_MODEL') return 'AI 服务暂不可用，请稍后再试；也可点右上角「我的 API」配置自己的接口。';
+  if (code === 'AI_NO_VISION') {
+    return '免费通道暂时没有能看图的模型：点右上角「我的 API」配置一个支持看图的模型（如 glm-4v / qwen-vl / gpt-4o-mini）再带图提问；不带图仍可直接问。';
+  }
   if (code === 'quota_rate_limited') return '问得太快了，等几秒再试。';
   if (code.startsWith('quota_')) return '免费通道额度暂时用完了，点右上角「我的 API」配置自己的 API 可继续问；直接选计算器测算不受影响。';
   if (code === 'login_required') return '当前需要登录后才能使用 AI；也可配置自己的 API 继续问。';
@@ -501,6 +549,9 @@ export function aiErrorText(e: unknown): string {
   if (code === 'custom_auth') return '你的 API Key 无效或无权限（401/403）：点右上角「我的 API」检查 Key、接口地址和模型名。';
   if (code === 'custom_rate') return '你的 API 返回限流或余额不足（429）：请稍后再试，或到服务商后台查看额度。';
   if (code === 'custom_notfound') return '接口地址或模型名不对（404）：接口地址一般以 /v1 结尾，再核对模型名。';
+  if (code === 'custom_badreq') {
+    return '你的 API 拒绝了这次请求（400）：带图 / 长附件时请换用支持看图的模型，或检查是否超出模型的上下文长度。';
+  }
   if (code === 'custom_format') return '你的 API 返回内容无法识别：请确认它兼容 OpenAI 的 /chat/completions 接口。';
   if (code === 'custom_http') return `你的 API 返回错误（HTTP ${err?.status ?? '?'}）：请点右上角「我的 API」检查配置，或稍后再试。`;
   if (code.startsWith('auth_')) {

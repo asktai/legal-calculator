@@ -1,12 +1,19 @@
 /**
  * 「问AI」对话面板 —— 主站（独立页 + 抽屉）、随身版（tab 页）共用同一个组件。
  *
- * 状态自己管（消息、输入、流式、额度），父组件只管两件事：
+ * 状态自己管（消息、输入、附件、语音、流式、额度），父组件只管两件事：
  * - onGoCalc：拿计划卡片里的 calcId + 校验过的参数，跳到计算器并预填；
  * - onClose：抽屉关闭按钮（页面内嵌时不传）。
  * 会话存 sessionStorage（关标签页即清），可一键清空。
+ *
+ * 输入方式：
+ * - 打字回车发送；
+ * - 📷 拍照（手机直接调相机）/ 🖼 本地图片或文件（图片 / .txt / .md / .csv / .json / .pdf）；
+ * - 拖拽文件到面板、在输入框粘贴截图；
+ * - 🎤 浏览器语音识别（边说边进输入框）；配置了自己的 API 后另出现「⏺ 录音」（发往 /audio/transcriptions 转写）。
+ * 附件全部在本机处理（图片 canvas 压缩、PDF 本地提字），文件本身不上传本站服务器。
  */
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type ClipboardEvent, type DragEvent, type KeyboardEvent } from 'react';
 import {
   askAi,
   aiErrorText,
@@ -22,6 +29,16 @@ import {
   type AiPlan,
   type CustomApiConfig,
 } from '../core/aiAsk';
+import {
+  MAX_ATTACH,
+  fileToAttachment,
+  attachErrorText,
+  recordAudio,
+  transcribeAudio,
+  recErrorText,
+  type AiAttachment,
+} from '../core/aiFiles';
+import { speechSupported, startSpeech, speechErrorText, type SpeechSession } from '../core/aiVoice';
 import type { CalcValues } from '../core/types';
 
 interface Props {
@@ -30,10 +47,19 @@ interface Props {
   variant?: 'page' | 'drawer';
 }
 
+interface MsgAtt {
+  kind: 'image' | 'text';
+  name: string;
+  thumb?: string;
+  chars?: number;
+}
+
 interface Msg {
   id: number;
   role: 'u' | 'a';
   text: string;
+  /** 用户消息带的附件（图片只留缩略图，用于展示与恢复会话） */
+  atts?: MsgAtt[];
   plan?: AiPlan | null;
   err?: string;
   streaming?: boolean;
@@ -50,13 +76,28 @@ const SAMPLES = [
   '月薪 8000，周末加班 2 天没调休，加班费怎么算？',
 ];
 
+const toMsgAtt = (a: AiAttachment): MsgAtt => ({
+  kind: a.kind,
+  name: a.name,
+  ...(a.thumb ? { thumb: a.thumb } : {}),
+  ...(a.chars ? { chars: a.chars } : {}),
+});
+
 function loadChat(): Msg[] {
   try {
     const raw = JSON.parse(sessionStorage.getItem(CHAT_KEY) || '[]') as Msg[];
     if (!Array.isArray(raw)) return [];
     return raw
       .filter((m) => m && (m.role === 'u' || m.role === 'a') && typeof m.text === 'string' && !m.streaming)
-      .slice(-20);
+      .slice(-20)
+      .map((m) => ({
+        ...m,
+        atts: Array.isArray(m.atts)
+          ? m.atts
+              .filter((a) => a && (a.kind === 'image' || a.kind === 'text') && typeof a.name === 'string')
+              .map((a) => ({ kind: a.kind, name: a.name, ...(typeof a.thumb === 'string' ? { thumb: a.thumb } : {}), ...(typeof a.chars === 'number' ? { chars: a.chars } : {}) }))
+          : undefined,
+      }));
   } catch {
     return [];
   }
@@ -94,6 +135,8 @@ function PlanCard({ plan, onGo }: { plan: AiPlan; onGo: Props['onGoCalc'] }) {
   );
 }
 
+type VoiceState = 'idle' | 'listen' | 'rec' | 'asr';
+
 export function AiAskPanel({ onGoCalc, onClose, variant = 'page' }: Props) {
   const [msgs, setMsgs] = useState<Msg[]>(loadChat);
   const [input, setInput] = useState('');
@@ -108,32 +151,44 @@ export function AiAskPanel({ onGoCalc, onClose, variant = 'page' }: Props) {
   const [fBase, setFBase] = useState('');
   const [fKey, setFKey] = useState('');
   const [fModel, setFModel] = useState('');
+  const [fAsr, setFAsr] = useState('');
   /** 免费通道被服务端挡住（账号额度/校验），提示配置自己的 API */
   const [blocked, setBlocked] = useState(false);
   const [tip, setTip] = useState<string | null>(null);
+  /** 本次提问要带的附件（图片 / 文本 / PDF） */
+  const [atts, setAtts] = useState<AiAttachment[]>([]);
+  const [attBusy, setAttBusy] = useState(false);
+  const [drag, setDrag] = useState(false);
+  const [voice, setVoice] = useState<VoiceState>('idle');
   const tipTimer = useRef<number | null>(null);
   const idRef = useRef(Date.now());
   const abortRef = useRef<AbortController | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const taRef = useRef<HTMLTextAreaElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const camRef = useRef<HTMLInputElement>(null);
+  const dragDepth = useRef(0);
+  const speechRef = useRef<SpeechSession | null>(null);
+  const recRef = useRef<{ stop: () => Promise<Blob | null> } | null>(null);
 
   const flash = (t: string) => {
     setTip(t);
     if (tipTimer.current) window.clearTimeout(tipTimer.current);
-    tipTimer.current = window.setTimeout(() => setTip(null), 4000);
+    tipTimer.current = window.setTimeout(() => setTip(null), 6000);
   };
 
   const openCfg = (hint?: string) => {
     setFBase(custom?.baseUrl ?? '');
     setFKey(custom?.apiKey ?? '');
     setFModel(custom?.model ?? '');
+    setFAsr(custom?.asrModel ?? '');
     setCfgMsg(null);
     setCfgHint(hint ?? null);
     setCfgOpen(true);
   };
 
   const saveCfg = () => {
-    const saved = saveCustomApi({ baseUrl: fBase, apiKey: fKey, model: fModel });
+    const saved = saveCustomApi({ baseUrl: fBase, apiKey: fKey, model: fModel, asrModel: fAsr });
     if (!saved) {
       setCfgMsg('请填写以 http:// 或 https:// 开头的接口地址，并填写模型名。');
       return;
@@ -151,6 +206,7 @@ export function AiAskPanel({ onGoCalc, onClose, variant = 'page' }: Props) {
     setFBase('');
     setFKey('');
     setFModel('');
+    setFAsr('');
     setCfgOpen(false);
     setCfgMsg(null);
     setBlocked(false);
@@ -162,10 +218,14 @@ export function AiAskPanel({ onGoCalc, onClose, variant = 'page' }: Props) {
     try {
       const keep = msgs
         .filter((m) => !m.streaming)
-        .map((m) => ({ id: m.id, role: m.role, text: m.text, plan: m.plan ?? null }));
+        .map((m) => {
+          const base = { id: m.id, role: m.role, text: m.text, plan: m.plan ?? null } as Msg;
+          if (m.role === 'u' && m.atts && m.atts.length) base.atts = m.atts;
+          return base;
+        });
       sessionStorage.setItem(CHAT_KEY, JSON.stringify(keep.slice(-20)));
     } catch {
-      /* 隐私模式：仅本次页面内存有效 */
+      /* 隐私模式 / 配额满：仅本次页面内存有效 */
     }
   }, [msgs]);
 
@@ -174,18 +234,202 @@ export function AiAskPanel({ onGoCalc, onClose, variant = 'page' }: Props) {
     if (el) el.scrollTop = el.scrollHeight;
   }, [msgs]);
 
-  // 卸载时中止进行中的请求，避免流挂在后台
+  // 输入框随内容长高（语音 / 转写塞进来的长句不被裁掉半行），上限交给 CSS max-height
+  useEffect(() => {
+    const el = taRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 120)}px`;
+  }, [input]);
+
+  // 卸载时中止进行中的请求与语音/录音，避免挂在后台
   useEffect(
     () => () => {
       abortRef.current?.abort();
+      speechRef.current?.stop();
+      void recRef.current?.stop().catch(() => undefined);
       if (tipTimer.current) window.clearTimeout(tipTimer.current);
     },
     [],
   );
 
+  /* ── 附件：选文件 / 拍照 / 拖拽 / 粘贴 ── */
+
+  const addFiles = async (list: FileList | File[] | null) => {
+    if (!list) return;
+    const files = Array.from(list);
+    if (!files.length) return;
+    if (busy) return;
+    const room = MAX_ATTACH - atts.length;
+    if (room <= 0) {
+      flash(`每次提问最多带 ${MAX_ATTACH} 个附件（图片与文件合计），先删掉几个再添加。`);
+      return;
+    }
+    const take = files.slice(0, room);
+    if (files.length > room) flash(`每次提问最多带 ${MAX_ATTACH} 个附件，只加入前 ${take.length} 个。`);
+    setAttBusy(true);
+    try {
+      const added: AiAttachment[] = [];
+      for (const f of take) {
+        try {
+          added.push(await fileToAttachment(f));
+        } catch (e) {
+          flash(attachErrorText(e));
+        }
+      }
+      if (added.length) setAtts((p) => [...p, ...added].slice(0, MAX_ATTACH));
+    } finally {
+      setAttBusy(false);
+      taRef.current?.focus();
+    }
+  };
+
+  const onPickFile = (e: ChangeEvent<HTMLInputElement>) => {
+    void addFiles(e.target.files);
+    e.target.value = '';
+  };
+
+  const onPaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    const files: File[] = [];
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i];
+      if (it.kind === 'file' && it.type.startsWith('image/')) {
+        const f = it.getAsFile();
+        if (f) files.push(f);
+      }
+    }
+    if (files.length) {
+      e.preventDefault();
+      void addFiles(files);
+    }
+  };
+
+  const dragHasFiles = (e: DragEvent) => Array.from(e.dataTransfer?.types || []).includes('Files');
+  const onDragEnter = (e: DragEvent<HTMLDivElement>) => {
+    if (!dragHasFiles(e) || busy) return;
+    e.preventDefault();
+    dragDepth.current += 1;
+    setDrag(true);
+  };
+  const onDragOver = (e: DragEvent<HTMLDivElement>) => {
+    if (!dragHasFiles(e) || busy) return;
+    e.preventDefault();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+  };
+  const onDragLeave = (e: DragEvent<HTMLDivElement>) => {
+    if (!dragHasFiles(e)) return;
+    e.preventDefault();
+    dragDepth.current = Math.max(0, dragDepth.current - 1);
+    if (dragDepth.current === 0) setDrag(false);
+  };
+  const onDrop = (e: DragEvent<HTMLDivElement>) => {
+    if (!dragHasFiles(e)) return;
+    e.preventDefault();
+    dragDepth.current = 0;
+    setDrag(false);
+    void addFiles(e.dataTransfer?.files ?? null);
+    taRef.current?.focus();
+  };
+
+  /* ── 语音：浏览器识别为主；配了 API 时另有「录音」转写 ── */
+
+  const toggleSpeech = () => {
+    if (voice === 'listen') {
+      speechRef.current?.stop();
+      return;
+    }
+    if (busy || attBusy || voice === 'rec' || voice === 'asr') return;
+    if (!speechSupported()) {
+      flash(
+        custom
+          ? '这个浏览器不支持语音识别：点「⏺ 录音」发往你的 API 转写，或用手机键盘自带的语音输入。'
+          : '这个浏览器不支持语音识别：在「我的 API」配置后可用「录音」转写，或用手机键盘自带的语音输入。',
+      );
+      return;
+    }
+    const base = input;
+    const join = (t: string) => (base && t ? `${base} ${t}` : base + t).slice(0, 500);
+    const s = startSpeech({
+      onText: (t) => setInput(join(t)),
+      onEnd: (t) => {
+        speechRef.current = null;
+        setVoice('idle');
+        setInput(t ? join(t) : base);
+      },
+      onFail: (code) => {
+        speechRef.current = null;
+        setVoice('idle');
+        setInput(base);
+        flash(speechErrorText(code, !!custom));
+      },
+    });
+    if (s) {
+      speechRef.current = s;
+      setVoice('listen');
+    } else {
+      flash(speechErrorText('start', !!custom));
+    }
+  };
+
+  const startRec = async () => {
+    if (!custom) {
+      flash('录音转写要先把「我的 API」配好（支持 /audio/transcriptions 的 whisper 兼容服务）。');
+      return;
+    }
+    try {
+      const rec = await recordAudio();
+      recRef.current = rec;
+      setVoice('rec');
+    } catch (e) {
+      flash(recErrorText(e instanceof Error ? e.message : ''));
+    }
+  };
+
+  const stopRec = async () => {
+    const rec = recRef.current;
+    recRef.current = null;
+    if (!rec) {
+      setVoice('idle');
+      return;
+    }
+    setVoice('asr');
+    try {
+      const blob = await rec.stop();
+      if (!blob || blob.size < 800) {
+        flash('没录到声音，靠近麦克风再录一次。');
+        return;
+      }
+      const cfg = getCustomApi();
+      if (!cfg) {
+        flash('先配置「我的 API」再做录音转写。');
+        return;
+      }
+      const text = await transcribeAudio(blob, cfg);
+      setInput((p) => (p ? `${p} ${text}` : text).slice(0, 500));
+      flash('已把录音转成文字，放进输入框了；改好再点发送。');
+    } catch (e) {
+      flash(recErrorText(e instanceof Error ? e.message : ''));
+    } finally {
+      setVoice('idle');
+    }
+  };
+
+  /* ── 发送 ── */
+
   const send = async (preset?: string) => {
+    if (preset && busy) return;
+    if (!preset) {
+      if (speechRef.current) {
+        speechRef.current.stop();
+        speechRef.current = null;
+        setVoice((v) => (v === 'listen' ? 'idle' : v));
+      }
+    }
+    const attsNow = preset ? [] : atts;
     const q = cleanInput(preset ?? input);
-    if (!q || busy) return;
+    if ((!q && attsNow.length === 0) || busy) return;
     if (!custom && (blocked || !consumeAiQuota())) {
       setQuota(aiQuotaLeft());
       openCfg(
@@ -195,10 +439,13 @@ export function AiAskPanel({ onGoCalc, onClose, variant = 'page' }: Props) {
       );
       return;
     }
-    if (!preset) setInput('');
+    if (!preset) {
+      setInput('');
+      setAtts([]);
+    }
     const uid = ++idRef.current;
     const aid = ++idRef.current;
-    // 历史只带最近 6 条；AI 上一轮的计划附在助手消息里，追问补参数时模型能接上
+    // 历史只带最近 6 条；AI 上一轮的计划附在助手消息里，追问补参数时模型能接上；历史里的附件只留文件名占位
     const history = msgs
       .filter((m) => !m.streaming && m.text && !m.err)
       .slice(-6)
@@ -207,11 +454,13 @@ export function AiAskPanel({ onGoCalc, onClose, variant = 'page' }: Props) {
         content:
           m.role === 'a' && m.plan
             ? `${m.text}\n（上轮已选计算器 ${m.plan.calcId}，已填参数 ${JSON.stringify(m.plan.values)}）`
-            : m.text,
+            : m.role === 'u' && m.atts && m.atts.length
+              ? `${m.text}\n（上轮附了：${m.atts.map((a) => a.name).join('、')}）`
+              : m.text,
       }));
     setMsgs((p) => [
       ...p,
-      { id: uid, role: 'u', text: q },
+      { id: uid, role: 'u', text: q || '（见附件）', atts: attsNow.length ? attsNow.map(toMsgAtt) : undefined },
       { id: aid, role: 'a', text: '', streaming: true },
     ]);
     setBusy(true);
@@ -222,6 +471,7 @@ export function AiAskPanel({ onGoCalc, onClose, variant = 'page' }: Props) {
       const reply = await askAi({
         question: q,
         history,
+        attachments: attsNow,
         signal: ctrl.signal,
         onDelta: (t) => {
           shown = t;
@@ -270,7 +520,11 @@ export function AiAskPanel({ onGoCalc, onClose, variant = 'page' }: Props) {
 
   const clear = () => {
     if (busy) return;
+    speechRef.current?.stop();
+    speechRef.current = null;
+    setVoice((v) => (v === 'listen' ? 'idle' : v));
     setMsgs([]);
+    setAtts([]);
     try {
       sessionStorage.removeItem(CHAT_KEY);
     } catch {
@@ -279,12 +533,20 @@ export function AiAskPanel({ onGoCalc, onClose, variant = 'page' }: Props) {
     taRef.current?.focus();
   };
 
+  const canSend = (input.trim().length > 0 || atts.length > 0) && !busy && !attBusy;
+
   return (
-    <div className={`ai-panel ai-panel-${variant}`}>
+    <div
+      className={`ai-panel ai-panel-${variant}`}
+      onDragEnter={onDragEnter}
+      onDragOver={onDragOver}
+      onDragLeave={onDragLeave}
+      onDrop={onDrop}
+    >
       <div className="ai-head">
         <div className="ai-head-t">
           <b>问AI</b>
-          <span>说一句话，帮你选计算器、填参数</span>
+          <span>说一句话（可拍照、传文件、语音），帮你选计算器、填参数</span>
         </div>
         <div className="ai-head-act">
           <button
@@ -342,7 +604,17 @@ export function AiAskPanel({ onGoCalc, onClose, variant = 'page' }: Props) {
             <input
               value={fModel}
               onChange={(e) => setFModel(e.target.value)}
-              placeholder="deepseek-chat"
+              placeholder="deepseek-chat（带图请用 glm-4v / qwen-vl 等视觉模型）"
+              autoComplete="off"
+              spellCheck={false}
+            />
+          </label>
+          <label className="ai-cfg-row">
+            <span>转写模型</span>
+            <input
+              value={fAsr}
+              onChange={(e) => setFAsr(e.target.value)}
+              placeholder="可留空，默认 whisper-1（录音转文字用）"
               autoComplete="off"
               spellCheck={false}
             />
@@ -362,7 +634,7 @@ export function AiAskPanel({ onGoCalc, onClose, variant = 'page' }: Props) {
             </button>
           </div>
           <p className="ai-cfg-note">
-            只存在本机浏览器，不上传本站；提问从你的浏览器直接发往上面填的服务商（需该服务商允许浏览器跨域访问）。配置后不占每日免费次数。
+            只存在本机浏览器，不上传本站；提问从你的浏览器直接发往上面填的服务商（需该服务商允许浏览器跨域访问）。配置后不占每日免费次数。带图提问需填支持看图的模型名；录音转写走该服务的 /audio/transcriptions（默认 whisper-1，可另外填「转写模型」）。
           </p>
         </div>
       )}
@@ -373,7 +645,7 @@ export function AiAskPanel({ onGoCalc, onClose, variant = 'page' }: Props) {
         {msgs.length === 0 && (
           <div className="ai-empty">
             <p className="ai-empty-lead">
-              不知道用哪个计算器、参数怎么填？直接用大白话说你的情况，AI 帮你选好、填好，数字由计算器算。
+              不知道用哪个计算器、参数怎么填？直接用大白话说你的情况，AI 帮你选好、填好，数字由计算器算。也可以 📷 拍照、把文件拖进来、粘贴截图，或点 🎤 说一句。
             </p>
             <div className="ai-samples">
               {SAMPLES.map((s) => (
@@ -387,6 +659,20 @@ export function AiAskPanel({ onGoCalc, onClose, variant = 'page' }: Props) {
         {msgs.map((m) =>
           m.role === 'u' ? (
             <div className="ai-msg ai-msg-u" key={m.id}>
+              {m.atts && m.atts.length > 0 && (
+                <div className="ai-msg-att">
+                  {m.atts.map((a, i) =>
+                    a.kind === 'image' && a.thumb ? (
+                      <img key={i} src={a.thumb} alt={a.name} title={a.name} />
+                    ) : (
+                      <span key={i} className="ai-msg-file" title={a.name}>
+                        📄 {a.name}
+                        {a.chars ? ` · ${a.chars}字` : ''}
+                      </span>
+                    ),
+                  )}
+                </div>
+              )}
               {m.text}
             </div>
           ) : (
@@ -414,32 +700,134 @@ export function AiAskPanel({ onGoCalc, onClose, variant = 'page' }: Props) {
         </div>
       )}
 
-      <div className="ai-inputbar">
-        <textarea
-          ref={taRef}
-          rows={1}
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={onKey}
-          placeholder="例如：对方欠我 10 万两年没还，利息怎么算？"
-          aria-label="输入你的问题"
-          disabled={busy}
-          maxLength={500}
-        />
-        {busy ? (
-          <button type="button" className="ai-send ai-stop" onClick={() => abortRef.current?.abort()}>
-            停止
-          </button>
-        ) : (
+      <div className="ai-compose">
+        {atts.length > 0 && (
+          <div className="ai-atts">
+            {atts.map((a) => (
+              <div
+                className="ai-att"
+                key={a.id}
+                title={a.kind === 'text' ? (a.text || '').slice(0, 160) : a.name}
+              >
+                {a.kind === 'image' ? (
+                  <img src={a.thumb || a.dataUrl} alt={a.name} />
+                ) : (
+                  <span className="ai-att-ico" aria-hidden="true">📄</span>
+                )}
+                <span className="ai-att-name">
+                  {a.name}
+                  {a.kind === 'text' && a.chars ? ` · ${a.chars}字` : ''}
+                </span>
+                <button
+                  type="button"
+                  className="ai-att-x"
+                  onClick={() => setAtts((p) => p.filter((x) => x.id !== a.id))}
+                  disabled={busy}
+                  aria-label={`移除 ${a.name}`}
+                  title="移除"
+                >
+                  ✕
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <div className="ai-tools">
+          <input
+            ref={camRef}
+            type="file"
+            className="ai-file-in"
+            accept="image/*"
+            capture="environment"
+            onChange={onPickFile}
+            tabIndex={-1}
+            aria-hidden="true"
+          />
+          <input
+            ref={fileRef}
+            type="file"
+            className="ai-file-in"
+            accept="image/*,.txt,.md,.markdown,.csv,.json,.log,.pdf"
+            multiple
+            onChange={onPickFile}
+            tabIndex={-1}
+            aria-hidden="true"
+          />
           <button
             type="button"
-            className="ai-send"
-            onClick={() => void send()}
-            disabled={!input.trim()}
+            className="ai-tool"
+            onClick={() => camRef.current?.click()}
+            disabled={busy || attBusy}
+            title="拍照上传（手机直接调相机；电脑打开跟选图片一样）"
           >
-            发送
+            📷 拍照
           </button>
-        )}
+          <button
+            type="button"
+            className="ai-tool"
+            onClick={() => fileRef.current?.click()}
+            disabled={busy || attBusy}
+            title={`本地图片或文件：图片（jpg/png/webp/gif）、.txt/.md/.csv/.json、.pdf；最多 ${MAX_ATTACH} 个，也可直接拖进面板或粘贴截图`}
+          >
+            🖼 图片/文件
+          </button>
+          <button
+            type="button"
+            className={`ai-tool${voice === 'listen' ? ' on' : ''}`}
+            onClick={toggleSpeech}
+            disabled={busy || attBusy || voice === 'asr' || voice === 'rec'}
+            title="语音输入：点一下开始说，识别文字进输入框，改好再发"
+          >
+            {voice === 'listen' ? '■ 听写中，点停' : '🎤 语音'}
+          </button>
+          {custom && (
+            <button
+              type="button"
+              className={`ai-tool${voice === 'rec' ? ' rec' : ''}`}
+              onClick={() => (voice === 'rec' ? void stopRec() : void startRec())}
+              disabled={busy || attBusy || voice === 'asr' || voice === 'listen'}
+              title="录音转写：录一段话，发往你的 API 的 /audio/transcriptions 转成文字（默认 whisper-1）"
+            >
+              {voice === 'rec' ? '■ 结束录音' : voice === 'asr' ? '识别中…' : '⏺ 录音'}
+            </button>
+          )}
+          <span className="ai-tools-tip">
+            {attBusy
+              ? '正在读取附件…'
+              : voice === 'listen'
+                ? '正在听，说完点「点停」'
+                : voice === 'rec'
+                  ? '正在录音，说完点「结束录音」'
+                  : atts.length
+                    ? `已带 ${atts.length}/${MAX_ATTACH} 个附件`
+                    : '可拖拽 / 粘贴图片'}
+          </span>
+        </div>
+
+        <div className="ai-inputbar">
+          <textarea
+            ref={taRef}
+            rows={1}
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={onKey}
+            onPaste={onPaste}
+            placeholder="例如：对方欠我 10 万两年没还，利息怎么算？（可只传附件不打字）"
+            aria-label="输入你的问题"
+            disabled={busy}
+            maxLength={500}
+          />
+          {busy ? (
+            <button type="button" className="ai-send ai-stop" onClick={() => abortRef.current?.abort()}>
+              停止
+            </button>
+          ) : (
+            <button type="button" className="ai-send" onClick={() => void send()} disabled={!canSend}>
+              发送
+            </button>
+          )}
+        </div>
       </div>
       <p className="ai-foot">
         {AI_DISCLAIMER}
@@ -449,6 +837,12 @@ export function AiAskPanel({ onGoCalc, onClose, variant = 'page' }: Props) {
             : `免费通道 · 今日还可问 ${blocked ? 0 : Math.max(0, quota)} / ${AI_DAILY_LIMIT} 次`}
         </span>
       </p>
+      {drag && (
+        <div className="ai-drop" aria-hidden="true">
+          <b>松开即可添加附件</b>
+          <span>图片（自动压缩）、.txt / .md / .csv / .json、文字型 .pdf；最多 {MAX_ATTACH} 个</span>
+        </div>
+      )}
     </div>
   );
 }

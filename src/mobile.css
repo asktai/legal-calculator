@@ -855,3 +855,12 @@ body {
 .ml-nav .sitenav-chip-label { padding-top: 5px; font-size: 11px; }
 .ml-nav .sitenav-chips { margin: 0; gap: 6px; }
 .ml-nav .sitenav-chip-n { margin-left: 4px; font-size: 10px; }
+
+/* 问AI 附件与语音（随身版：工具条换行、提示独占一行） */
+.ml-ai .ai-tools { padding: 6px 10px 0; gap: 5px; }
+.ml-ai .ai-tool { padding: 4px 9px; }
+.ml-ai .ai-tools-tip { flex-basis: 100%; margin-left: 2px; }
+.ml-ai .ai-compose .ai-inputbar { padding: 6px 10px 8px; }
+.ml-ai .ai-atts { padding: 6px 10px 0; }
+.ml-ai .ai-att { max-width: 200px; }
+.ml-ai .ai-msg-att img { width: 56px; height: 56px; }

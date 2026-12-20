@@ -10,6 +10,24 @@
 
 ---
 
+## 网页版 v1.25.0｜ 技能内核 v1.16.14｜ 2026-12-20｜ 问AI 支持拍照 / 本地 / 拖拽 / 粘贴上传与语音输入
+
+问AI 从纯打字升级为多模态输入：图片（看图）、文本文件与 PDF（本地提字）、语音（浏览器识别 + 录音转写）。网页版升次位（1.24.1→1.25.0），技能内核升修订位（1.16.13→1.16.14，参考文档同步）；单文件 gzip 上限按用户 2026-12-20 确认放宽 185→210 KB。
+
+### 新增
+- `src/core/aiFiles.ts`：附件处理（全在本机，不上传本站）——图片 canvas 压到长边 1280px JPEG（白底）+ 160px 缩略图；文本文件（.txt/.md/.csv/.json/.log）读前 2000 字；**自写轻量 PDF 提字器**（不引库）：`DecompressionStream` 解 FlateDecode / raw deflate、ASCII85 解码、按 `/Length` 精确切流（去尾部换行）、可打印比例过滤排除字体/图片二进制流、合并并择优匹配 ToUnicode CMap（每个字体一个 map 取命中率最高）、无 CMap 时按 UTF-16BE 启发式（控制字符判据）出中文、扫内容流全部字符串（支持 `[(字)-20(字)] TJ` 数组）、Td/TD/T* 补换行；扫描件/加密 PDF 抛 `PdfNoTextError` 提示改拍照/截图；同样 5 个上限与错误文案 `attachErrorText`；`recordAudio()`（MediaRecorder）+ `transcribeAudio()`（`POST {baseUrl}/audio/transcriptions`，whisper 兼容，默认 whisper-1，可配转写模型）。
+- `src/core/aiVoice.ts`：Web Speech API（SpeechRecognition / webkitSpeechRecognition）中文识别封装：`speechSupported()` / `startSpeech()`（边说边回调、手动停或自然结束回调终稿）/ `speechErrorText()`（not-allowed / network / audio-capture / no-speech / language-not-supported 翻人话，并提示可改用录音转写或手机键盘语音）。
+- `src/core/aiAsk.ts`：`AskAiParams.attachments`；`buildMessages` 支持多模态——图片以 OpenAI 兼容 `{type:'image_url', image_url:{url}}` 随用户消息发出，文本/PDF 文字拼进用户消息（`【附件 文件名】`）；`pickModel(signal, needVision)` 带图时只挑 `supportsImages` 或 `capabilities.vision` 的模型，没有抛 `AI_NO_VISION`（并计入 `isFreeChannelBlocked`，提示配视觉模型）；`CustomApiConfig.asrModel` 随 `legal-calculator.ai-api` 存取；自配 API 400/422 报 `custom_badreq`（提示换视觉模型或附件超长）。
+- `src/components/AiAskPanel.tsx`：输入区工具条「📷 拍照（`capture=environment`）/ 🖼 图片/文件 / 🎤 语音（+ 已配 API 时「⏺ 录音」）」；附件预览条（缩略图 / 文件名·字数 / ✕）；整面板拖拽（`.ai-drop` 覆盖层）；输入框粘贴截图（ClipboardData items）；用户消息显示缩略图或文件 chip；会话恢复带缩略图；配置面板新增「转写模型」一行与说明；「我的 API」清空/保存兼容 asrModel；卸载时停语音与录音。
+- 样式：`index.css` 追加 `.ai-compose / .ai-atts / .ai-att* / .ai-tools / .ai-tool / .ai-msg-att / .ai-msg-file / .ai-drop` 等（`.ai-panel` 加 `position: relative`）；`mobile.css` 随身版工具条换行与提示独占一行。
+- 门禁：`check.ts` 单文件 gzip 上限 185→210 KB（沿革写明）；`web-ui.md` 问AI 模块、对话面板与体积沿革同步。
+
+### 验证
+- 自写 PDF 提字器：reportlab 生成的中文（无 CMap UTF-16BE）与英文 PDF 均提取成功；真实 PDF 按体积均匀抽检 16 个：15 个成功（含税务证明、合同文本，10~90ms），1 个失败（为正常提示），加密 PDF 正常拒绝。
+- typecheck 0；三产物重建；单文件 gzip 185.7 KB（≤210）；`check.ts` FAIL 0 / WARN 0。
+
+---
+
 ## 网页版 v1.24.1｜ 技能内核 v1.16.13｜ 2026-12-20｜ 网址导航场景按钮按命中条数从多到少排列
 
 场景筛选按钮由固定流程序改为按命中条数降序（同数保持流程原序），条数固定不随搜索/分组变化。网页版升修订位（1.24.0→1.24.1），技能内核升修订位（1.16.12→1.16.13，参考文档同步）。

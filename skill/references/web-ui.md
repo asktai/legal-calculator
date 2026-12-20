@@ -56,7 +56,7 @@
 | 报告中心 | `components/ReportBuilder.tsx`、`core/report.ts`、`core/reportFormats.ts`、`core/xlsxLite.ts` | 勾选项目、上下排序、可编辑报告标题与结论备注、实时预览；7 种导出（Markdown / Word `.doc` / Excel `.xlsx` / HTML / PDF（打印另存）/ 纯文本 / PNG 长图）可多选批量，导出后自动做结构校验 |
 | 分享测算单 | `components/ShareBar.tsx`、`components/ShareModals.tsx`、`core/share.ts`、`core/shareKit.ts` | 学知薇分享模块：一键打包（系统分享图＋文案＋链接，不支持时复制文案并下载图）、复制文本、分享图（四规格：方图 1:1 / 竖图 3:4 / 长图 9:16 / A4 单，随当前主题配色，可下载 PNG 或 A4 PDF）、下载 PDF（自写单页真 PDF）、发送链接（压缩链接）、二维码卡（独立一码一卡带标题/域名/落款，纯白底黑码、静区 ≥4 模块）、打印 A4；落款统一「网页版 V· 技能内核 V · 测算日期 ·（署名）」＋免责声明；可选本机署名（键 `legal-calculator.share-signer`，不进链接）；右上「记录」看本机分享历史（最多 12 条，可复制链接/删/清空） |
 | 分享本技能 | `components/SkillShare.tsx`、`core/skillPromo.ts` | 三处下载区下方各一个推广位；先选分享范围（技能版 / 网页版 / 随身版，链接、二维码、分享图、文案排序跟着变）；4 个出口：一键打包、推广文案（卖点 + 三个链接，主推项排第一）、推广图（四规格分享图 + A4 PDF）、二维码卡（当前范围）；右上「记录」看本机分享历史 |
-| 问AI | `components/AiAskPanel.tsx`、`core/aiAsk.ts`、`cloud/client.ts`（`cloud.llm`） | 大白话提问 → 选计算器、抽参数、答法律计算问题。免费通道走应用云服务大模型（匿名可用，本机每日限 3 次，防刷计入 `legal-calculator.ai-quota`）；用完、账号额度受限或校验不通过时，就地提示并展开「我的 API」配置面板（Base URL / API Key / 模型名，OpenAI 兼容，存本机 `legal-calculator.ai-api`，不占免费次数）；模型输出按字段表白名单校验，精确数字只由计算器引擎算；会话存 sessionStorage（键 `legal-calculator.ai-chat`） |
+| 问AI | `components/AiAskPanel.tsx`、`core/aiAsk.ts`、`core/aiFiles.ts`、`core/aiVoice.ts`、`cloud/client.ts`（`cloud.llm`） | 大白话提问 → 选计算器、抽参数、答法律计算问题。免费通道走应用云服务大模型（匿名可用，本机每日限 3 次，防刷计入 `legal-calculator.ai-quota`）；用完、账号额度受限或校验不通过时，就地提示并展开「我的 API」配置面板（Base URL / API Key / 模型名 / 转写模型，OpenAI 兼容，存本机 `legal-calculator.ai-api`，不占免费次数）；模型输出按字段表白名单校验，精确数字只由计算器引擎算；会话存 sessionStorage（键 `legal-calculator.ai-chat`）。**输入方式**：打字；📷 拍照（`capture=environment` 手机调相机）；🖼 本地图片或文件；拖拽文件到面板；输入框粘贴截图；🎤 浏览器语音识别（Web Speech，边说边进输入框可改再发）；配了 API 后出现 ⏺ 录音（MediaRecorder 录音 → `POST {baseUrl}/audio/transcriptions`，默认模型 whisper-1，可填「转写模型」）。**附件**每次最多 5 个（图片与文件合计）：图片 canvas 压到长边 1280px JPEG（白底）+ 160px 缩略图随消息存；文本文件（.txt/.md/.csv/.json/.log）与 PDF 各读前 2000 字；PDF 用自写轻量提取器（DecompressionStream 解 FlateDecode + ASCII85、合并 ToUnicode CMap、按 /Length 精确切流、扫全部字符串）在本机提字，扫描件/加密 PDF 读不出时提示改拍照/截图；图片以 OpenAI 兼容 `image_url` 多模态内容发给 AI，免费通道自动挑 `supportsImages` 的模型（无看图模型报 `AI_NO_VISION` 提示配视觉 API），附件文字拼进用户消息；附件只存本机、不上传本站 |
 | 网址导航 | `components/SiteNav.tsx`、`core/siteNav.ts` | 6 组 24 条外部实用站点（2026-12-20 逐条联网核验返回 200 才收；核验不通的宁缺毋滥）：法源与法规、案例与裁判、立案与诉讼服务、执行、资产与主体、办案计算与法律工具、通用计算与公开数据；每条含名称 / 网址 / 一句用途 / 属性标签（官方 / 工具 / 免费）/ 办案场景标签 `scenes`（`NAV_SCENES` 7 个场景，可多个）；搜索 + 按场景筛选（上排，chip 带条数；按钮按命中条数从多到少排 `NAV_SCENES_BY_COUNT`，同数按流程原序，条数固定不随搜索变）+ 按分组筛选（下排，按所选场景计数，0 条置灰，切换场景自动退回「全部分组」）；外链一律 `target="_blank" rel="noopener noreferrer"`，不埋点；每组可挂「本站直达」计算器 id，点开进详情页（随身版切回「算」并展开） |
 | 登录与云同步 | `components/AuthBar.tsx`、`cloud/api.ts`、`cloud/client.ts`、`cloud/config.ts` | WorkBuddy 登录后报告按账号保存（数据库 RLS 隔离，前端不传 owner_id）；未登录照常计算，报告仅本次会话；主站/单文件与随身版走两套云环境（`VITE_CLOUD_VARIANT` 切换）；随身版本地另存键 `legal-calculator.mobile-report` |
 | 下载与二维码 | `assets/qrDataUrl.ts`、下载区、`SkillShare` | 网页版与技能包两枚原生二维码、主站/备用站链接、技能下载落地页；推广位物料由 `skillPromo.ts` 现拼 |
@@ -112,7 +112,7 @@
 - **表单**：由字段定义动态生成，新增计算器不改 UI；主参数红字加粗并跨计算器复用共享标的额；必填未填就地提示；快捷档位一键填常见金额；结果区先给合计、再列明细、最后法律依据（默认折叠）。
 - **分享条 / 推广位按钮**：数据驱动（`acts` 数组），4 列网格；增删出口只改数组；点击防重入（`disabled`），结果用底部居中 toast 提示（2.6–3 秒）。
 - **分享弹层**：`.share-modal` 居中卡片（`.share-modal-wide` 470 宽、可滚动），点遮罩关闭、点卡片不冒泡；分享图弹层切规格即时重画，二维码卡弹层直出卡面图，历史弹层列最近 12 条。
-- **问AI 对话面板**：独立页、抽屉、随身版 tab 共用 `AiAskPanel`；流式逐字渲染，可随时「停止」；计划卡片显示已填参数与缺口，一键跳计算器预填（必填齐全直接出结果）；头部「我的 API」展开配置面板，免费次数用完时底部黄条也带「配置我的 API」直达；不改主题变量、不引外部 UI 库。
+- **问AI 对话面板**：独立页、抽屉、随身版 tab 共用 `AiAskPanel`；流式逐字渲染，可随时「停止」；计划卡片显示已填参数与缺口，一键跳计算器预填（必填齐全直接出结果）；头部「我的 API」展开配置面板（接口地址 / API Key / 模型名 / 转写模型），免费次数用完时底部黄条也带「配置我的 API」直达；输入区上方工具条为「📷 拍照 / 🖼 图片/文件 / 🎤 语音」三个按钮（配置了自己的 API 后多一个「⏺ 录音」），再上一行是附件预览条（图片缩略图 / 文件字数 / ✕ 移除）；整个面板支持拖拽文件（`.ai-drop` 虚线覆盖层）与输入框粘贴截图；用户消息里图片显示缩略图、文本/PDF 显示文件名与字数；不改主题变量、不引外部 UI 库。
 - **图片模板**：
   - 通用结果卡 `resultCardHtml()`——900 宽内联样式 HTML，经 `composePng()`（iframe + SVG foreignObject → canvas，2 倍清晰度）出 PNG；
   - A4 测算单 `costSheetHtml()`——一页 A4 版式，另出可复制 MD；
@@ -121,7 +121,7 @@
 
 ### 4. 体积与依赖门禁（`skill/scripts/check.ts`）
 
-- 单文件网页版 gzip 上限 **185 KB**（Node zlib 口径，含全部 JS/CSS/数据）；改大文件后先看门禁输出。沿革：1.16.6 放宽 160→165；1.16.8 新增「问AI」后实测 173.4 KB，放宽 165→175；1.16.9 分享强化（四规格分享图/二维码卡/PDF/历史，删除旧海报与结果卡 HTML 出图）实测 173.3 KB，经用户确认放宽 175→185 留余量；1.23.0 新增网址导航页后实测 176.6 KB（仍在 185 KB 内）。
+- 单文件网页版 gzip 上限 **210 KB**（Node zlib 口径，含全部 JS/CSS/数据）；改大文件后先看门禁输出。沿革：1.16.6 放宽 160→165；1.16.8 新增「问AI」后实测 173.4 KB，放宽 165→175；1.16.9 分享强化（四规格分享图/二维码卡/PDF/历史，删除旧海报与结果卡 HTML 出图）实测 173.3 KB，经用户确认放宽 175→185 留余量；1.23.0 新增网址导航页后实测 176.6 KB（仍在 185 KB 内）；1.24.1 场景排序后 177.4 KB；1.25.0 问AI 多模态输入（图片压缩 / 文本 / 自写 PDF 提字 / 拖拽粘贴 / 语音识别 / 录音转写）实测 185.7 KB，经用户确认放宽 185→210。
 - Preact 兼容层 alias 必须保留（防 React 直连把单文件体积拉回 130 KB 量级）；外部依赖白名单仅 `qrcode`、`xlsxLite` 等必需项，新增依赖须先量体积并同步改白名单。
 - 分享图、二维码卡、PDF、海报全部本机绘制，不加载远程图片或字体；问AI 的免费通道走云 SDK，自配 API 由浏览器直接 `fetch` 用户填的服务商（不新增依赖）。
 
