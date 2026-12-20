@@ -4,7 +4,7 @@
  * 外链一律新窗口打开（noopener noreferrer），不经过站内跳转、不做埋点。
  */
 import { useMemo, useState } from 'react';
-import { SITE_NAV, NAV_SCENES, NAV_VERIFIED_AT, NAV_LINK_COUNT } from '../core/siteNav';
+import { SITE_NAV, NAV_SCENES, NAV_SCENES_BY_COUNT, NAV_VERIFIED_AT, NAV_LINK_COUNT } from '../core/siteNav';
 import type { NavTag, NavScene } from '../core/siteNav';
 import { getCalculator } from '../core/calculators';
 
@@ -116,7 +116,8 @@ export function SiteNav({ variant = 'desktop', onGoCalc }: Props) {
             >
               全部场景
             </button>
-            {NAV_SCENES.map((s) => (
+            {/* 按命中条数从多到少排（同数保持办案流程原序），条数固定不随搜索跳动 */}
+            {NAV_SCENES_BY_COUNT.map((s) => (
               <button
                 key={s.id}
                 type="button"

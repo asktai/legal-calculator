@@ -279,3 +279,16 @@ export const SITE_NAV: NavGroup[] = [
 
 /** 全部外链条数（首页/说明引用，避免两处手写数字） */
 export const NAV_LINK_COUNT = SITE_NAV.reduce((n, g) => n + g.links.length, 0);
+
+/** 每个场景命中的站点总数（按归属数据静态统计，不随搜索/分组变化） */
+function sceneLinkCount(id: NavScene): number {
+  return SITE_NAV.reduce((n, g) => n + g.links.filter((l) => l.scenes.includes(id)).length, 0);
+}
+
+/**
+ * 场景筛选按钮的展示顺序：按命中条数从多到少（同数保持 NAV_SCENES 的办案流程原序）。
+ * 条数固定，按钮位置不随搜索/分组跳动。
+ */
+export const NAV_SCENES_BY_COUNT: { id: NavScene; label: string }[] = [...NAV_SCENES].sort(
+  (a, b) => sceneLinkCount(b.id) - sceneLinkCount(a.id),
+);
