@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { Sidebar } from './components/Sidebar';
 import { AuthBar, type SyncStatus } from './components/AuthBar';
+import { ThemeSwitcher } from './components/ThemeSwitcher';
 import { loadReport, restoreAuth, saveReport, SignInRequired } from './cloud/api';
-import { PRODUCT_NAME } from './core/version';
+import { PRODUCT_NAME, WEB_VERSION } from './core/version';
 import { HomePage, PromoFoot } from './components/HomePage';
 import { DesktopCalc } from './components/DesktopCalc';
 import { DesktopSearch } from './components/DesktopSearch';
@@ -43,6 +43,25 @@ function loadSharedAmount(): number | null {
 /** 路由：'__calc__' = 算（含原首页全部内容），'__report__' = 报告中心，'__ai__' = 问AI，'__nav__' = 网址导航，'__search__/__teach__/__about__' = 三页，其余为计算器 id */
 const RESERVED_ROUTES = new Set(['__report__', '__calc__', '__ai__', '__nav__', '__search__', '__teach__', '__about__']);
 
+/** H5 底部导航：5 个主 tab + 「更多」浮层（教程、关于照知薇版式收纳） */
+const MAIN_TABS = [
+  { route: '__calc__', glyph: 'Σ', label: '算' },
+  { route: '__ai__', glyph: '✦', label: '问AI' },
+  { route: '__search__', glyph: '⌕', label: '查' },
+  { route: '__nav__', glyph: '☰', label: '导航' },
+  { route: '__report__', glyph: '▤', label: '报告' },
+] as const;
+const MORE_TABS = [
+  { route: '__teach__', glyph: '✎', label: '教程' },
+  { route: '__about__', glyph: 'ⓘ', label: '关于' },
+] as const;
+/** 当前路由映射到高亮的 tab：计算器详情页归到「算」，搜索/导航等各自归位 */
+function activeTabOf(route: string | null): string {
+  if (route && !RESERVED_ROUTES.has(route)) return '__calc__';
+  if (route === '__teach__' || route === '__about__') return '__more__';
+  return route ?? '__calc__';
+}
+
 /** AI 计划卡片跳转过来的预填：values 已合并默认值；run=必填齐全直接出结果；seq 让同页重复跳转也能生效 */
 type AiPrefill = { calcId: string; values: CalcValues; run: boolean; seq: number };
 /** 分享链接里的计算器字段 key（用于还原顶部标的额） */
@@ -57,15 +76,14 @@ export default function App() {
     boot?.kind === 'calc' ? boot.calcId : '__calc__',
   );
   const [reportItems, setReportItems] = useState<ReportItem[]>([]);
-  const [menuOpen, setMenuOpen] = useState(false);
   /** 案件标的额跨计算器复用：同一案件的受理费、律师费、诉讼成本总览用的是同一个数 */
   const [sharedAmount, setSharedAmount] = useState<number | null>(() =>
     bootAmount(boot, loadSharedAmount(), sharedAmountKey),
   );
   /** 细项手工金额：一键面板与各独立计算器双向同步的单一真源 */
   const [lineOverrides, setLineOverrides] = useState<LineOverrides>(loadLineOverrides);
-  /** 问AI：抽屉开关（独立「问AI」页用 route='__ai__'，不占这个状态） */
-  const [aiOpen, setAiOpen] = useState(false);
+  /** 「更多」浮层开关（H5 底栏收纳教程/关于） */
+  const [moreOpen, setMoreOpen] = useState(false);
   /** 问AI 计划卡片跳转计算器的预填参数 */
   const [aiPrefill, setAiPrefill] = useState<AiPrefill | null>(null);
   const aiSeq = useRef(0);
@@ -189,9 +207,11 @@ export default function App() {
     }
     aiSeq.current += 1;
     setAiPrefill({ calcId, values: merged, run, seq: aiSeq.current });
-    setAiOpen(false);
     setRoute(calcId);
   };
+
+  /** 统一导航出口：切页顺手收起「更多」浮层 */
+  const go = (r: string) => { setMoreOpen(false); setRoute(r); };
 
   /** 把该计算器里的案件标的额记下来，供其他计算器复用 */
   const rememberAmount = (calcId: string, v: CalcValues) => {
@@ -225,18 +245,21 @@ export default function App() {
     if (options[0]) rememberAmount(calcId, options[0].values);
   };
 
+  const activeTab = activeTabOf(route);
+
   return (
-    <div className="app">
-      <Sidebar
-        current={route}
-        onSelect={(r) => { setAiOpen(false); setRoute(r); }}
-        onReport={() => setRoute('__report__')}
-        onNav={(r) => { setAiOpen(false); setRoute(r); }}
-        reportCount={reportItems.length}
-        open={menuOpen}
-        onClose={() => setMenuOpen(false)}
-        authSlot={
-          authChecked ? (
+    <div className="app-shell">
+      {/* 顶栏：品牌印章 + 名称 + 版本胶囊 + 右侧登录/皮肤（知薇式，移动优先） */}
+      <header className="topbar">
+        <div className="brand">
+          <span className="seal" aria-hidden="true">法</span>
+          <div className="brand-text">
+            <strong>{PRODUCT_NAME}</strong>
+            <small>{ALL_CALCULATORS.length} 个专业计算工具 · V{WEB_VERSION}</small>
+          </div>
+        </div>
+        <div className="topright">
+          {authChecked && (
             <AuthBar
               initialSignedIn={signedIn}
               initialName={authName}
@@ -245,35 +268,21 @@ export default function App() {
               syncStatus={syncStatus}
               syncMessage={syncMessage}
             />
-          ) : null
-        }
-      />
-
-      <main className="main">
-        <div className="mobile-head">
-          <button className="mobile-toggle" onClick={() => setMenuOpen(true)} aria-label="菜单">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M3 6h18M3 12h18M3 18h18" />
-            </svg>
-          </button>
-          <b style={{ fontSize: 14 }}>{PRODUCT_NAME}</b>
-          <button
-            className="btn"
-            style={{ marginLeft: 'auto', padding: '4px 10px', fontSize: 12 }}
-            onClick={() => setRoute('__report__')}
-          >
-            报告{reportItems.length > 0 ? `（${reportItems.length}）` : ''}
-          </button>
+          )}
+          <ThemeSwitcher />
         </div>
+      </header>
 
+      {/* 单视图：路由决定唯一内容，切 tab 只换视图，功能组件全部复用 */}
+      <main className="app-view">
         <div className="main-inner">
           {/* 算 = 原首页全部内容（hero / 关于 / 查一下 / 一键测算 / 分类 / 报告 / 声明 / 下载）
               + 7 大类折叠速算；首页取消后「算」就是唯一落地页 */}
           {(route === null || route === '__calc__') && (
             <>
               <HomePage
-                onSelect={setRoute}
-                onReport={() => setRoute('__report__')}
+                onSelect={go}
+                onReport={() => go('__report__')}
                 reportCount={reportItems.length}
                 caseAmount={sharedAmount}
                 onCaseAmountChange={setSharedAmount}
@@ -295,19 +304,19 @@ export default function App() {
                 lineOverrides={lineOverrides}
                 onSetLineOverride={setLineOverride}
                 onAddReport={addToReport}
-                onOpenDetail={setRoute}
+                onOpenDetail={go}
                 reportCount={reportItems.length}
-                onOpenReport={() => setRoute('__report__')}
+                onOpenReport={() => go('__report__')}
                 sharedCount={SHARED_AMOUNT_CALC_COUNT}
               />
               <PromoFoot />
             </>
           )}
           {route === '__nav__' && (
-            <SiteNav onGoCalc={(id) => { setAiOpen(false); setRoute(id); }} />
+            <SiteNav onGoCalc={(id) => go(id)} />
           )}
           {route === '__search__' && (
-            <DesktopSearch onSelect={setRoute} />
+            <DesktopSearch onSelect={go} />
           )}
           {route === '__teach__' && (
             <DesktopTeach />
@@ -316,16 +325,16 @@ export default function App() {
             <DesktopAbout />
           )}
           {route === '__report__' && (
-            <ReportBuilder items={reportItems} onChange={setReportItems} onBack={() => setRoute('__calc__')} />
+            <ReportBuilder items={reportItems} onChange={setReportItems} onBack={() => go('__calc__')} />
           )}
           {route !== null && !RESERVED_ROUTES.has(route) && (
             <CalcPage
               key={route}
               calcId={route}
-              onBack={() => setRoute('__calc__')}
+              onBack={() => go('__calc__')}
               onAddToReport={addToReport}
               reportCount={reportItems.length}
-              onOpenReport={() => setRoute('__report__')}
+              onOpenReport={() => go('__report__')}
               sharedAmount={sharedAmount}
               onAmountChange={setSharedAmount}
               onAddCompareToReport={addCompareToReport}
@@ -336,41 +345,49 @@ export default function App() {
               onSetManualAmount={(amount) => setLineOverride(route, amount)}
             />
           )}
-
-          {/* 问AI：独立页（route='__ai__'）或抽屉（aiOpen）共用同一个面板实例，切来切去会话不丢 */}
-          {(route === '__ai__' || aiOpen) &&
-            (aiOpen ? (
-              <div className="ai-drawer-mask" onClick={() => setAiOpen(false)}>
-                <div className="ai-drawer" onClick={(e) => e.stopPropagation()}>
-                  <AiAskPanel variant="drawer" onGoCalc={goCalcFromAi} onClose={() => setAiOpen(false)} />
-                </div>
-              </div>
-            ) : (
-              <div className="ai-page">
-                <AiAskPanel onGoCalc={goCalcFromAi} />
-              </div>
-            ))}
+          {route === '__ai__' && (
+            <div className="ai-page">
+              <AiAskPanel onGoCalc={goCalcFromAi} />
+            </div>
+          )}
         </div>
       </main>
 
-      {/* 右下角悬浮入口：任何页面一键唤起问AI（已在问AI 页时不显示） */}
-      {route !== '__ai__' && (
-        <button className="ai-fab" onClick={() => setAiOpen(true)} aria-label="问AI">
-          <span className="ai-fab-ico">✦</span>
-          <span>问AI</span>
+      {/* 底部主导航：5 个一级入口 + 更多。宽屏时整条栏移到左侧变竖栏 */}
+      <nav className="tabbar" aria-label="主导航">
+        {MAIN_TABS.map((t) => (
+          <button
+            key={t.route}
+            className={`tab${activeTab === t.route ? ' on' : ''}`}
+            onClick={() => go(t.route)}
+          >
+            <span className="g">{t.glyph}</span>
+            <span>{t.label}</span>
+            {t.route === '__report__' && reportItems.length > 0 && (
+              <span className="tab-badge">{reportItems.length}</span>
+            )}
+          </button>
+        ))}
+        <button
+          className={`tab more-btn${activeTab === '__more__' ? ' on' : ''}`}
+          onClick={() => setMoreOpen((v) => !v)}
+          aria-expanded={moreOpen}
+        >
+          <span className="g">···</span>
+          <span>更多</span>
         </button>
-      )}
+      </nav>
 
-      {/* 手机端右下角悬浮报告入口：无需点顶栏或展开菜单，一眼可见一按即达 */}
-      <button
-        className="report-fab"
-        onClick={() => setRoute('__report__')}
-        aria-label="打开报告中心"
-      >
-        <span className="fab-icon">📋</span>
-        <span className="fab-text">报告</span>
-        {reportItems.length > 0 && <span className="fab-count">{reportItems.length}</span>}
-      </button>
+      {/* 更多浮层：贴底栏向上弹出，收纳教程/关于 */}
+      <div className={`more-menu${moreOpen ? ' on' : ''}`}>
+        {MORE_TABS.map((t) => (
+          <button key={t.route} onClick={() => go(t.route)}>
+            <span className="g">{t.glyph}</span>
+            <span>{t.label}</span>
+          </button>
+        ))}
+      </div>
+      {moreOpen && <div className="more-backdrop" onClick={() => setMoreOpen(false)} />}
     </div>
   );
 }

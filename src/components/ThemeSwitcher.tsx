@@ -1,16 +1,16 @@
 /**
- * 四主题切换把手 —— 固定在右侧边缘，点开弹出四色标。
- * 主题：墨绿 teal（默认）／紫 violet／红 crimson／灰金夜间 gold。
- * 选择写入 localStorage 键 lc-theme；首屏由 index.html 内联脚本先还原，避免闪白。
- * 完整站 / 随身版门面页 / 单文件版共用（三处入口都挂载）。
+ * 四主题切换把手 —— 顶栏内胶囊，点开弹出四色标（纸金青版式）。
+ * 主题：水绿 teal（默认）／陈宣 violet／海棠 crimson／墨竹夜间 gold。
+ * 键名沿用旧值，用户已存的 lc-theme 继续有效；首屏由 index.html 内联脚本先还原，避免闪白。
+ * 主站 / 随身版 / 单文件版共用同一个 App，主题把手挂在顶栏（只有一个入口渲染）。
  */
 import { useEffect, useState } from 'react';
 
 const THEMES = [
-  { key: 'teal', name: '墨绿', color: '#0f766e' },
-  { key: 'violet', name: '紫', color: '#5b3df5' },
-  { key: 'crimson', name: '红', color: '#b42318' },
-  { key: 'gold', name: '灰金夜间', color: '#b8934f' },
+  { key: 'teal', name: '水绿', color: '#4A7C74' },
+  { key: 'violet', name: '陈宣', color: '#8A6526' },
+  { key: 'crimson', name: '海棠', color: '#A34E3E' },
+  { key: 'gold', name: '墨竹', color: '#C1A15E' },
 ] as const;
 
 type ThemeKey = (typeof THEMES)[number]['key'];

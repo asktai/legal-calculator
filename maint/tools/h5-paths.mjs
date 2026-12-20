@@ -1,0 +1,14 @@
+import puppeteer from 'puppeteer-core';
+const b = await puppeteer.launch({ executablePath:'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless:'new', args:['--no-sandbox'] });
+const p = await b.newPage();
+const errs=[]; p.on('pageerror',e=>errs.push(String(e)));
+await p.setViewport({width:390,height:844});
+await p.goto('http://127.0.0.1:4317/',{waitUntil:'networkidle2'});
+await p.waitForSelector('.app-shell');
+await p.evaluate(()=>{const i=document.querySelector('.promo-search input');if(i){i.value='诉讼费';i.dispatchEvent(new Event('input',{bubbles:true}));}});
+await new Promise(r=>setTimeout(r,200));
+const clicked=await p.evaluate(()=>{const bs=Array.from(document.querySelectorAll('button')).filter(x=>x.textContent.includes('案件受理费'));if(bs[0]){bs[0].click();return bs[0].textContent.trim();}return null;});
+await new Promise(r=>setTimeout(r,300));
+const detail=await p.evaluate(()=>({url:location.href, viewText:(document.querySelector('.app-view')?.textContent||'').slice(0,120), tabOn:document.querySelector('.tabbar .tab.on')?.textContent.trim(), inputs:document.querySelectorAll('.app-view input').length, buttons:document.querySelectorAll('.app-view button').length}));
+console.log(JSON.stringify({clicked,detail,errs},null,2));
+await b.close();

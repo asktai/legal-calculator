@@ -1,7 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
-import { ThemeSwitcher } from './components/ThemeSwitcher';
 import { initSharePayload } from './core/share';
 import './index.css';
 
@@ -11,7 +10,6 @@ initSharePayload().catch(() => null).finally(() => {
   root.render(
     <StrictMode>
       <App />
-      <ThemeSwitcher />
     </StrictMode>,
   );
 });
