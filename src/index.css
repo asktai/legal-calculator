@@ -3172,84 +3172,85 @@ select {
 .ai-drop span { font-size: 12px; color: var(--text-2); }
 
 /* ============================================================
-   H5 统一架构 · 清雅现代四主题（2026-12-21，v2.1.0）
-   冷调高级灰底 + 单一沉稳主色，去土金棕与粉底；键名不变（teal/violet/crimson/gold），
-   用户已存的 lc-theme 值继续有效，无需清缓存。写在文件末尾统一覆盖旧变量。
-   黛青(默认) / 靛蓝 / 赭石 / 墨夜，四套同构：底色灰、主色一个、语义色克制。
+   H5 统一架构 · 知薇色卡四主题（2026-12-21，v2.2.0）
+   四套配色全部取自形象物「知薇」自己的推广色卡（references/14 色轴），
+   有出处、合人设，不是套公式编的。键名不变（teal/violet/crimson/gold），
+   用户已存的 lc-theme 值继续有效。写在文件末尾统一覆盖旧变量。
+   米白纸金(默认，知薇本命色) / 青花瓷 / 竹影 / 夜色金。
    ============================================================ */
-:root {
-  --bg:#F5F7F8; --surface:#FFFFFF; --surface-2:#F9FAFB;
-  --border:#E4E9EC; --border-strong:#CBD4D9;
-  --text:#1F2A30; --text-2:#4E5D66; --text-3:#87949C;
-  --primary:#2E6E72; --primary-soft:#E8F1F1; --primary-hover:#245A5E;
-  --primary-ink:#25656A; --primary-line:#2E6E72; --on-primary:#FFFFFF;
-  --brand-1:#3C8287; --brand-2:#2E6E72; --brand-3:#1E4E52;
-  --brand-light:#7CB2B6; --brand-line:#CFE2E3; --brand-deep:#20565A;
-  --brand-wash:#F0F6F6; --brand-unit:#3C8287; --brand-ink:#25656A; --on-brand:#FFFFFF;
-  --tint-warm:#F7F9FA; --tint-cool:#EEF4F5; --tint-cream:#F5F8F6;
-  --danger:#C1493B; --danger-soft:#FBEEEB;
-  --success:#2F7A5B; --success-soft:#E9F2EC;
+:root { /* 1 主题色 · 米白纸金 —— 知薇自己网页那张脸 */
+  --bg:#FBF8F2; --surface:#FFFFFF; --surface-2:#F7F2E9;
+  --border:#E8DFCE; --border-strong:#D6C8AF;
+  --text:#26251F; --text-2:#5B5446; --text-3:#918675;
+  --primary:#9A7130; --primary-soft:#F5EBD6; --primary-hover:#7E5C24;
+  --primary-ink:#8A6428; --primary-line:#9A7130; --on-primary:#FFFFFF;
+  --brand-1:#C99A4E; --brand-2:#B8894A; --brand-3:#6E4F1C;
+  --brand-light:#DEC08A; --brand-line:#EAD9B8; --brand-deep:#8A6428;
+  --brand-wash:#FBF5E9; --brand-unit:#B8894A; --brand-ink:#8A6428; --on-brand:#FFFFFF;
+  --tint-warm:#FDF9F0; --tint-cool:#F3F5EE; --tint-cream:#FAF2E2;
+  --danger:#B23A28; --danger-soft:#FAE9E4;
+  --success:#3E7A55; --success-soft:#E9F2EC;
   --warn:#A97622; --warn-soft:#FBF3E3; --warn-line:#E7D3A9;
-  --rose-bg:#F1F6F6; --rose-border:#CFE2E3; --rose-line:#A9C9CB; --rose-ink:#25656A;
-  --gold:#2E6E72;
+  --rose-bg:#FBF2E9; --rose-border:#EAD3BB; --rose-line:#D4AC7E; --rose-ink:#8A6428;
+  --gold:#B8894A;
   --radius:12px; --radius-sm:9px;
-  --shadow-sm:0 1px 2px rgba(24,42,48,.05);
-  --shadow:0 2px 10px rgba(24,42,48,.06);
-  --shadow-lg:0 8px 26px rgba(24,42,48,.11);
+  --shadow-sm:0 1px 2px rgba(38,37,31,.05);
+  --shadow:0 2px 10px rgba(38,37,31,.06);
+  --shadow-lg:0 8px 26px rgba(38,37,31,.11);
   --sidebar-w:236px;
 }
-html[data-theme="violet"] { /* 靛蓝 */
-  --bg:#F5F7FB; --surface:#FFFFFF; --surface-2:#F8FAFD;
-  --border:#E3E8F1; --border-strong:#C9D3E4;
-  --text:#1E2836; --text-2:#4C5A6E; --text-3:#8592A4;
-  --primary:#3C628F; --primary-soft:#E9F0F8; --primary-hover:#315075;
-  --primary-ink:#34577F; --primary-line:#3C628F; --on-primary:#FFFFFF;
-  --brand-1:#4E78A8; --brand-2:#3C628F; --brand-3:#28466B;
-  --brand-light:#8FB0D2; --brand-line:#D3E0EE; --brand-deep:#2C4E74;
-  --brand-wash:#F0F5FB; --brand-unit:#4E78A8; --brand-ink:#34577F; --on-brand:#FFFFFF;
-  --tint-warm:#F7F9FC; --tint-cool:#EEF3FA; --tint-cream:#F5F7FB;
-  --gold:#3C628F;
-  --danger:#C1493B; --danger-soft:#FBEEEB; --success:#2F7A5B; --success-soft:#E9F2EC;
+html[data-theme="violet"] { /* 3 青花瓷 —— 知性、法律教育偏正式 */
+  --bg:#F1F6FA; --surface:#FFFFFF; --surface-2:#E7F0F7;
+  --border:#D3E1EC; --border-strong:#B4CADD;
+  --text:#1D3248; --text-2:#4A6379; --text-3:#8399AC;
+  --primary:#2E5E8C; --primary-soft:#E3EEF7; --primary-hover:#244C74;
+  --primary-ink:#28557F; --primary-line:#2E5E8C; --on-primary:#FFFFFF;
+  --brand-1:#4A7EAC; --brand-2:#2E5E8C; --brand-3:#1B4267;
+  --brand-light:#8FB4D4; --brand-line:#CCE0EF; --brand-deep:#244C74;
+  --brand-wash:#EDF4FA; --brand-unit:#4A7EAC; --brand-ink:#28557F; --on-brand:#FFFFFF;
+  --tint-warm:#F5F8FA; --tint-cool:#E8F1F7; --tint-cream:#F0F4F8;
+  --gold:#2E5E8C;
+  --danger:#B23A28; --danger-soft:#FAE9E4; --success:#3E7A55; --success-soft:#E9F2EC;
   --warn:#A97622; --warn-soft:#FBF3E3; --warn-line:#E7D3A9;
-  --rose-bg:#F0F5FB; --rose-border:#D3E0EE; --rose-line:#AEC6DF; --rose-ink:#34577F;
+  --rose-bg:#E9F1F8; --rose-border:#CCE0EF; --rose-line:#A6C4DC; --rose-ink:#28557F;
 }
-html[data-theme="crimson"] { /* 赭石 · 暖灰克制 */
-  --bg:#F7F6F4; --surface:#FFFFFF; --surface-2:#FBF9F7;
-  --border:#E7E2DC; --border-strong:#D0C8BE;
-  --text:#2B2723; --text-2:#5A5249; --text-3:#938A7F;
-  --primary:#9A6047; --primary-soft:#F4EDE8; --primary-hover:#7E4E3A;
-  --primary-ink:#8A563F; --primary-line:#9A6047; --on-primary:#FFFFFF;
-  --brand-1:#B27A5E; --brand-2:#9A6047; --brand-3:#6C4433;
-  --brand-light:#D3A98F; --brand-line:#E9D8CC; --brand-deep:#7A4D39;
-  --brand-wash:#F8F2ED; --brand-unit:#B27A5E; --brand-ink:#8A563F; --on-brand:#FFFFFF;
-  --tint-warm:#FAF8F5; --tint-cool:#F2F4F3; --tint-cream:#F8F3EA;
-  --gold:#9A6047;
-  --danger:#BF4A38; --danger-soft:#FAECE8; --success:#3D7458; --success-soft:#EAF1EC;
-  --warn:#A57628; --warn-soft:#FAF2E3; --warn-line:#E4D1A8;
-  --rose-bg:#F7F1ED; --rose-border:#E5D4C9; --rose-line:#C8A896; --rose-ink:#8A563F;
+html[data-theme="crimson"] { /* 6 竹影 —— 温和、爱动爱自然 */
+  --bg:#F2F7F1; --surface:#FFFFFF; --surface-2:#E8F1E6;
+  --border:#D3E2D0; --border-strong:#B4CFB0;
+  --text:#223528; --text-2:#4C6452; --text-3:#859A89;
+  --primary:#4E7C5E; --primary-soft:#E4F0E5; --primary-hover:#3E644B;
+  --primary-ink:#456E54; --primary-line:#4E7C5E; --on-primary:#FFFFFF;
+  --brand-1:#6D9A7C; --brand-2:#4E7C5E; --brand-3:#335640;
+  --brand-light:#A4C4AE; --brand-line:#D2E5D5; --brand-deep:#3E644B;
+  --brand-wash:#EDF5ED; --brand-unit:#6D9A7C; --brand-ink:#456E54; --on-brand:#FFFFFF;
+  --tint-warm:#F6F9F2; --tint-cool:#EAF1E9; --tint-cream:#F1F5E8;
+  --gold:#4E7C5E;
+  --danger:#B23A28; --danger-soft:#FAE9E4; --success:#3E7A55; --success-soft:#E9F2EC;
+  --warn:#A97622; --warn-soft:#FBF3E3; --warn-line:#E7D3A9;
+  --rose-bg:#EAF2E9; --rose-border:#D2E5D5; --rose-line:#AACAAF; --rose-ink:#456E54;
 }
-html[data-theme="gold"] { /* 墨夜 · 深灰蓝 */
-  --bg:#15191D; --surface:#1D2328; --surface-2:#242B31;
-  --border:#323C43; --border-strong:#45515A;
-  --text:#E7EDF0; --text-2:#A9B7BF; --text-3:#7D8C95;
-  --primary:#7BA9B0; --primary-soft:#23363A; --primary-hover:#96C0C6;
-  --primary-ink:#9CC6CC; --primary-line:#7BA9B0; --on-primary:#121A1D;
-  --brand-1:#8FB9BF; --brand-2:#6E9AA1; --brand-3:#46686E;
-  --brand-light:#B4D3D7; --brand-line:#3D545A; --brand-deep:#6E9AA1;
-  --brand-wash:#1F2E32; --brand-unit:#8FB9BF; --brand-ink:#9CC6CC; --on-brand:#121A1D;
-  --tint-warm:#22262A; --tint-cool:#1B282D; --tint-cream:#26251F;
-  --gold:#8FB9BF;
-  --danger:#D26050; --danger-soft:#372522; --success:#6FB09A; --success-soft:#1F312B;
-  --warn:#C9A45A; --warn-soft:#2C2A20; --warn-line:#4A4633;
-  --rose-bg:#232E32; --rose-border:#3B5258; --rose-line:#587A80; --rose-ink:#9CC6CC;
+html[data-theme="gold"] { /* 2 深底金 —— 夜里刷不刺眼 */
+  --bg:#111C2E; --surface:#18253A; --surface-2:#1E2E46;
+  --border:#31425A; --border-strong:#465A76;
+  --text:#EDE7DA; --text-2:#B6BDB0; --text-3:#8893A0;
+  --primary:#E3B25E; --primary-soft:#3A3423; --primary-hover:#F0C578;
+  --primary-ink:#E3B25E; --primary-line:#E3B25E; --on-primary:#1A1509;
+  --brand-1:#EDC378; --brand-2:#C99A4E; --brand-3:#8A6428;
+  --brand-light:#F2D9A2; --brand-line:#4E4630; --brand-deep:#C99A4E;
+  --brand-wash:#202D3F; --brand-unit:#EDC378; --brand-ink:#E3B25E; --on-brand:#1A1509;
+  --tint-warm:#1E2939; --tint-cool:#16243A; --tint-cream:#232C39;
+  --gold:#E3B25E;
+  --danger:#D96A55; --danger-soft:#3A2420; --success:#6FB09A; --success-soft:#1F312B;
+  --warn:#E0B86A; --warn-soft:#34301F; --warn-line:#5A5030;
+  --rose-bg:#243147; --rose-border:#4E4630; --rose-line:#8A7245; --rose-ink:#E3B25E;
 }
 
-/* ── v2.1.0 质感微调：字重层级 / 数字字形 / 印章去宋体 ── */
+/* ── v2.2.0 质感微调：字重层级 / 数字字形 / 印章 ── */
 .brand-text strong, .hub-brand-text h1 { letter-spacing:.01em; font-weight:700; }
 .hub-brand-text p, .brand-text small { letter-spacing:.02em; }
 .seal, .hub-seal {
-  font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
-  font-weight:600; letter-spacing:0;
+  font-family: 'Songti SC', 'SimSun', serif;
+  font-weight:700; letter-spacing:0;
 }
 /* 计算工具：所有数字等宽对齐，结果一眼可读 */
 input, .hub-search-input, .amount-bar input { font-variant-numeric: tabular-nums; }

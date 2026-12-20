@@ -5,7 +5,7 @@ const errs=[]; p.on('pageerror',e=>errs.push(String(e)));
 await p.setViewport({width:390,height:844});
 await p.goto('http://127.0.0.1:4317/',{waitUntil:'networkidle2'});
 await p.waitForSelector('.hub');
-const themes=[['teal','黛青'],['violet','靛蓝'],['crimson','赭石'],['gold','墨夜']];
+const themes=[['teal','纸金'],['violet','青花'],['crimson','竹影'],['gold','夜金']];
 const out=[];
 for (const [key,name] of themes){
   await p.evaluate((k)=>{ document.documentElement.removeAttribute('data-theme'); if(k!=='teal') document.documentElement.setAttribute('data-theme',k); }, key);
