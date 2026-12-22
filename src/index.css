@@ -1101,10 +1101,48 @@ select {
   z-index: 8;
 }
 
+/* ── 案件标的额卡片：右上角折叠按钮（v3.1.0）──
+   卡片吸顶后，快捷金额两排＋说明把它撑得很高，小屏里会压住下方的
+   「开始测算」与计算参数。收起后只留标题＋输入框＋复制粘贴清除＋反馈，
+   高度大幅下降，不再挡内容。展开/收起状态记 localStorage。 */
+.amount-bar-toggle {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  z-index: 1;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text-2);
+  border-radius: 13px;
+  padding: 3px 10px;
+  font-size: 12px;
+  line-height: 1.5;
+  cursor: pointer;
+  font-family: inherit;
+  white-space: nowrap;
+  transition: all 0.14s;
+}
+
+.amount-bar-toggle:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.amount-bar.collapsed .amount-bar-presets,
+.amount-bar.collapsed .amount-bar-note {
+  display: none;
+}
+
+.amount-bar.collapsed {
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+
 /* 首页的工具条是「入口」不是「本页参数」，不吸顶——
    吸住会挡住下面的分类卡片，而且首页没什么需要滚动回看的东西。 */
 .main-inner > .amount-bar {
-  position: static;
+  position: relative;
 }
 
 /* 首页版：玫红描边＋浅粉渐变，和紫色 hero 呼应，一眼看出这是「先填这个」 */
@@ -1125,6 +1163,8 @@ select {
   gap: 14px;
   flex-wrap: wrap;
   min-width: 0;
+  /* 给右上角折叠按钮留位，避免窄屏下说明文字被按钮压住 */
+  padding-right: 46px;
 }
 
 .amount-bar-label {

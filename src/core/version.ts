@@ -26,8 +26,9 @@ export const RELEASE_DATE = '2026-12-21';
  * 网页版（界面）版本号 —— 独立于技能包版本。
  * 现状保留：与技能包同值起步，之后各自 bump。
  * 2026-12-21：不再分随身版（分享口径二选一、云环境统一），改结构升主位 → 3.0.0。
+ * 2026-12-22：案件标的额卡片加折叠/展开按钮（状态记 localStorage），加功能升次位 → 3.1.0。
  */
-export const WEB_VERSION = '3.0.0';
+export const WEB_VERSION = '3.1.0';
 
 /** 版本状态：Stable / Beta / RC / Draft */
 export const RELEASE_CHANNEL = 'Stable';

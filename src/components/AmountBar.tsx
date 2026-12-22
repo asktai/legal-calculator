@@ -36,6 +36,32 @@ export function AmountBar({ amount, onChange, appliesHere, fieldLabel, sharedCou
   const [hint, setHint] = useState<string | null>(null);
   const hintTimer = useRef<number | null>(null);
 
+  /**
+   * 折叠状态：记住上次选择，默认展开。
+   * 卡片吸顶后，快捷金额那排加上说明把卡片撑得很高，在小屏嵌入场景里
+   * 会压住下面的「开始测算」与计算参数。收起后只留金额输入行，不再挡内容。
+   * localStorage 不可用时（隐私模式）本次仍生效，只是不记住。
+   */
+  const [collapsed, setCollapsed] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem('legal-calculator.amount-bar.collapsed') === '1';
+    } catch {
+      return false;
+    }
+  });
+
+  const toggleCollapsed = useCallback(() => {
+    setCollapsed((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem('legal-calculator.amount-bar.collapsed', next ? '1' : '0');
+      } catch {
+        /* 隐私模式禁用 localStorage：本次生效，不持久化 */
+      }
+      return next;
+    });
+  }, []);
+
   /** 操作反馈：复制/粘贴的结果要当场告诉用户，否则按了没反应像是坏了 */
   const flash = useCallback((msg: string) => {
     setHint(msg);
@@ -88,7 +114,17 @@ export function AmountBar({ amount, onChange, appliesHere, fieldLabel, sharedCou
   };
 
   return (
-    <div className={`amount-bar${appliesHere ? ' applies' : ''}`}>
+    <div className={`amount-bar${appliesHere ? ' applies' : ''}${collapsed ? ' collapsed' : ''}`}>
+      {/* 右上角折叠按钮：位置固定在卡片顶部，不随内容排布漂移 */}
+      <button
+        type="button"
+        className="amount-bar-toggle"
+        onClick={toggleCollapsed}
+        aria-expanded={!collapsed}
+        title={collapsed ? '展开快捷金额与说明' : '收起快捷金额与说明（避免挡住下方内容）'}
+      >
+        {collapsed ? '展开' : '收起'}
+      </button>
       <div className="amount-bar-main">
         <div className="amount-bar-label">
           <b>案件标的额</b>
