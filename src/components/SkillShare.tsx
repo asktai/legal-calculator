@@ -5,7 +5,7 @@
  * 容器与按钮复用分享测算单的 .share-bar 样式，移动端跟着移动端样式走。
  * 2026-12-21 起不再分随身版：网页版本身 H5 适配手机，分享范围只剩技能版 / 网页版。
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   PROMO_SCOPES, promoScope, promoText, promoFigure, promoQrCard, type PromoScope,
 } from '../core/skillPromo';
@@ -19,8 +19,9 @@ import { downloadBlob } from '../core/report';
 import { PRODUCT_NAME, WEB_VERSION, VERSION } from '../core/version';
 import { FigureModal, QrModal, HistoryModal } from './ShareModals';
 
-/** label 可覆盖标题：关于页按主次位序改叫「分享本作品」，算页仍用默认「分享本技能 · 推荐给同行」 */
-export function SkillShare({ label = '分享本技能 · 推荐给同行' }: { label?: string }) {
+/** label 可覆盖标题：关于页按主次位序改叫「分享本作品」，算页仍用默认「分享本技能 · 推荐给同行」。
+ *  children 可追加到分享卡底部：关于页把下载双码并进同一张卡，不再单起「下载本网页」区块。 */
+export function SkillShare({ label = '分享本技能 · 推荐给同行', children }: { label?: string; children?: ReactNode }) {
   const [scope, setScope] = useState<PromoScope>('skill');
   const [toast, setToast] = useState('');
   const [busy, setBusy] = useState('');
@@ -217,6 +218,7 @@ export function SkillShare({ label = '分享本技能 · 推荐给同行' }: { l
             </button>
           ))}
         </div>
+        {children && <div className="share-bar-extra">{children}</div>}
       </div>
 
       {toast && <div className="share-toast" role="status">{toast}</div>}

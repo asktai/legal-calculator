@@ -18,7 +18,6 @@ import {
   askAi,
   aiErrorText,
   aiQuotaLeft,
-  consumeAiQuota,
   cleanInput,
   getCustomApi,
   saveCustomApi,
@@ -29,6 +28,7 @@ import {
   type AiPlan,
   type CustomApiConfig,
 } from '../core/aiAsk';
+import { fetchPoolInfo, poolConfigured, poolReasonText, type PoolInfo } from '../core/apiPool';
 import {
   MAX_ATTACH,
   fileToAttachment,
@@ -154,6 +154,8 @@ export function AiAskPanel({ onGoCalc, onClose, variant = 'page' }: Props) {
   const [fAsr, setFAsr] = useState('');
   /** 免费通道被服务端挡住（账号额度/校验），提示配置自己的 API */
   const [blocked, setBlocked] = useState(false);
+  /** 站长共享池状态（未配置 / 连不上时为 null 或 ok:false） */
+  const [pool, setPool] = useState<PoolInfo | null>(null);
   const [tip, setTip] = useState<string | null>(null);
   /** 本次提问要带的附件（图片 / 文本 / PDF） */
   const [atts, setAtts] = useState<AiAttachment[]>([]);
@@ -176,6 +178,21 @@ export function AiAskPanel({ onGoCalc, onClose, variant = 'page' }: Props) {
     if (tipTimer.current) window.clearTimeout(tipTimer.current);
     tipTimer.current = window.setTimeout(() => setTip(null), 6000);
   };
+
+  /** 站长共享池当前是否可用（可用时提问优先走它，不占平台每日 3 次） */
+  const poolOk = !!(pool && pool.ok);
+  const refreshPool = () => {
+    if (!poolConfigured()) {
+      setPool(null);
+      return;
+    }
+    void fetchPoolInfo().then((info) => setPool(info));
+  };
+  // 挂载时查一次池状态；每次提问结束（finally）再刷新余量
+  useEffect(() => {
+    refreshPool();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const openCfg = (hint?: string) => {
     setFBase(custom?.baseUrl ?? '');
@@ -430,7 +447,10 @@ export function AiAskPanel({ onGoCalc, onClose, variant = 'page' }: Props) {
     const attsNow = preset ? [] : atts;
     const q = cleanInput(preset ?? input);
     if ((!q && attsNow.length === 0) || busy) return;
-    if (!custom && (blocked || !consumeAiQuota())) {
+    // 站长共享通道可用时先让它答（不占平台 3 次）；本地免费次数改由 askAi 在真正走平台通道时再扣。
+    // 池状态还没查回来时先不拦（poolPending），交给 askAi 按实际结果处理。
+    const poolPending = poolConfigured() && pool === null;
+    if (!custom && !poolOk && !poolPending && (blocked || aiQuotaLeft() <= 0)) {
       setQuota(aiQuotaLeft());
       openCfg(
         blocked
@@ -500,7 +520,13 @@ export function AiAskPanel({ onGoCalc, onClose, variant = 'page' }: Props) {
       }
       const msg = aiErrorText(e);
       setMsgs((p) => p.map((m) => (m.id === aid ? { ...m, text: shown, streaming: false, err: msg } : m)));
-      if (!custom && isFreeChannelBlocked(e)) {
+      const errObj = e as { code?: string; error?: { code?: string } } | null;
+      const code = String(errObj?.code ?? errObj?.error?.code ?? '');
+      if (!custom && code === 'free_quota_exhausted') {
+        // 站长池没答上、回退平台免费通道时今日 3 次也已用完
+        setQuota(0);
+        openCfg(`今天的 ${AI_DAILY_LIMIT} 次免费提问已用完。配置你自己的 API 就能继续问（用你的账号计费，不占免费次数）；明天免费次数也会重置。`);
+      } else if (!custom && isFreeChannelBlocked(e)) {
         setBlocked(true);
         openCfg('免费通道暂时不可用（账号额度受限或校验未通过）。配置你自己的 API 可以继续问，直接选计算器测算不受影响。');
       }
@@ -508,6 +534,7 @@ export function AiAskPanel({ onGoCalc, onClose, variant = 'page' }: Props) {
       abortRef.current = null;
       setBusy(false);
       setQuota(aiQuotaLeft());
+      refreshPool();
     }
   };
 
@@ -687,7 +714,7 @@ export function AiAskPanel({ onGoCalc, onClose, variant = 'page' }: Props) {
         )}
       </div>
 
-      {!custom && (
+      {!custom && !poolOk && (
         <div className="ai-notice ai-notice-guide">
           <span>
             {quota <= 0
@@ -834,7 +861,11 @@ export function AiAskPanel({ onGoCalc, onClose, variant = 'page' }: Props) {
         <span className="ai-quota">
           {custom
             ? `使用我的 API · ${custom.model}`
-            : `免费通道 · 今日还可问 ${blocked ? 0 : Math.max(0, quota)} / ${AI_DAILY_LIMIT} 次`}
+            : poolOk
+              ? `站长共享通道 · ${pool && pool.leftToday < 0 ? '不限次数' : `今日还可问 ${pool ? pool.leftToday : 0} 次`}`
+              : `免费通道 · 今日还可问 ${blocked ? 0 : Math.max(0, quota)} / ${AI_DAILY_LIMIT} 次${
+                  pool && pool.configured && !pool.ok ? ` · ${poolReasonText(pool.reason)}` : ''
+                }`}
         </span>
       </p>
       {drag && (

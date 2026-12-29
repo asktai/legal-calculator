@@ -16,10 +16,13 @@ interface FigProps {
   onSpec: (s: FigSpec) => void;
   onDownloadPng: () => void;
   onDownloadPdf: () => void;
+  /** 关于页分享卡并入（3.9.0）：一键打包（系统分享图＋文案＋链接）与二维码卡，不丢原功能 */
+  onPack?: () => void;
+  onQrCard?: () => void;
   onClose: () => void;
 }
 
-export function FigureModal({ heading, spec, preview, busy, onSpec, onDownloadPng, onDownloadPdf, onClose }: FigProps) {
+export function FigureModal({ heading, spec, preview, busy, onSpec, onDownloadPng, onDownloadPdf, onPack, onQrCard, onClose }: FigProps) {
   return (
     <div className="share-modal" onClick={onClose} role="presentation">
       <div className="share-modal-card share-modal-wide" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={heading}>
@@ -46,6 +49,8 @@ export function FigureModal({ heading, spec, preview, busy, onSpec, onDownloadPn
         <div className="share-modal-actions share-modal-actions-wrap">
           <button type="button" onClick={onDownloadPng} disabled={!preview || busy}>下载当前图</button>
           <button type="button" onClick={onDownloadPdf} disabled={busy}>下载 A4 PDF</button>
+          {onPack && <button type="button" onClick={onPack} disabled={busy}>一键打包</button>}
+          {onQrCard && <button type="button" onClick={onQrCard} disabled={busy}>二维码卡</button>}
           <button type="button" onClick={onClose}>关闭</button>
         </div>
       </div>

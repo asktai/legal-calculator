@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { AuthBar, type SyncStatus } from './components/AuthBar';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { type SyncStatus } from './components/AuthBar';
 import { ThemeSwitcher } from './components/ThemeSwitcher';
 import { loadReport, restoreAuth, saveReport, SignInRequired } from './cloud/api';
 import { PRODUCT_NAME } from './core/version';
@@ -13,6 +13,10 @@ import { CalcPage } from './components/CalcPage';
 import { AiAskPanel } from './components/AiAskPanel';
 import { SiteNav } from './components/SiteNav';
 import { ReportBuilder, makeReportItem } from './components/ReportBuilder';
+import { ShareSheet } from './components/ShareSheet';
+import { SharePage } from './components/SharePage';
+import { PoolAdmin } from './components/PoolAdmin';
+import { buildShareSheetCtx } from './core/shareSheetData';
 import type { ProjectMetaValue } from './components/ProjectMeta';
 import { mergeValues } from './core/compare';
 import type { CalcOption, CalcValues } from './core/types';
@@ -41,8 +45,18 @@ function loadSharedAmount(): number | null {
   }
 }
 
-/** 路由：'__calc__' = 算（含原首页全部内容），'__report__' = 报告中心，'__ai__' = 问AI，'__nav__' = 网址导航，'__search__/__teach__/__about__' = 三页，其余为计算器 id */
-const RESERVED_ROUTES = new Set(['__report__', '__calc__', '__ai__', '__nav__', '__search__', '__teach__', '__about__']);
+/** 路由：'__calc__' = 算（含原首页全部内容），'__report__' = 报告中心，'__ai__' = 问AI，'__nav__' = 网址导航，'__search__/__teach__/__about__/__share__' = 独立页，'__pool-admin__' = 隐藏管理页（?admin=pool），其余为计算器 id */
+const RESERVED_ROUTES = new Set(['__report__', '__calc__', '__ai__', '__nav__', '__search__', '__teach__', '__about__', '__share__', '__pool-admin__']);
+
+/** 隐藏管理页入口：地址带 ?admin=pool 或 #pool-admin（2026-12-26 起；不在任何导航里露出） */
+function isAdminEntry(): boolean {
+  try {
+    const u = new URL(location.href);
+    return u.searchParams.get('admin') === 'pool' || /^#\/?pool-admin$/i.test(u.hash);
+  } catch {
+    return false;
+  }
+}
 
 /** H5 底部导航：5 个主 tab + 「更多」浮层（教程、关于照知薇版式收纳） */
 const MAIN_TABS = [
@@ -55,11 +69,12 @@ const MAIN_TABS = [
 const MORE_TABS = [
   { route: '__teach__', glyph: '✎', label: '教程' },
   { route: '__about__', glyph: 'ⓘ', label: '关于' },
+  { route: '__share__', glyph: '享', label: '分享' },
 ] as const;
 /** 当前路由映射到高亮的 tab：计算器详情页归到「算」，搜索/导航等各自归位 */
 function activeTabOf(route: string | null): string {
   if (route && !RESERVED_ROUTES.has(route)) return '__calc__';
-  if (route === '__teach__' || route === '__about__') return '__more__';
+  if (route === '__teach__' || route === '__about__' || route === '__share__') return '__more__';
   return route ?? '__calc__';
 }
 
@@ -73,9 +88,11 @@ function sharedAmountKey(calcId: string): string | null {
 export default function App() {
   /** 启动快照：带数据链接打开时，路由和参数一次定好；模块级只读一次，之后地址栏已清干净 */
   const [boot] = useState<SharePayload | null>(takeSharePayload);
-  const [route, setRoute] = useState<string | null>(() =>
-    boot?.kind === 'calc' ? boot.calcId : '__calc__',
-  );
+  const [route, setRoute] = useState<string | null>(() => {
+    if (boot?.kind === 'calc') return boot.calcId;
+    if (isAdminEntry()) return '__pool-admin__';
+    return '__calc__';
+  });
   const [reportItems, setReportItems] = useState<ReportItem[]>([]);
   /** 案件标的额跨计算器复用：同一案件的受理费、律师费、诉讼成本总览用的是同一个数 */
   const [sharedAmount, setSharedAmount] = useState<number | null>(() =>
@@ -83,8 +100,10 @@ export default function App() {
   );
   /** 细项手工金额：一键面板与各独立计算器双向同步的单一真源 */
   const [lineOverrides, setLineOverrides] = useState<LineOverrides>(loadLineOverrides);
-  /** 「更多」浮层开关（H5 底栏收纳教程/关于） */
+  /** 「更多」浮层开关（H5 底栏收纳教程/关于/分享） */
   const [moreOpen, setMoreOpen] = useState(false);
+  /** 底部分享弹层开关（顶栏分享图标唤起） */
+  const [shareOpen, setShareOpen] = useState(false);
   /** 问AI 计划卡片跳转计算器的预填参数 */
   const [aiPrefill, setAiPrefill] = useState<AiPrefill | null>(null);
   const aiSeq = useRef(0);
@@ -92,10 +111,12 @@ export default function App() {
   // ── 云服务状态 ──
   const [authChecked, setAuthChecked] = useState(false);
   const [signedIn, setSignedIn] = useState(false);
-  const [authName, setAuthName] = useState('');
-  const [authError, setAuthError] = useState('');
-  const [syncStatus, setSyncStatus] = useState<SyncStatus>('local');
-  const [syncMessage, setSyncMessage] = useState('');
+  // 登录态与云同步状态：首页登录条拿掉后，这些值不再在 UI 展示，
+  // 但账户恢复与报告上云/拉取逻辑仍依赖 setter，故保留写入侧、忽略读取侧。
+  const [, setAuthName] = useState('');
+  const [, setAuthError] = useState('');
+  const [, setSyncStatus] = useState<SyncStatus>('local');
+  const [, setSyncMessage] = useState('');
   /** 初次云端加载未完成前不自动保存，避免用空报告覆盖云端已有数据 */
   const cloudLoaded = useRef(false);
   /** 报告变化时防抖保存的定时器 */
@@ -247,6 +268,8 @@ export default function App() {
   };
 
   const activeTab = activeTabOf(route);
+  /** 分享弹层与独立分享页共用的上下文：随当前路由与报告条目现算 */
+  const shareCtx = useMemo(() => buildShareSheetCtx(route, reportItems), [route, reportItems]);
 
   return (
     <div className="app-shell">
@@ -259,6 +282,15 @@ export default function App() {
           </div>
         </div>
         <div className="topright">
+          <button
+            className="top-share"
+            type="button"
+            onClick={() => setShareOpen(true)}
+            aria-label="分享这一页"
+            title="分享这一页"
+          >
+            <span aria-hidden="true">享</span> 分享
+          </button>
           <ThemeSwitcher />
         </div>
       </header>
@@ -270,17 +302,11 @@ export default function App() {
               + 7 大类折叠速算；首页取消后「算」就是唯一落地页 */}
           {(route === null || route === '__calc__') && (
             <>
+              {/* 首页不显示登录条（用户 2026-12-22 要求从「算」页拿掉）。
+                  账号状态与云同步逻辑保留在 App 层，报告仍按登录态读写；
+                  只是不再在首页露出登录入口。要恢复入口，把 authSlot 传回 AuthBar 即可。 */}
               <HomeHub
-                authSlot={authChecked ? (
-                  <AuthBar
-                    initialSignedIn={signedIn}
-                    initialName={authName}
-                    authError={authError}
-                    onSignedInChange={setSignedIn}
-                    syncStatus={syncStatus}
-                    syncMessage={syncMessage}
-                  />
-                ) : null}
+                authSlot={null}
                 onSelect={go}
                 onReport={() => go('__report__')}
                 reportCount={reportItems.length}
@@ -328,6 +354,12 @@ export default function App() {
           )}
           {route === '__about__' && (
             <DesktopAbout />
+          )}
+          {route === '__share__' && (
+            <SharePage ctx={shareCtx} />
+          )}
+          {route === '__pool-admin__' && (
+            <PoolAdmin />
           )}
           {route === '__report__' && (
             <ReportBuilder items={reportItems} onChange={setReportItems} onBack={() => go('__calc__')} />
@@ -393,6 +425,14 @@ export default function App() {
         ))}
       </div>
       {moreOpen && <div className="more-backdrop" onClick={() => setMoreOpen(false)} />}
+
+      {/* 顶栏唤起的底部分享弹层（1:1 复刻目标页） */}
+      <ShareSheet
+        open={shareOpen}
+        ctx={shareCtx}
+        onClose={() => setShareOpen(false)}
+        onOpenSharePage={() => { setShareOpen(false); go('__share__'); }}
+      />
     </div>
   );
 }

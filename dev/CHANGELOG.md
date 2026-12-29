@@ -10,6 +10,137 @@
 
 ---
 
+## 网页版 v3.9.0｜ 技能内核 v1.18.4（不动）｜ 2026-12-28｜ 下载页与关于页分享卡照知薇技能精灵 1:1 复刻结构（色与文案用本站自己的）
+
+- 用户口令：「下载页读取知薇技能精灵，1:1复刻结构，除了色块颜色和文案保留自己的」「关于页面的分享卡，读取知薇技能精灵分享卡 1:1复刻结构，除了二维码文案保留自己的」；后续确认：下载页 4 张卡（网页在线版＋现有三包，不造没有的包）；关于页照搬 7 键（上排 3 主键＋下排 4 快捷，原一键打包/二维码卡并入「做分享图」弹层）；二维码区补齐主站＋备用站双码并新增「复制二维码」。
+- 参照来源：知薇技能精灵线上版（网页版 V2.12.20 / 内核 V16.6.0）的 `dl.html` 与关于页「分享本技能」横卡；结构照搬，红粉/暖纸金色块与全部文案换成本站自己的。
+- 下载页 `landing-skill/index.html` 重写（主站 `landing-skill` 与备用站 `_gh_FAJSQDQ/dl.html` 同一份）：
+  - 固定顶栏（← 主页＋页名）、标题＋双版本行（网页版 V3.9.0 ｜ 基于技能内核 V1.18.4）＋副标题、「分享本页 · 发给朋友」（系统分享优先，不支持则复制链接并提示）、四张色块卡（网页在线版置顶深墨绿 → .skill → WorkBuddy zip 浅青 → 通用版 zip 浅蓝）、说明、安装方法 4 步、微信红框提示＋复制链接、页脚双版本号与固定地址、固定底栏「← 返回法律计算器大全主页」、微信内点下载的指引层（网页在线版卡不拦）。
+  - 未照搬知薇的平铺/豆包卡与安卓预留位（本站没有这些包，不造）。
+- 关于页 `DesktopAbout` 换用新组件 `src/components/AboutShare.tsx`：WorkBuddy 邀请条（码＋说明＋两按钮＋邀请链接行）→ 技能包信息行 → 提示语 → 两张横排 QR 卡（网页版／技能包各两枚码：主站＋备用站；每行 打开／复制链接／复制二维码）→ 分享范围（技能版／网页版）与记录 → 上排 3 主键（做分享图／分享文案／技能包 zip）→ 下排 4 快捷（复制文本／复制分享链接／存长图卡片 9:16／海报+二维码 1:1）→ 两段说明。
+  - 「做分享图」弹层（`ShareModals.FigureModal`）新增「一键打包」「二维码卡」两个按钮，原 SkillShare 的两项功能不丢；新增「分享文案」弹层；`copyQrPng` 把 SVG 码画成 480px PNG 写剪贴板（不支持则落盘 PNG）。
+  - `src/assets/qrDataUrl.ts` 新增 `QR_TOOL_BACKUP`、`QR_SKILL_BACKUP`（同源现生成 SVG）；`src/index.css` 新增 `.about-share` / `.as-*` 样式，颜色全走四主题变量。
+- 升版：网页版 3.8.1→3.9.0（加功能升次位）；技能内核 1.18.4 不动。未发布、未重新出包。
+- 验证：typecheck 通过；build / build:single 通过；单文件 gzip **208.3 KB**（≤210，余量约 1.7 KB）；`check.ts`：唯一 FAIL 为「skill 包 references/web-ui.md 与开发侧不一致」（包未重建，待内核升版出包时消除），WARN 0。Edge 无头实开：下载页 390/1100 宽度 4 卡、无溢出、0 报错（截图 `dl-3.9.0-m.png`、`dl-3.9.0-d.png`）；关于页 1100/390 宽度 5 图 2 卡 4 行 7 键、无横向溢出、点按各键出弹层/提示、0 报错（截图 `about-3.9.0-card-a.png`、`about-3.9.0-card-b.png`、`about-3.9.0-m1.png`、`about-3.9.0-m2.png`）。
+- 文档：`skill/references/web-ui.md` 关于页行、下载与二维码行、单文件体积沿革同步。
+
+---
+
+## 网页版 v3.8.1｜ 技能内核 v1.18.4（不动）｜ 2026-12-26｜ 单文件精简（站内二维码改运行时现生成 SVG）
+
+- 用户口令：「1.精简 2.暂时不搞了」——精简网页单文件体积；站长池部署与发布暂缓。
+- `src/assets/qrDataUrl.ts`：三枚站内二维码（网页版主站／技能包下载页／WorkBuddy 邀请）由内联 PNG base64（base64 合计约 11.4 KB，gzip 约 6 KB）改为运行时用包内 `qrcode` 库同步取矩阵、自绘矢量 SVG（纠错 M、四模块静区、`#111`）；导出名与调用处不变，二维码内容由文件内链接常量直接生成（改地址不用再手换图）。
+- 结果：`dist-single/index.html` zlib level 9 gzip 209.7 → **203.8 KB**（距 210 KB 上限余量由约 0.3 KB 扩到约 6.2 KB）；常规站 JS gzip 195.3 → 189.5 KB；`qr-svg-3.8.1.png` 目视二维码清晰、控制台 0 报错。
+- 升版：网页版 3.8.0→3.8.1（修订位）；技能内核 1.18.4 不动。未发包、未部署、未发布（线上仍网页版 3.7.0 / 内核 1.18.4）。
+- 文档：`skill/references/web-ui.md` 同步二维码说明与单文件体积沿革。
+
+---
+
+## 网页版 v3.8.0｜ 技能内核 v1.18.4（不动）｜ 2026-12-26｜ 站长共享 API 池接入＋隐藏管理页（仅写代码，未部署）
+
+- 用户需求：除用户自行配 API 外，再增加站长（站长本人）提供的多个 API 供用户免费使用；支持站长换 API、分时段、分使用次数、分地区（按使用者 IP）、一键快速关闭全部自己提供的 API。
+- 已确认口径（前序问答）：技术路线 CloudBase 云函数；管理方式 H5 内隐藏管理页；地区按省份白名单；池形态「多家厂商 × 多把 key 统一池」。2026-12-26 CloudBase 授权被取消，用户选「先写代码、暂不部署」。
+- 服务端（新增 `server/pool/`，**不进技能包与任何交付件**；`-src.zip` 白名单只含 dist / examples / skill / src）：
+  - `core.mjs`（零依赖 Node 18+ ESM）：规则引擎＋转发＋管理接口。配置：总开关、providers[厂商名/接口地址/模型/启用/keys(打码保存、单独启停)]、time(周几＋时段、北京时间、跨午夜)、quota(每 IP 每日 / 全站每日)、region(不限 / 34 省白名单 / 未知省份是否放行)、corsOrigins。
+  - 转发：全局轮询分散到各家各 Key；单把 Key 失败（401/403/429/5xx/超时/网络）自动切下一把并冷却（401/403 10 分钟、429 60 秒、5xx/网络 30 秒）；成功后清错、指针后移、记一次用量；SSE 原样透传、客户端断开同步中止上游；服务端强制 model/stream，忽略客户端传的 model/地址/Key。
+  - 省份解析：`pconline`（国内、GBK 解码）→ `ip-api`（境外/兜底），短名归一化到 34 省级；缓存（命中 12h、未知 30min）；私网 IP 直接按未知。
+  - 管理接口：口令登录（scrypt 哈希、连错 5 次锁 60 秒）换 HMAC 令牌（12 小时）；`state` 只回打码 Key（`sk-••••abcd`）＋用量＋`keyErrors`；`PUT config` 时 Key 留空/打码＝沿用旧值；`kill` 一键全关；`test` 对某服务商现存的 Key 各发一次极小请求测连通。
+  - `server.mjs`：自托管单进程（`--port/--host/--data/--set-password`；`POOL_ADMIN_PASSWORD` 首次初始化；没给则随机生成只在控制台打印一次）。
+  - `cloudbase/`：CloudBase HTTP 云函数入口（`index.js`／`package.json`／`scf_bootstrap`；`cors:false` 由网关回显）；**代码已写、未联调**，授权后按 README 部署（建 `pool_state` 集合、复制 `core.mjs`、配 `TCB_ENV/CLOUDBASE_APIKEY/POOL_ADMIN_PASSWORD`、网关加匿名路由、主站域名入安全域名）。
+  - `test.mjs`：16 组核心自测（假上游）全过；`smoke-browser.mjs`：真起池服务＋Edge 无头端到端 10 项全过（管理页登录/加厂商与 Key/打码保存/连通测试/一键全关再开/改次数/问AI 走共享池流式回复/余量 5→4/零脚本错误）。
+- 网页端：
+  - 新增 `src/core/apiPool.ts`：地址取值 `?pool=`（仅本次）＞本机覆盖＞`POOL_API_BASE`（**留空＝未接入**，本次即留空）；`fetchPoolInfo`（4 秒超时、失败记 offline）、`streamPoolChat`（SSE 解析、JSON 兜底、错误码 `pool_*`）、`poolReasonText`。
+  - `src/core/aiAsk.ts`：渠道优先级改为 **用户自己的 API ＞ 站长共享池 ＞ 平台免费通道**；平台免费次数改为在 `askAi` 真正走平台分支时扣（新增 `free_quota_exhausted` 错误码与文案）；站长池任何不可用（关闭/时段/地区/次数/连不上/上游故障）静默回退平台通道；`pushPiece` 拆出 `showVisible` 复用。
+  - `src/components/AiAskPanel.tsx`：挂载与每次提问后刷新池状态；池可用时页脚「站长共享通道 · 今日还可问 N 次」并隐藏免费通道黄条；不可用时页脚保持免费余量并附原因；预检改为 `!poolOk && !poolPending` 才按本地免费次数拦人。
+  - 新增 `src/components/PoolAdmin.tsx` ＋ `src/index.css` 的 `.pa-*`：隐藏管理页（口令登录 → 总开关/一键全部关闭/重新开启、今日用量与 Top IP/各省、多厂商×多 Key 池增删改与上移下移、测试连通、分时段、分次数、34 省白名单与未知放行、保存/放弃修改条）；配色全走四主题变量。
+  - `src/App.tsx`：新增保留路由 `__pool-admin__`，地址带 `?admin=pool` 或 `#pool-admin` 进入（不在任何导航露出），不占底栏高亮。
+- 升版：网页版 3.7.0→3.8.0（加功能升次位）；技能内核 1.18.4 不动（本次无技能逻辑改动，未发包）。
+- 文档：新增 `server/pool/README.md`；同步 `skill/references/web-ui.md`（路由表补 `__share__`/`__pool-admin__`、问AI 渠道与页脚、两个新存储键、单文件体积实测 209.7 KB）；README 版本表/内核沿革未动（内核号未变）。
+- 验证：typecheck 通过；build / build:single 通过；`check.ts` FAIL 0 / WARN 0（单文件 gzip 209.7 KB ≤ 210，余量约 0.3 KB）；`node server/pool/test.mjs` 16 组全过；`node server/pool/smoke-browser.mjs` 10 项全过；管理页截图目视正常（上下两屏）。**未部署、未发布**（线上仍为网页版 3.7.0 / 内核 1.18.4）。
+
+---
+
+## 网页版 v3.7.0｜ 技能内核 v1.18.4｜ 2026-12-24｜ 1:1 复刻分享弹层与独立分享页（收尾 2026-12-25）
+
+- 用户口令：学习 `https://zhiwei-legal-dd.app.workbuddy.host/?sharecode=CXGTI72IOR` 的分享并 1:1 复刻；确认两套全复刻（底部分享弹层＋独立「享 · 分享」页）、视觉 1:1 暖纸＋金、全功能真做、网页 3.7.0＋内核 1.18.4。
+- 新增 `src/core/shareSheetData.ts`：分享上下文（按当前路由与报告条目现算）、四大图样式规格、CSV/JSON 文档、5 类导出（MD/CSV/JSON/HTML/打印 PDF）、文件基名。
+- 新增 `src/core/sharePoster.ts`：三种分享图画布（深蓝报告卡 1080×1440、暖白速查卡 1080×1440、长图清单 1080×≥1920）、二维码码卡 PNG（760×900）、圆点模块＋中心「法」字标二维码绘制。
+- 新增 `src/components/ShareSheet.tsx`：底部分享弹层（8 行分享：复制文本／存长图卡片／海报＋二维码／复制分享链接／二维码／发给微信好友／分享到朋友圈／系统分享；3 种图样式按钮；5 个导出按钮；取消与提示）、海报预览/保存弹层、二维码码卡弹层、微信右上角指引。
+- 新增 `src/components/SharePage.tsx`：独立 `__share__` 页（大标题「享 · 分享」＋三步卡片：分享图＋文案／网页版扫码／导出与归档＋底部脚注），复用同套弹层与导出。
+- 接线 `src/App.tsx`：顶栏新增「享 分享」按钮唤起弹层；底部「更多」菜单加「分享」入口；`__share__` 路由归「更多」高亮；`src/index.css` 新增 `.wb-share-scope` 局部暖纸＋金样式（不污染全站主题），桌面端居中模态，遮罩锁滚动。
+- 缺陷修复：
+  - `safeFilename` 扩展名为空时不再补尾点（此前导出出现 `…_0159..md`）；`ReportBuilder` 的 `download` 改传 `'html'`。
+  - `drawQr` 保存并恢复画布状态：内部画中心字标曾把 `textAlign` 留成 `center`，导致二维码右侧文字以中线居中压回码面（弹层与三种海报共用根因）。
+  - 深蓝报告卡二维码区固定贴底、汇总条不越过底部区；纸本卡明细按可用高度裁剪并提示剩余项；长图清单按行数抬高底部基准。
+  - 非报告页（首页等）分享图点亮点的标签「·」改为短标签（规模／领域／输出／隐私）。
+- 升版：内核 1.18.3→1.18.4（patch）；网页版 3.6.1→3.7.0；重建四件套并同步下载页三件。
+- 验证：typecheck、build、build:single、release 全绿；check.ts FAIL 0 / WARN 0；puppeteer 冒烟通过（弹层 8 行／3 图／5 导出、海报 1080×1440×2＋1080×1920、二维码 224、MD 导出文件名无双点、分享页三步＋无横向溢出、0 报错）；三张海报全尺寸目视无重叠。未发布（线上仍为网页版 3.6.1／内核 1.18.2）。
+
+---
+
+## 技能内核 v1.18.3｜ 网页版 v3.6.1（不动）｜ 2026-12-24｜ 构建侧适配层
+
+- 用户定口径（两轮确认）：对象为本技能包，结构选「构建侧适配」——内部一套通用源＋`adapters/<平台>/`，出包时合成现有三件对外交付；不做分发侧适配目录（单包内不放 `platforms/`）；仅重构构建，对外交付形态不变（`adapters/` 放项目根）。
+- 理由：当前真实宿主差异仅 `SKILL.md` 的 `name` 一行（中文 `display_name` vs ASCII `name`），分发侧目录会与「name 安装前静态校验、单入口、只允许一个目录」冲突；构建侧消除三包重复维护且对外零影响。
+- 新增 `adapters/index.mjs`（加载 spec、合成通用源、校验打包产物）、`adapters/workbuddy/spec.mjs`（顶层 `<SLUG>/`＋真源 frontmatter）、`adapters/universal/spec.mjs`（扁平＋compat frontmatter＋显示名双写）、`adapters/README.md`。
+- `maint/tools/build-release.mjs`：移除内联 `compatSkillMd` / `SHORT_DESC` / `assertDisplayName` / `verifyFlat`，改由适配层合成 `.skill` 与 `.zip`，并新增同步 `landing-skill/downloads/` 三件（`.skill`、`.zip`、`-universal.zip`），消除三包重复维护；`copyDir` 统一从 `adapters/index.mjs` 引入。
+- 对外交付不变：主包 `.skill`＋`.zip`（中文 `display_name`）＋`-通用版.zip`（英文 `name`），沿用《10-多平台接入.md》§1；下载页三按钮、中文四段式落盘名、埋点与 ZW_PACK 内嵌 37 文件精简包均不动。底线保留：开发侧与分发包分离、`.fp-manifest.json` 逐包指纹校验；等出现 3 个以上真实宿主差异再扩充适配层。
+- 顺带修复构建环境缺陷：`skill/scripts/make-assets.py` 的 `vgrad` 在整机内存紧张时分配 1600×4800 float32 数组失败（29.3 MiB），改为按 128 行分块计算；实测三种尺寸与整块算法输出逐字节一致。
+- 升版：内核 1.18.2→1.18.3（`bump-version.mjs patch` 30 锚点＋沿革表摘要），网页版 3.6.1 不动。
+- 验证：typecheck、build、build:single、出包四件全绿；`check.ts` FAIL 0 / WARN 0；`SHA256SUMS.txt` 4/4 OK；新包与 1.18.2 两件条目清单均 42 项相同、frontmatter 键集合相同，仅 10 个版本相关/资产脚本文件变化；下载页 `.skill`／`.zip` 与 release `.skill` 同指纹，`-universal.zip` 与 release `.zip` 同指纹。`check-dev-rules.ts` 剩 3 处历史遗留禁用字符，本次 0 新违规。未发布。
+
+---
+
+## 网页版 v3.6.1｜ 技能内核 v1.18.2（不动）｜ 2026-12-23｜ 推广块底色与边框跟分享卡统一
+
+- 用户要求「底色与分享卡底色一致」，两问确认后选「底色＋边框全统一」。
+- 改动：`src/index.css` 的 `.wb-invite` 由 `background: var(--surface)`＋`1.5px solid #2f6bff`＋`border-radius: 10px` 改为与 `.share-bar` 完全一致的 `background: var(--rose-bg, #fff6f7)`＋`1px solid var(--rose-border, #f0aeb8)`＋`border-radius: var(--radius-sm)`，深浅色主题都跟随变量；二维码白底与蓝色按钮保持不动。
+- 升版：视觉修正升修订位 3.6.0→3.6.1，内核 1.18.2 不动。未发布。
+
+---
+
+## 网页版 v3.6.0｜ 技能内核 v1.18.2（不动）｜ 2026-12-23｜ 关于页分享卡加 WorkBuddy 邀请推广
+
+- 用户提供截图与邀请链接，要求把 WorkBuddy 推广合并到关于页分享卡中。
+- 改动：新增 `QR_WORKBUDDY_INVITE` 二维码常量（`src/assets/qrDataUrl.ts`），`DesktopAbout.tsx` 在分享卡底部追加蓝色推广块「WorkBuddy · 注册领 2000 积分」＋说明＋「用邀请链接注册 →」＋「复制链接」（带复制反馈），指向 `https://www.workbuddy.cn/events/invite?inviteCode=0z6x30fz65`；`index.css` 新增 `.wb-invite` 样式。首页不动。
+- 验证：typecheck、build、build:single 全绿；浏览器实测推广块在分享卡内、二维码与链接正确、复制按钮反馈正常、版本 V3.6.0。未发布。
+
+---
+
+## 网页版 v3.5.0｜ 技能内核 v1.18.2（不动）｜ 2026-12-23｜ 关于页下载卡并入分享卡
+
+- 用户反馈「下载卡合并到分享卡中」（附关于页截图）。
+- 改动：给 `SkillShare` 增加可选底部插槽 `children`，关于页 `DesktopAbout.tsx` 把下载说明与网页版／技能包两个二维码卡移入分享卡底部，用虚线分隔；去掉「下载本网页」独立标题。首页 `HomePage.tsx` 保持现状不动。
+- 验证：typecheck、build、build:single 全绿；浏览器实测关于页分享卡内含两个二维码与主备站链接、「下载本网页」标题 0 残留，版本 V3.5.0。未发布。
+
+---
+
+## 网页版 v3.4.0｜ 技能内核 v1.18.2（不动）｜ 2026-12-22｜ 教程页重写为手把手实操
+
+用户反馈「教程 tab 要优化，写清楚真正的怎么用」。四问确认方向：场景化手把手＋覆盖全部 tab＋删安装说明＋更新已变化功能；主线和细节追问定为：两个场景都要、一条主线＋tab 速查、下载入口留一句话＋链接。
+
+- `DesktopTeach.tsx` 整体重写：删原「五步入门」（为什么/怎么做/最容易错理念式）与「装法三步」「微信提示」，改为两条手把手主线——主线一财产案件受理费（找到计算器→填标的额→开始测算→读懂结果→发出去），主线二离婚案件（选非财产案件受理费→选离婚→填涉及财产争议金额看顶部同步）；每步写清点哪、填什么、看什么，按钮名按界面真实文案。
+- 新增「六个 tab 各能干嘛」速查（算/报告/问AI/查/导航/更多），报告写明只存本机、问AI 写明拍照传文件语音＋计划卡片跳转、导航写明 24 站点按场景分组筛选；末尾留技能版下载一句话＋下载页主站链接。
+- `index.css`：删旧 `pc-teach-grid/step/no/tx/install` 样式，新增 `tc-steps/step/step-no/step-body/step-note/tabs/tab/cta`；宽屏双栏、窄屏单栏，沿用主题变量。未动废弃的 mobile.css（MobileLanding 不用）。
+- 升版：网页版 3.3.0→3.4.0（改结构升次位），内核 1.18.2 不动。
+
+## 网页版 v3.3.0｜ 技能内核 v1.18.2（不动）｜ 2026-12-22｜ 算页首页拿掉登录卡片
+
+用户截图「算」首页，要求把这个登录卡片（「使用 WorkBuddy 登录」按钮＋「登录后报告自动上云」说明）从该页面拿掉。两问确认：范围选「只从这个页面拿掉」（非移走、非全站移除），并已知后果——全站不再有登录入口，报告只在本机、不再读取云端，云功能实际停用。
+
+- `App.tsx`：`HomeHub` 的 `authSlot` 由 `<AuthBar…/>` 改为 `null`，首页不再渲染登录条；删除 `AuthBar` 组件 import（仅留 `SyncStatus` 类型供云逻辑用）。
+- 账号恢复（`restoreAuth`）与报告云读写逻辑**保留在 App 层未删**，`setSignedIn/setAuthName/setAuthError/setSyncStatus/setSyncMessage` 写入侧照旧执行（从 `useState` 解构里忽略读取侧，规避 `noUnusedLocals`），只是不再在首页露出。要恢复入口：把 `authSlot` 传回 `AuthBar` 即可，改动可逆。
+- 未动 `MobileLanding.tsx`：当前主站走 `App.tsx` 单架构，MobileLanding 为已弃用的双份界面（`mobile.tsx` 注释已说明）。
+- 升版：功能调整升次位 3.2.0→3.3.0；只改 src，内核 1.18.2 不动。用户未发发布口令，本次只改本地不发布。
+
+## 网页版 v3.2.0｜ 技能内核 v1.18.2（不动）｜ 2026-12-22｜ 涉及财产争议金额并入标的额双向同步＋卡片缩小
+
+用户实测反馈两点：(1) 非财产案件（离婚）页填了「涉及财产争议金额」50，顶部「案件标的额」仍是 500000、没同步；(2) 折叠后的金额卡片还是太高。
+
+- **双向同步**：`core/calculators/litigation/non-property-fee.ts` 的 `propertyAmount` 字段加 `isCaseAmount: true`。判定按字段自报家门（`caseAmountField` 找 `isCaseAmount`），此前该字段无标记，故与顶部各算各的。加标记后本页并入全标的额共用：填这里回写全局、全局改了带到这里，受理费/律师费/诉讼成本等共用页同步跟着变（用户已确认接受此副作用）。只改 src 计算器定义，技能内核 CLI 不用 UI 标的额共用概念、不受影响。
+- **卡片缩小**：`index.css` 整体收紧 `.amount-bar` 内边距（14/18→10/14）、输入框字号（18→15）与宽度（260→220）、工具按钮 padding（3/10→2/8）；折叠态在原有隐藏快捷金额与说明块基础上，再把说明行 `.amount-bar-label span` 一并藏起（展开态显示），卡片压到约 110px。移动端/media、首页入口、桌面 hero 的同类 padding 同步收紧。sticky 逻辑未动。
+- 升版：加功能升次位 3.1.0→3.2.0；只改 src，内核 1.18.2 不动。用户未发发布口令，本次只改本地不发布。
+
 ## 网页版 v3.1.0｜ 技能内核 v1.18.2（不动）｜ 2026-12-22｜ 案件标的额卡片加折叠按钮
 
 用户发来视频（合同审查精灵 H5 里嵌法律计算器，快照 v1.18.1），指出「法律计算器中的那个快速测算挡住了」。核帧确认：`.amount-bar` 吸顶（`position: sticky; top: 0`）＋快捷金额两排＋说明把卡片撑高，小屏里压住下方「开始测算」与计算参数。用户选「加个折叠按钮」、默认状态「记住上次状态」。

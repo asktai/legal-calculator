@@ -268,6 +268,7 @@ export async function copyText(text: string): Promise<boolean> {
 
 export function safeFilename(s: string, ext: string): string {
   const base = (s || '法务测算报告').replace(/[\\/:*?"<>|]/g, '_').trim();
+  if (!ext) return base;
   return `${base}.${ext}`;
 }
 

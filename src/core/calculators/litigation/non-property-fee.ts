@@ -32,6 +32,9 @@ export const nonPropertyFeeCalculator: CalculatorDef = {
       unit: '元',
       defaultValue: 0,
       hint: '离婚案件为待分割财产总额；人格权案件为赔偿请求额',
+      // 与顶部「案件标的额」双向同步：填这里会回写全局标的额，
+      // 全局改了也会带到这里。离婚/人格权案件的分割财产额就是本案标的额。
+      isCaseAmount: true,
       visibleWhen: (v) => toStr(v.caseType) === 'divorce' || toStr(v.caseType) === 'personality',
     },
     {

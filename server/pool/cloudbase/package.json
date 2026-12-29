@@ -1,0 +1,9 @@
+{
+  "name": "legal-calc-pool-fn",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@cloudbase/node-sdk": "^3.10.0"
+  }
+}

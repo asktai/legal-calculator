@@ -10,8 +10,12 @@
  * 3. 渠道归应用，额度归账号主。免费通道走应用云服务大模型、匿名可用（用户 2026-12-20 确认），
  *    每日限 3 次；用完提示并引导用户配置自己的 API（OpenAI 兼容接口，存在本机、不进服务器）。
  *    用户配置了自己的 API 时不再走免费通道、不占免费次数。
+ *    2026-12-26（网页版 3.8.0）起多一层「站长共享 API 池」：自有 API ＞ 站长池 ＞ 平台免费通道；
+ *    站长池可用时由它回答（不占平台 3 次额度），任何原因不可用（关闭／时段／地区／次数／上游故障）
+ *    都静默回退平台免费通道，不打扰用户。
  */
 import { cloud } from '../cloud/client';
+import { poolConfigured, streamPoolChat } from './apiPool';
 import type { ChatCompletionRequestMessage, PublicLLMModel } from '@tencent-ai/workbuddy-cloud-sdk';
 import { ALL_CALCULATORS, getCalculator, defaultValues } from './calculators';
 import { missingRequiredFields } from './types';
@@ -401,11 +405,16 @@ function buildMessages(
   ];
 }
 
+/** 截至目前的完整原始回复 → 给用户看的文字（隐藏指令块及其残片） */
+function showVisible(full: string): string {
+  const i = full.indexOf(MARK_OPEN);
+  return (i >= 0 ? full.slice(0, i) : full).replace(/<<<[\s\S]*$/, '').trim();
+}
+
 /** 收到一个增量片段：累积并回调「只含给用户看的文字」（隐藏指令块及其残片） */
 function pushPiece(buf: string, piece: string, onDelta?: (t: string) => void): string {
   const next = buf + piece;
-  const i = next.indexOf(MARK_OPEN);
-  onDelta?.((i >= 0 ? next.slice(0, i) : next).replace(/<<<[\s\S]*$/, '').trim());
+  onDelta?.(showVisible(next));
   return next;
 }
 
@@ -414,7 +423,9 @@ function codeError(code: string, status?: number): Error & { code: string; statu
 }
 
 /**
- * 问一次 AI（流式）。配了自己的 API 就用它，否则走站点免费通道（每日 3 次）。
+ * 问一次 AI（流式）。渠道优先：用户自己的 API ＞ 站长共享池 ＞ 平台免费通道（每日 3 次，本地计数）。
+ * 站长池任何原因不可用（关／时段／地区／次数／上游故障）都静默回退到平台免费通道；
+ * 平台免费次数在真正要发起请求时才扣（成功发起即计一次，与原口径一致）。
  * 成功返回拆好的文字与计划卡片；失败抛出原错误，由 aiErrorText() 翻成人话。
  * 用户主动中止（signal.abort）时按已收到的内容返回或抛出 AbortError，由面板兜住。
  */
@@ -424,6 +435,27 @@ export async function askAi(p: AskAiParams): Promise<AiReply> {
   const messages = buildMessages(p.question, p.history, atts);
   const custom = getCustomApi();
   if (custom) return askCustomApi(custom, messages, p);
+
+  // ② 站长共享 API 池：可用就用它（不占平台免费次数）；不可用一律静默回退，不打扰用户
+  if (poolConfigured()) {
+    try {
+      let buf = '';
+      const raw = await streamPoolChat(messages, {
+        signal: p.signal,
+        onRaw: (acc) => {
+          buf = acc;
+          p.onDelta?.(showVisible(acc));
+        },
+      });
+      return parseAiReply(raw || buf);
+    } catch (e) {
+      if (p.signal?.aborted) throw e;
+      /* 池不可用：继续走平台免费通道 */
+    }
+  }
+
+  // ③ 平台免费通道（每日 3 次；本地计数就在这里扣，一次提问只扣一次）
+  if (!consumeAiQuota()) throw codeError('free_quota_exhausted');
   const model = await pickModel(p.signal, needVision);
   let buf = '';
   for await (const chunk of cloud.llm.chat.completions.create({
@@ -541,6 +573,9 @@ export function aiErrorText(e: unknown): string {
   if (code === 'AI_NO_MODEL') return 'AI 服务暂不可用，请稍后再试；也可点右上角「我的 API」配置自己的接口。';
   if (code === 'AI_NO_VISION') {
     return '免费通道暂时没有能看图的模型：点右上角「我的 API」配置一个支持看图的模型（如 glm-4v / qwen-vl / gpt-4o-mini）再带图提问；不带图仍可直接问。';
+  }
+  if (code === 'free_quota_exhausted') {
+    return `今天的 ${AI_DAILY_LIMIT} 次免费提问已用完：可点右上角「我的 API」配置自己的接口继续问（用你的账号、不占免费次数），明天免费次数也会重置；直接选计算器测算不受影响。`;
   }
   if (code === 'quota_rate_limited') return '问得太快了，等几秒再试。';
   if (code.startsWith('quota_')) return '免费通道额度暂时用完了，点右上角「我的 API」配置自己的 API 可继续问；直接选计算器测算不受影响。';

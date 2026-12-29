@@ -110,31 +110,34 @@ def font(path, size, index=None):
 
 
 def vgrad(size, c1, c2, c3=None):
-    """竖向（略带对角）三段渐变底。float32 + 分通道就地写，控制峰值内存。"""
+    """竖向（略带对角）三段渐变底。按行分块 float32 就地写，控制峰值内存。"""
     w, h = size
     ys = np.linspace(0.0, 1.0, h, dtype=np.float32)[:, None]
     xs = np.linspace(0.0, 1.0, w, dtype=np.float32)[None, :]
-    t = np.clip(0.72 * ys + 0.28 * xs, 0.0, 1.0)
     c1 = np.asarray(c1, dtype=np.float32)
     c2 = np.asarray(c2, dtype=np.float32)
     c3 = np.asarray(c3, dtype=np.float32) if c3 is not None else None
     # 直接产出 uint8 目标数组，逐通道用掩码写，避免 np.where 物化双分支大数组
     out = np.empty((h, w, 3), dtype=np.uint8)
-    if c3 is None:
-        for k in range(3):
-            out[..., k] = np.clip(c1[k] * (1 - t) + c2[k] * t, 0, 255)
-    else:
-        lo, mid, hi = c1, c2, c3
-        mask_lo = t < 0.5
-        for k in range(3):
-            ch = np.empty((h, w), dtype=np.float32)
-            np.multiply(lo[k], (1 - 2 * t), out=ch)
-            ch += mid[k] * (2 * t)
-            up = mid[k] * (2 - 2 * t) + hi[k] * (2 * t - 1)
-            np.copyto(ch, up, where=~mask_lo)
-            np.clip(ch, 0, 255, out=ch)
-            np.round(ch, out=ch)
-            out[..., k] = ch.astype(np.uint8)
+    step = 128  # 每块约 2.4 MiB，整机内存紧张时也能稳定分配
+    for y0 in range(0, h, step):
+        y1 = min(y0 + step, h)
+        t = np.clip(0.72 * ys[y0:y1] + 0.28 * xs, 0.0, 1.0)
+        if c3 is None:
+            for k in range(3):
+                out[y0:y1, :, k] = np.clip(c1[k] * (1 - t) + c2[k] * t, 0, 255)
+        else:
+            lo, mid, hi = c1, c2, c3
+            mask_lo = t < 0.5
+            for k in range(3):
+                ch = np.empty((y1 - y0, w), dtype=np.float32)
+                np.multiply(lo[k], (1 - 2 * t), out=ch)
+                ch += mid[k] * (2 * t)
+                up = mid[k] * (2 - 2 * t) + hi[k] * (2 * t - 1)
+                np.copyto(ch, up, where=~mask_lo)
+                np.clip(ch, 0, 255, out=ch)
+                np.round(ch, out=ch)
+                out[y0:y1, :, k] = ch.astype(np.uint8)
     return Image.fromarray(out, 'RGB')
 
 

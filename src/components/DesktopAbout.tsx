@@ -1,15 +1,10 @@
 /**
  * PC 版「关于」页 —— 移动端 about tab 的内容宽屏化，文案一字不改。
- * 声明 + 二维码下载区（网页版 / 技能包两码）。
+ * 声明 + 分享本作品（3.9.0 起换成 AboutShare：1:1 复刻知薇技能精灵关于页「分享本技能」横卡结构）。
  */
 import { ALL_CALCULATORS } from '../core/calculators';
 import { PRODUCT_NAME, VERSION, WEB_VERSION, AUTHOR, LICENSE } from '../core/version';
-import { QR_TOOL_SITE, QR_SKILL_DOWNLOAD } from '../assets/qrDataUrl';
-import { SkillShare } from './SkillShare';
-
-const TOOL_SITE = 'https://legal-calculator-suite.app.workbuddy.host/?sharecode=H7T3ASDJM6';
-const SKILL_SITE = 'https://legal-calc-skill.app.workbuddy.host/?sharecode=QMU2663FUP';
-const GHPAGES_SITE = 'https://asktai.github.io/FAJSQDQ/';
+import { AboutShare } from './AboutShare';
 
 export function DesktopAbout() {
   return (
@@ -38,34 +33,9 @@ export function DesktopAbout() {
           <p><b>许可：</b>个人使用免费；商业使用须取得书面授权。</p>
         </div>
 
-        {/* 主次位序：分享 → 下载 → 更多作品（分享最轻、先给人；下载次之；更多作品收尾） */}
+        {/* 主次位序：分享（含下载双码、WorkBuddy 邀请） → 更多作品 */}
         <h3 className="pc-subhead">分享本作品</h3>
-        <SkillShare label="分享本作品 · 推荐给同行" />
-
-        <h3 className="pc-subhead">下载本网页</h3>
-        <p className="pc-hint">
-          网页版扫了就能用，不装东西；技能包扫码下载，装进 WorkBuddy 或支持技能的平台。
-        </p>
-        <div className="promo-qr-grid">
-          <div className="promo-qr-box">
-            <img src={QR_TOOL_SITE} alt="网页版二维码" />
-            <b>网页版</b>
-            <span>打开就能用，不装东西<br />可存为书签</span>
-            <div className="promo-qlinks">
-              <a href={TOOL_SITE} target="_blank" rel="noopener noreferrer">点击访问主站</a>
-              <a className="alt" href={GHPAGES_SITE} target="_blank" rel="noopener noreferrer">备用站 · GitHub</a>
-            </div>
-          </div>
-          <div className="promo-qr-box">
-            <img src={QR_SKILL_DOWNLOAD} alt="技能包二维码" />
-            <b>技能包</b>
-            <span>装进 WorkBuddy 后说「算一下」<br />别的平台用通用版 zip</span>
-            <div className="promo-qlinks">
-              <a href={SKILL_SITE} target="_blank" rel="noopener noreferrer">点击访问主站</a>
-              <a className="alt" href={GHPAGES_SITE + 'dl.html'} target="_blank" rel="noopener noreferrer">备用站 · GitHub</a>
-            </div>
-          </div>
-        </div>
+        <AboutShare />
 
         <h3 className="pc-subhead">更多作品</h3>
         <div className="promo-panel about-more-works">

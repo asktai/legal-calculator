@@ -90,8 +90,6 @@ export function ReportBuilder({ items, onChange, onBack }: Props) {
 
   const removeItem = (idx: number) => onChange(items.filter((_, i) => i !== idx));
 
-  const base = () => safeFilename(exportBaseName(resolved), '');
-
   /* ── 多选导出（自选格式 + 一键批量 + 导出即校验） ── */
   const DEFAULT_FORMATS: ExportFormat[] = ['md', 'word', 'excel', 'html', 'pdf'];
   const [selected, setSelected] = useState<ExportFormat[]>(DEFAULT_FORMATS);
@@ -498,7 +496,7 @@ export function ReportBuilder({ items, onChange, onBack }: Props) {
               <span>报告预览</span>
               <a
                 href={URL.createObjectURL(new Blob([htmlFile], { type: 'text/html' }))}
-                download={base() + 'html'}
+                download={safeFilename(exportBaseName(resolved), 'html')}
                 className="btn"
                 style={{ marginLeft: 'auto', padding: '4px 10px', fontSize: 12, textDecoration: 'none', lineHeight: 1.8 }}
               >
