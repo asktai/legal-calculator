@@ -40,6 +40,8 @@ function pctText(pOfTotal: number | null, pOfAmount: number | null): string {
 
 export function QuickCalcCard({ caseAmount, onAmountChange, onAddToReport, onOpenReport, restored, lineOverrides, onSetLineOverride }: Props) {
   const [templateId, setTemplateId] = useState(() => restored?.templateId ?? QUICK_TEMPLATES[0].id);
+  /** v3.14.0：可收起（默认展开，不记忆） */
+  const [collapsed, setCollapsed] = useState(false);
   const [amount, setAmount] = useState(() =>
     restored ? String(restored.fields.amount)
       : (caseAmount && caseAmount > 0 ? String(caseAmount) : String(QUICK_TEMPLATES[0].defaultAmount)),
@@ -156,8 +158,19 @@ export function QuickCalcCard({ caseAmount, onAmountChange, onAddToReport, onOpe
           <span>选案件类型，算整套诉讼费用</span>
         </div>
         <em>{QUICK_TEMPLATES.length} 套预设组合</em>
+        <button
+          type="button"
+          className="quick-toggle"
+          onClick={() => setCollapsed((v) => !v)}
+          aria-expanded={!collapsed}
+          title={collapsed ? '展开一键测算' : '收起一键测算'}
+        >
+          {collapsed ? '展开' : '收起'}
+        </button>
       </div>
 
+      {!collapsed && (
+        <>
       <div className="quick-templates">
         {QUICK_TEMPLATES.map((t) => (
           <button
@@ -333,6 +346,8 @@ export function QuickCalcCard({ caseAmount, onAmountChange, onAddToReport, onOpe
             imageName={`诉讼成本测算单_${plan.templateName}_${plan.fields.amount}元`}
           />
         </div>
+      )}
+        </>
       )}
     </div>
   );

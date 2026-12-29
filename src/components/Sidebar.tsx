@@ -41,7 +41,7 @@ export function Sidebar({ current, onSelect, onReport, onNav, reportCount, open,
             {PRODUCT_NAME}
           </h1>
           <div className="brand-sub">
-            {ALL_CALCULATORS.length} 个专业计算工具
+            {ALL_CALCULATORS.length} 个计算项目
             <span className="brand-version" title={`${PRODUCT_NAME} · 网页版 V${WEB_VERSION} 基于 技能内核 V${VERSION} · 版本号各自独立 · 作者 ${AUTHOR} · ${LICENSE}`}>
               V{WEB_VERSION}
             </span>

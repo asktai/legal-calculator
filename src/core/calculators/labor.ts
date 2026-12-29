@@ -31,6 +31,7 @@ export const laborCalculators: CalculatorDef[] = [
   /* ── 经济补偿金 ── */
   {
     id: 'severance',
+    inQuickCalc: true,
     name: '经济补偿金（N）',
     category: 'labor',
     glyph: '补',

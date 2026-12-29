@@ -66,6 +66,7 @@ export const taxCalculators: CalculatorDef[] = [
   /* ── 印花税 ── */
   {
     id: 'stamp-duty',
+    inQuickCalc: true,
     name: '合同印花税',
     category: 'tax',
     glyph: '印',

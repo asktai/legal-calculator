@@ -22,7 +22,7 @@ function initialCollapsed(): Record<string, boolean> {
   return m;
 }
 
-export function HomeHub({ authSlot, onSelect, onReport, reportCount }: Props) {
+export function HomeHub({ authSlot, onSelect }: Props) {
   const [query, setQuery] = useState('');
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>(initialCollapsed);
   const results = useMemo(() => searchCalculators(query), [query]);
@@ -34,7 +34,7 @@ export function HomeHub({ authSlot, onSelect, onReport, reportCount }: Props) {
         <div className="hub-brand-text">
           <h1>{PRODUCT_NAME}</h1>
           <p>
-            {ALL_CALCULATORS.length} 个专业计算工具
+            {ALL_CALCULATORS.length} 个计算项目
             <span
               className="hub-ver"
               title={`${PRODUCT_NAME} · 网页版 V${WEB_VERSION} 基于 技能内核 V${VERSION} · 版本号各自独立 · 作者 ${AUTHOR} · ${LICENSE}`}
@@ -56,16 +56,6 @@ export function HomeHub({ authSlot, onSelect, onReport, reportCount }: Props) {
           onChange={(e) => setQuery(e.target.value)}
         />
       </div>
-
-      <button
-        className={`hub-report${reportCount > 0 ? ' has-items' : ''}`}
-        onClick={onReport}
-      >
-        <span className="hub-report-icon">📋</span>
-        <span className="hub-report-label">报告中心</span>
-        {reportCount > 0 && <span className="hub-report-count">{reportCount} 项</span>}
-        <span className="hub-report-arrow">›</span>
-      </button>
 
       <nav className="hub-tree" aria-label="计算器分类">
         {query ? (

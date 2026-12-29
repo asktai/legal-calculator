@@ -140,7 +140,7 @@ function CalcIndex({ onSelect }: { onSelect: (id: string) => void }) {
  * 原先两块分别散在 HomePage 首部（标的额）与「查一下」之后（一键测算）；
  * 用户要求提到最前面，由 App 把它们渲染在 HomeHub 之前，HomePage 不再重复渲染。
  */
-export function HomeTopCards({ caseAmount, onCaseAmountChange, sharedCount, onAddQuickItems, onReport, restoredQuick, lineOverrides, onSetLineOverride }: Omit<Props, 'onSelect' | 'reportCount' | 'showFoot'>) {
+export function HomeTopCards({ caseAmount, onCaseAmountChange, sharedCount, onAddQuickItems, onReport, reportCount, restoredQuick, lineOverrides, onSetLineOverride }: Omit<Props, 'onSelect' | 'showFoot'>) {
   return (
     <div className="home-top">
       <div className="hub-amount-wrap">
@@ -161,6 +161,16 @@ export function HomeTopCards({ caseAmount, onCaseAmountChange, sharedCount, onAd
         lineOverrides={lineOverrides}
         onSetLineOverride={onSetLineOverride}
       />
+      {/* 3.15.0：报告中心改为独立卡片，位置紧跟一键测算之下（原先在 HomeHub 里、搜索框下面） */}
+      <button
+        className={`hub-report${reportCount > 0 ? ' has-items' : ''}`}
+        onClick={onReport}
+      >
+        <span className="hub-report-icon">📋</span>
+        <span className="hub-report-label">报告中心</span>
+        {reportCount > 0 && <span className="hub-report-count">{reportCount} 项</span>}
+        <span className="hub-report-arrow">›</span>
+      </button>
     </div>
   );
 }

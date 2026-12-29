@@ -1145,17 +1145,11 @@ select {
   top: 8px;
   right: 10px;
   z-index: 1;
-  border: 1px solid var(--border-strong);
-  background: var(--surface);
-  color: var(--text-2);
-  border-radius: 11px;
-  padding: 2px 8px;
-  font-size: 11px;
-  line-height: 1.5;
-  cursor: pointer;
-  font-family: inherit;
-  white-space: nowrap;
-  transition: all 0.14s;
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 36px; padding: 0 12px;
+  border: 1px solid var(--border-strong); border-radius: 11px;
+  background: var(--surface); color: var(--text-2);
+  font: 600 12px/1 inherit; cursor: pointer; white-space: nowrap;
 }
 
 .amount-bar-toggle:hover {
@@ -1227,6 +1221,8 @@ select {
   text-overflow: ellipsis;
 }
 
+.amount-bar-label { flex: 1 1 100%; padding-right: 52px; }
+
 .amount-bar.applies .amount-bar-label b {
   color: var(--primary);
 }
@@ -1281,33 +1277,32 @@ select {
   flex-wrap: wrap;
 }
 
-/* ── 复制 / 粘贴 / 清除 按钮组 ──
+/* ── 复制 / 粘贴 / 清除 按钮组（v3.14.0 加大加醒目，手机上手指点得到）──
    紧跟输入框：标的额最常见的两个动作是「从别处搬进来」和「把结果搬出去」，
-   按钮离输入框越近越省事。 */
+   按钮离输入框越近越省事。原来是 11px 小字、2px 上下内距，手机很难点中；
+   现改为 ≥44px 高的实底药丸按钮（触控最小高度），主按钮高亮、清除用红。 */
 .amount-bar-tools {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 .amt-tool {
-  border: 1px solid var(--border-strong);
-  background: var(--surface);
-  color: var(--text-2);
-  border-radius: 11px;
-  padding: 2px 8px;
-  font-size: 11px;
-  line-height: 1.5;
-  cursor: pointer;
-  font-family: inherit;
-  white-space: nowrap;
-  transition: all 0.14s;
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 44px; min-width: 60px; padding: 0 14px;
+  border: 1.5px solid var(--primary); background: var(--surface); color: var(--primary);
+  border-radius: 999px; font: 700 14px/1 inherit; cursor: pointer; white-space: nowrap;
+}
+
+.amt-tool:active:not(:disabled) {
+  transform: scale(0.97);
 }
 
 .amt-tool:hover:not(:disabled) {
   border-color: var(--primary);
-  color: var(--primary);
-  background: var(--primary-soft);
+  color: #fff;
+  background: var(--primary);
 }
 
 .amt-tool:disabled {
@@ -1315,10 +1310,15 @@ select {
   cursor: not-allowed;
 }
 
-.amt-tool-danger:hover:not(:disabled) {
+.amt-tool-danger {
   border-color: var(--danger);
   color: var(--danger);
-  background: var(--danger-soft);
+}
+
+.amt-tool-danger:hover:not(:disabled) {
+  border-color: var(--danger);
+  color: #fff;
+  background: var(--danger);
 }
 
 /* 操作反馈条——复制/粘贴/清除按完要当场有回应 */
@@ -1347,6 +1347,9 @@ select {
     flex: 1 1 100%;
     min-width: 0;
   }
+
+  .amount-bar-tools { flex: 1 1 100%; gap: 8px; }
+  .amount-bar-tools .amt-tool { flex: 1 1 0; min-width: 0; }
 }
 
 /* 3.11.0：详情页里「案件标的额」这一张卡随滚动贴在视图最顶（标题先滚走、卡常驻）。
@@ -1980,6 +1983,14 @@ select {
   font-style: normal; font-size: 11px; color: var(--primary);
   background: var(--primary-soft); padding: 3px 9px; border-radius: 20px;
 }
+/* v3.14.0 一键测算卡片右上角「收起／展开」按钮 */
+.quick-toggle {
+  min-height: 34px; padding: 0 14px; border: 1px solid var(--border-strong); border-radius: 999px;
+  background: var(--surface); color: var(--text-2); font: 600 12px/1 inherit;
+  cursor: pointer; white-space: nowrap;
+}
+.quick-toggle:hover { border-color: var(--primary); color: var(--primary); background: var(--primary-soft); }
+.quick-head > div { flex: 1 1 auto; min-width: 0; }
 .quick-templates { display: flex; flex-wrap: wrap; gap: 8px; }
 .quick-tpl {
   padding: 7px 14px; border: 1px solid var(--border-strong); border-radius: 20px;
@@ -3771,7 +3782,7 @@ input, .hub-search-input, .amount-bar input { font-variant-numeric: tabular-nums
 .hub-search-input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary-soft); }
 .hub-report {
   appearance: none; border: 1px solid var(--rose-border, var(--border)); background: var(--rose-bg, var(--surface-2));
-  color: var(--rose-ink, var(--text)); width: calc(100% - 32px); margin: 0 16px 12px;
+  color: var(--rose-ink, var(--text)); width: 100%; margin: 12px 0 0;
   display: flex; align-items: center; gap: 8px; padding: 11px 12px; border-radius: 10px;
   font: inherit; font-size: 13.5px; font-weight: 600; text-align: left; cursor: pointer;
 }

@@ -315,6 +315,7 @@ export default function App() {
                   return [...kept, ...items];
                 })}
                 onReport={() => go('__report__')}
+                reportCount={reportItems.length}
                 restoredQuick={boot?.kind === 'quick' ? boot : null}
                 lineOverrides={lineOverrides}
                 onSetLineOverride={setLineOverride}

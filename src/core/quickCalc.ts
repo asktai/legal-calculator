@@ -52,8 +52,10 @@ export interface QuickTemplate {
 }
 
 /**
- * 四套诉讼场景模板。
- * 选取依据：覆盖最常见的四类财产争议 + 一类非财产争议，细项按实务中「必然发生」与「常见发生」取舍。
+ * 十套诉讼场景模板（v3.14.0 起由 4 套扩到 10 套）。
+ * 选取依据：以最常见的财产争议为骨架，向外补家事、人格权、知识产权、行政、劳动用工与借贷利息，
+ * 细项按实务中「必然发生」与「常见发生」取舍。
+ * 新增的 6 套全部复用既有计算器与默认费率（含 LPR 默认值、经济补偿金默认参数），不新增任何规则；
  * 不把公告/公证/评估等低频项塞进模板——那会让一键结果虚高，反而误导。
  */
 export const QUICK_TEMPLATES: QuickTemplate[] = [
@@ -108,6 +110,77 @@ export const QUICK_TEMPLATES: QuickTemplate[] = [
       { calcId: 'preservation-guarantee-fee', label: '保全担保费' },
       { calcId: 'lawyer-fee', label: '律师费' },
       { calcId: 'execution-fee', label: '执行申请费' },
+    ],
+  },
+  /* ── v3.14.0 新增 6 套：全部复用既有计算器默认参数，不新增任何规则 ── */
+  {
+    id: 'divorce',
+    name: '离婚家事',
+    desc: '非财产案件按件（200 元起，各省可浮动）＋财产分割超 20 万元部分按 0.5% 加收，含律师费',
+    defaultAmount: 500000,
+    preserve: false,
+    items: [
+      // 离婚案件受理费：基础 200 元 + 分割财产超 20 万元部分 × 0.5%；
+      // propertyAmount 带 isCaseAmount，标的额会自动灌入（即本案分割财产总额）。
+      { calcId: 'non-property-fee', label: '离婚案件受理费', overrides: { caseType: 'divorce' } },
+      { calcId: 'lawyer-fee', label: '律师费' },
+    ],
+  },
+  {
+    id: 'personality',
+    name: '人格权（名誉权）',
+    desc: '侵害人格权案件：基础按件 300 元（各省 100—500 元浮动）＋赔偿请求额超 5 万元部分按比例加收',
+    defaultAmount: 100000,
+    preserve: false,
+    items: [
+      { calcId: 'non-property-fee', label: '人格权案件受理费', overrides: { caseType: 'personality' } },
+      { calcId: 'lawyer-fee', label: '律师费' },
+    ],
+  },
+  {
+    id: 'ip',
+    name: '知识产权（无争议金额）',
+    desc: '知识产权民事案件、无争议金额时按件估算 750 元（500—1000 元中位值）；有争议金额的请用「普通财产纠纷」按财产标准算',
+    defaultAmount: 200000,
+    preserve: false,
+    items: [
+      { calcId: 'non-property-fee', label: '知识产权案件受理费', overrides: { caseType: 'ip' } },
+      { calcId: 'lawyer-fee', label: '律师费' },
+    ],
+  },
+  {
+    id: 'labor-severance',
+    name: '劳动争议 · 经济补偿金',
+    desc: '解除劳动合同的经济补偿（N）测算，需按实际情况改入职/离职日期与月平均工资',
+    defaultAmount: 15000,
+    preserve: false,
+    items: [
+      // 经济补偿金不是「按标的额」算，而是按工作年限 × 月平均工资；
+      // 默认参数取自计算器本身（入职 2018-03-01、离职 2026-01-31、月薪 15000），用户按实际改。
+      { calcId: 'severance', label: '经济补偿金（N）' },
+    ],
+  },
+  {
+    id: 'loan-interest',
+    name: '民间借贷利息',
+    desc: '按约定利率计息并以一年期 LPR 四倍校验司法保护上限（默认本金 50 万、年利率 15%、借期 365 天）',
+    defaultAmount: 500000,
+    preserve: false,
+    items: [
+      // lpr-interest 以 principal 为「本金」，默认 50 万；本金与天数按计算器默认，用户按实际改。
+      { calcId: 'lpr-interest', label: '民间借贷利息与上限' },
+    ],
+  },
+  {
+    id: 'contract-stamp',
+    name: '合同印花税',
+    desc: '签合同时的另一笔成本：按《印花税法》税目税率表算应缴印花税（默认买卖合同、金额 1000 万、2 份）',
+    defaultAmount: 10000000,
+    preserve: false,
+    items: [
+      // 印花税的计税金额字段不是顶层标的额（字段名为 amount，但没有 isCaseAmount），
+      // 默认值 1000 万取自计算器本身，用户按合同实际金额修改。
+      { calcId: 'stamp-duty', label: '合同印花税' },
     ],
   },
 ];

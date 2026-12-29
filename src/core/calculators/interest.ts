@@ -23,6 +23,7 @@ export const interestCalculators: CalculatorDef[] = [
   /* ── 民间借贷利息（司法保护上限） ── */
   {
     id: 'lpr-interest',
+    inQuickCalc: true,
     name: '民间借贷利息与上限',
     category: 'interest',
     glyph: '息',

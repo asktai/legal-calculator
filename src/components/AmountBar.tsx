@@ -39,29 +39,15 @@ export function AmountBar({ amount, onChange, appliesHere, fieldLabel, sharedCou
   const hintTimer = useRef<number | null>(null);
 
   /**
-   * 折叠状态：记住上次选择，默认展开。
+   * 折叠状态：默认展开（v3.14.0 起不再从 localStorage 恢复「上次收起」——
+   * 用户定「案件标的额默认展开」；只有用户本次主动点了「收起」才收起，刷新后回到展开）。
    * 卡片吸顶后，快捷金额那排加上说明把卡片撑得很高，在小屏嵌入场景里
    * 会压住下面的「开始测算」与计算参数。收起后只留金额输入行，不再挡内容。
-   * localStorage 不可用时（隐私模式）本次仍生效，只是不记住。
    */
-  const [collapsed, setCollapsed] = useState<boolean>(() => {
-    try {
-      return window.localStorage.getItem('legal-calculator.amount-bar.collapsed') === '1';
-    } catch {
-      return false;
-    }
-  });
+  const [collapsed, setCollapsed] = useState<boolean>(false);
 
   const toggleCollapsed = useCallback(() => {
-    setCollapsed((prev) => {
-      const next = !prev;
-      try {
-        window.localStorage.setItem('legal-calculator.amount-bar.collapsed', next ? '1' : '0');
-      } catch {
-        /* 隐私模式禁用 localStorage：本次生效，不持久化 */
-      }
-      return next;
-    });
+    setCollapsed((prev) => !prev);
   }, []);
 
   /** 操作反馈：复制/粘贴的结果要当场告诉用户，否则按了没反应像是坏了 */
