@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type Ref } from 'react';
 import { AMOUNT_PRESETS } from '../core/types';
 import { copyText } from '../core/report';
 
@@ -17,6 +17,8 @@ interface Props {
   fieldLabel: string | null;
   /** 参与共用的计算器数量 */
   sharedCount: number;
+  /** 3.11.0：挂到外壳节点上，详情页要量这张卡的高度给下面的吸顶结果条让位 */
+  barRef?: Ref<HTMLDivElement>;
 }
 
 /**
@@ -32,7 +34,7 @@ interface Props {
  * 费率、管辖地、是否申请保全这些**逐项可议**，按案逐项定；
  * 只有标的额是案件级常量，值得全局共用。共用得越多越容易填错。
  */
-export function AmountBar({ amount, onChange, appliesHere, fieldLabel, sharedCount }: Props) {
+export function AmountBar({ amount, onChange, appliesHere, fieldLabel, sharedCount, barRef }: Props) {
   const [hint, setHint] = useState<string | null>(null);
   const hintTimer = useRef<number | null>(null);
 
@@ -114,7 +116,7 @@ export function AmountBar({ amount, onChange, appliesHere, fieldLabel, sharedCou
   };
 
   return (
-    <div className={`amount-bar${appliesHere ? ' applies' : ''}${collapsed ? ' collapsed' : ''}`}>
+    <div ref={barRef} className={`amount-bar${appliesHere ? ' applies' : ''}${collapsed ? ' collapsed' : ''}`}>
       {/* 右上角折叠按钮：位置固定在卡片顶部，不随内容排布漂移 */}
       <button
         type="button"

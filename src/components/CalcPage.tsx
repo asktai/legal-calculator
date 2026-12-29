@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { caseAmountField, missingRequiredFields } from '../core/types';
 import type { CalcValues } from '../core/types';
 import { getCalculator, defaultValues, CATEGORIES, ALL_CALCULATORS } from '../core/calculators';
@@ -128,6 +128,23 @@ export function CalcPage({
   };
   /** 多方案比对模式（分享链接带 compare 载荷时直接进比对） */
   const [compare, setCompare] = useState(!!restoredCompare);
+  /* 3.11.0：详情页「案件标的额」卡贴在视图最顶后，单列结果条（.inline-result）会钻到卡下面。
+     这里量卡的实际高度（展开/收起按钮能改它，窗口变窄也会改），把结果条往下推到卡底沿。 */
+  const [amountBarH, setAmountBarH] = useState(0);
+  const amountBarRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const el = amountBarRef.current;
+    if (!el) return;
+    const measure = () => setAmountBarH(Math.ceil(el.getBoundingClientRect().height));
+    measure();
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', measure);
+      return () => window.removeEventListener('resize', measure);
+    }
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [compare]); // compare 决定这条卡是否挂载；挂载后交给 ResizeObserver
   const [sharedParams, setSharedParams] = useState<CalcValues>(restoredCompare?.shared ?? {});
   const [options, setOptions] = useState<CalcOption[]>(() =>
     restoredCompare?.options ?? (def ? [makeOption(def, 0), makeOption(def, 1)] : []),
@@ -350,10 +367,11 @@ export function CalcPage({
           appliesHere={amountKey !== null}
           fieldLabel={amountField?.label ?? null}
           sharedCount={SHARED_AMOUNT_CALC_COUNT}
+          barRef={amountBarRef}
         />
       )}
 
-      <div className="calc-layout">
+      <div className={`calc-layout${compare ? '' : ' calc-layout-single'}`}>
         <div>
           {compare ? (
           <CompareView
@@ -370,7 +388,11 @@ export function CalcPage({
           {/* 窄屏（≤1000px）为单列布局，结果面板被挤到整段表单之后。
               这里在页面最上方给一条跟随滚动吸顶的结果条，点「开始测算」后显示结果；
               宽屏两栏并排时隐藏，避免与右侧结果卡重复。 */}
-          <div className="inline-result" aria-live="polite">
+          <div
+            className="inline-result"
+            aria-live="polite"
+            style={amountBarH > 0 ? ({ '--ir-top': `${amountBarH}px` } as CSSProperties) : undefined}
+          >
             <span className="inline-result-label">{output?.main.label ?? '待测算'}</span>
             <b key={output?.main.value ?? 'pending'} className="inline-result-value">
               {output?.main.value ?? '—'}

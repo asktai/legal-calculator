@@ -80,7 +80,7 @@ export function SharePage({ ctx }: { ctx: ShareSheetCtx }) {
     <div className="wb-share-scope sp-page">
       <div className="sp-head">
         <div className="eyebrow">SHARE</div>
-        <h1><em>享</em> · 分享</h1>
+        <h1><em>分享</em></h1>
       </div>
       <p className="sp-lead">把法律计算器大全递给下一个人<br />算诉讼费、律师费、保全费、利息违约金；一个网页就能用。</p>
       <section className="sp-card">

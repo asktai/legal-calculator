@@ -500,6 +500,38 @@ select {
   }
 }
 
+/* 3.12.0：计算器详情页单一测算模式改单栏（自上而下：开始测算 → 计算结果 → 计算参数 → 操作/分享/档案）。
+   做法不动 DOM：把第一栏摊平（display:contents），让「左边那组块 + result-panel」在同一个网格里
+   用 order 重排 —— 结果面板排到 calc-run-wrap 之后、CalcForm 之前。
+   报告中心仍是两栏 .calc-layout（不带 -single）；多方案比对也不带 -single（仍两栏）。 */
+.calc-layout.calc-layout-single {
+  grid-template-columns: minmax(0, 1fr);
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+.calc-layout.calc-layout-single > div:first-child {
+  display: contents;
+}
+.calc-layout.calc-layout-single > div:first-child > * {
+  order: 3;
+}
+/* 顺序：开始测算按钮那一行(order 1) → 计算结果面板(order 2) → 表单与其余块(order 3) */
+.calc-layout.calc-layout-single > div:first-child > .calc-run-wrap {
+  order: 1;
+}
+.calc-layout.calc-layout-single > div:first-child > .inline-result {
+  order: 0;
+}
+.calc-layout.calc-layout-single > .result-panel {
+  position: static;
+  order: 2;
+  margin: 14px 0 16px;
+}
+.calc-layout.calc-layout-single .result-panel .panel-body .block-grid {
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+}
+
 .panel {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -573,10 +605,13 @@ select {
   }
 }
 
-@media (max-width: 860px) {
-  /* 移动端有 sticky 标题栏（约 60px），结果条贴其下，免得被盖住 */
+@media (max-width: 1000px) {
+  /* 3.11.0：单列布局（≤1000px）下「案件标的额」卡已贴在视图最顶，结果条不能再占 top:0
+     （会钻到卡底下被盖住）。它的 top 由 CalcPage 按卡的实时高度写进内联样式
+     （--ir-top），这里只兜底一个下限值。宽屏两栏（>1000px）结果条本来隐藏，不受影响。
+     原先 ≤860px 的 top:60px 是给已取消的 .mobile-head 留的偏移，现已取消。 */
   .inline-result {
-    top: 60px;
+    top: var(--ir-top, 200px);
   }
 }
 
@@ -1304,7 +1339,6 @@ select {
 
 @media (max-width: 860px) {
   .amount-bar {
-    top: 60px;
     padding: 8px 12px;
     gap: 8px;
   }
@@ -1312,6 +1346,38 @@ select {
   .amount-bar-input {
     flex: 1 1 100%;
     min-width: 0;
+  }
+}
+
+/* 3.11.0：详情页里「案件标的额」这一张卡随滚动贴在视图最顶（标题先滚走、卡常驻）。
+   - 详情页独有的 .calc-layout 作锚（紧邻在 AmountBar 之后）：同一份 .amount-bar 用在
+     首页 / 首页顶卡时不受影响，保持原位不吸顶；
+   - 顶部内边距由 .main-inner 的 padding-top 撑起，sticky 卡片会停在内容区里、离 .app-view
+     顶还差一个 padding-top 的缝，这里用负外边距把卡片顶到真正贴边（视觉上与顶栏下沿无缝）；
+   - 移动端原先的 top:60px 是给已取消的 .mobile-head 留的偏移，一并归 0；
+   - 单列（≤1000px）时 .inline-result 结果条按 --ir-top（CalcPage 量卡高写入）让位。 */
+.app-view .amount-bar:has(+ .calc-layout) {
+  position: sticky;
+  top: 0;
+  z-index: 12;
+  margin-top: -22px;
+  margin-left: -30px;
+  margin-right: -30px;
+  padding-left: 30px;
+  padding-right: 30px;
+  border-width: 0 0 1px;
+  border-radius: 0;
+  box-shadow: 0 6px 18px rgba(184, 75, 96, 0.10);
+}
+@media (max-width: 860px) {
+  .app-view .amount-bar:has(+ .calc-layout) {
+    margin-top: -14px;
+    margin-left: -12px;
+    margin-right: -12px;
+    padding-left: 12px;
+    padding-right: 12px;
+    padding-top: 8px;
+    padding-bottom: 8px;
   }
 }
 
@@ -2587,6 +2653,28 @@ select {
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+/* 3.13.0：查一下默认只列 3 条样例，其余折叠；展开/收起按钮 */
+.promo-more {
+  display: flex;
+  justify-content: center;
+  margin-top: 10px;
+}
+.promo-more-btn {
+  padding: 7px 16px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: 13px;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.promo-more-btn:hover {
+  border-color: var(--primary-line);
+  background: var(--primary-soft);
+  color: var(--primary-ink);
 }
 .promo-item {
   display: flex;

@@ -50,6 +50,8 @@ const GHPAGES_SITE = 'https://asktai.github.io/FAJSQDQ/';
 function CalcIndex({ onSelect }: { onSelect: (id: string) => void }) {
   const [query, setQuery] = useState('');
   const [cat, setCat] = useState<string>('全部');
+  /** 3.13.0：默认只展示前 3 条样例，其余折叠（用户：查一下的内容不要全部显示，保留三个样例即可） */
+  const [allShown, setAllShown] = useState(false);
 
   const cats = useMemo(() => ['全部', ...CATEGORIES.map((c) => c.name)], []);
   const catIdByName = useMemo(() => {
@@ -67,13 +69,19 @@ function CalcIndex({ onSelect }: { onSelect: (id: string) => void }) {
     return base.filter((c) => c.category === id);
   }, [query, cat, catIdByName]);
 
+  /** 列表最多先给 3 条样例；「搜一下」或换分类时自动收回折叠 */
+  const SAMPLE_N = 3;
+  const showAll = allShown && results.length > SAMPLE_N;
+  const shown = showAll ? results : results.slice(0, SAMPLE_N);
+  const hiddenN = Math.max(0, results.length - shown.length);
+
   return (
     <div className="promo-index">
       <div className="promo-search">
         <input
           type="search"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => { setQuery(e.target.value); setAllShown(false); }}
           placeholder="搜：受理费 / 利息 / 工伤 / 违约金 / 时效…"
           autoComplete="off"
           aria-label="搜索计算器"
@@ -85,7 +93,7 @@ function CalcIndex({ onSelect }: { onSelect: (id: string) => void }) {
             key={c}
             type="button"
             className={`promo-chip${cat === c ? ' on' : ''}`}
-            onClick={() => setCat(c)}
+            onClick={() => { setCat(c); setAllShown(false); }}
           >
             {c}
           </button>
@@ -94,17 +102,33 @@ function CalcIndex({ onSelect }: { onSelect: (id: string) => void }) {
       {results.length === 0 ? (
         <p className="promo-empty">没查到。换个说法试试。</p>
       ) : (
-        <div className="promo-list">
-          {results.map((c) => (
-            <button key={c.id} className="promo-item" onClick={() => onSelect(c.id)}>
-              <span className="promo-item-glyph">{c.glyph}</span>
-              <span className="promo-item-main">
-                <b>{c.name}</b>
-                <span>{c.summary}</span>
-              </span>
-            </button>
-          ))}
-        </div>
+        <>
+          <div className="promo-list">
+            {shown.map((c) => (
+              <button key={c.id} className="promo-item" onClick={() => onSelect(c.id)}>
+                <span className="promo-item-glyph">{c.glyph}</span>
+                <span className="promo-item-main">
+                  <b>{c.name}</b>
+                  <span>{c.summary}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+          {hiddenN > 0 && (
+            <div className="promo-more">
+              <button type="button" className="promo-more-btn" onClick={() => setAllShown(true)}>
+                还有 {hiddenN} 个，展开全部
+              </button>
+            </div>
+          )}
+          {!hiddenN && results.length > SAMPLE_N && allShown && (
+            <div className="promo-more">
+              <button type="button" className="promo-more-btn" onClick={() => setAllShown(false)}>
+                收起，只看 3 个样例
+              </button>
+            </div>
+          )}
+        </>
       )}
     </div>
   );

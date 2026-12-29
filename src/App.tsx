@@ -289,7 +289,7 @@ export default function App() {
             aria-label="分享这一页"
             title="分享这一页"
           >
-            <span aria-hidden="true">享</span> 分享
+            分享
           </button>
           <ThemeSwitcher />
         </div>
