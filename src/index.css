@@ -3713,6 +3713,14 @@ input, .hub-search-input, .amount-bar input { font-variant-numeric: tabular-nums
 .hub-results-empty { padding: 18px 8px; font-size: 13px; color: var(--text-3); text-align: center; }
 .hub-amount-wrap { margin-bottom: 18px; }
 
+/* 「算」页最顶两张首屏卡（3.10.0）：案件标的额 → 一键测算，排在品牌/搜索/分类树之前 */
+.home-top { margin-bottom: 18px; }
+.home-top .hub-amount-wrap { margin-bottom: 14px; }
+.home-top .quick-card { margin-bottom: 0; }
+@media (max-width: 640px) {
+  .home-top { margin-bottom: 14px; }
+}
+
 /* 关于页「更多作品」占位卡（链接待用户补充） */
 .about-more-works { padding: 16px 18px; }
 .about-more-works .pc-hint { margin: 0; color: var(--text-3); font-size: 13px; }

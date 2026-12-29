@@ -3,7 +3,7 @@ import { type SyncStatus } from './components/AuthBar';
 import { ThemeSwitcher } from './components/ThemeSwitcher';
 import { loadReport, restoreAuth, saveReport, SignInRequired } from './cloud/api';
 import { PRODUCT_NAME } from './core/version';
-import { HomePage, PromoFoot } from './components/HomePage';
+import { HomePage, HomeTopCards, PromoFoot } from './components/HomePage';
 import { HomeHub } from './components/HomeHub';
 import { DesktopCalc } from './components/DesktopCalc';
 import { DesktopSearch } from './components/DesktopSearch';
@@ -302,6 +302,23 @@ export default function App() {
               + 7 大类折叠速算；首页取消后「算」就是唯一落地页 */}
           {(route === null || route === '__calc__') && (
             <>
+              {/* 3.10.0：最上面两张首屏卡——① 案件标的额（工具条）→ ② 一键测算（卡片）；
+                  原先分别在 HomePage 首部与「查一下」之后，用户要求提到最前。 */}
+              <HomeTopCards
+                caseAmount={sharedAmount}
+                onCaseAmountChange={setSharedAmount}
+                sharedCount={SHARED_AMOUNT_CALC_COUNT}
+                onAddQuickItems={(items) => setReportItems((prev) => {
+                  // 同一计算器已存在则替换（保留顺序），避免一键多次点击堆叠重复项
+                  const ids = new Set(items.map((i) => i.calcId));
+                  const kept = prev.filter((i) => !ids.has(i.calcId));
+                  return [...kept, ...items];
+                })}
+                onReport={() => go('__report__')}
+                restoredQuick={boot?.kind === 'quick' ? boot : null}
+                lineOverrides={lineOverrides}
+                onSetLineOverride={setLineOverride}
+              />
               {/* 首页不显示登录条（用户 2026-12-22 要求从「算」页拿掉）。
                   账号状态与云同步逻辑保留在 App 层，报告仍按登录态读写；
                   只是不再在首页露出登录入口。要恢复入口，把 authSlot 传回 AuthBar 即可。 */}

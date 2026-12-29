@@ -110,10 +110,15 @@ function CalcIndex({ onSelect }: { onSelect: (id: string) => void }) {
   );
 }
 
-export function HomePage({ onSelect, onReport, reportCount, caseAmount, onCaseAmountChange, sharedCount, onAddQuickItems, restoredQuick, lineOverrides, onSetLineOverride, showFoot = true }: Props) {
+/**
+ * 「算」页最顶部的两张首屏卡（网页版 3.10.0 起）：
+ *   第一顺序「案件标的额」工具条 → 第二顺序「一键测算」卡片。
+ * 原先两块分别散在 HomePage 首部（标的额）与「查一下」之后（一键测算）；
+ * 用户要求提到最前面，由 App 把它们渲染在 HomeHub 之前，HomePage 不再重复渲染。
+ */
+export function HomeTopCards({ caseAmount, onCaseAmountChange, sharedCount, onAddQuickItems, onReport, restoredQuick, lineOverrides, onSetLineOverride }: Omit<Props, 'onSelect' | 'reportCount' | 'showFoot'>) {
   return (
-    <div>
-      {/* ── 标的额工具条：首屏（HomeHub）已接管品牌与报告入口，这里只留共用金额条 ── */}
+    <div className="home-top">
       <div className="hub-amount-wrap">
         <AmountBar
           amount={caseAmount}
@@ -123,7 +128,24 @@ export function HomePage({ onSelect, onReport, reportCount, caseAmount, onCaseAm
           sharedCount={sharedCount}
         />
       </div>
+      <QuickCalcCard
+        caseAmount={caseAmount}
+        onAmountChange={onCaseAmountChange}
+        onAddToReport={onAddQuickItems}
+        onOpenReport={onReport}
+        restored={restoredQuick}
+        lineOverrides={lineOverrides}
+        onSetLineOverride={onSetLineOverride}
+      />
+    </div>
+  );
+}
 
+export function HomePage({ onSelect, onReport, reportCount, showFoot = true }: Props) {
+  /* 3.10.0：标的额工具条与一键测算已移到「算」页最顶部（HomeTopCards），
+     本组件只用 onSelect / onReport / reportCount / showFoot；其余 props 仍由 App 传入、保持接口兼容。 */
+  return (
+    <div>
       {/* ── 关于 ─────────────────────────────────────────── */}
       <div className="promo-sect">
         <h2>关于</h2>
@@ -151,16 +173,7 @@ export function HomePage({ onSelect, onReport, reportCount, caseAmount, onCaseAm
         <CalcIndex onSelect={onSelect} />
       </div>
 
-      {/* ── 一键测算 / 标的额（原有功能，保留） ──────────────── */}
-      <QuickCalcCard
-        caseAmount={caseAmount}
-        onAmountChange={onCaseAmountChange}
-        onAddToReport={onAddQuickItems}
-        onOpenReport={onReport}
-        restored={restoredQuick}
-        lineOverrides={lineOverrides}
-        onSetLineOverride={onSetLineOverride}
-      />
+      {/* ── 一键测算：3.10.0 起移到「算」页最顶部（HomeTopCards），此处不再渲染 ── */}
 
       {/* ── 选择分类（原有功能，保留） ──────────────────────── */}
       <div className="section-title">
