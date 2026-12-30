@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { type SyncStatus } from './components/AuthBar';
 import { ThemeSwitcher } from './components/ThemeSwitcher';
 import { loadReport, restoreAuth, saveReport, SignInRequired } from './cloud/api';
@@ -15,9 +15,11 @@ import { SiteNav } from './components/SiteNav';
 import { ReportBuilder, makeReportItem } from './components/ReportBuilder';
 import { ShareSheet } from './components/ShareSheet';
 import { SharePage } from './components/SharePage';
-import { PoolAdmin } from './components/PoolAdmin';
 import { buildShareSheetCtx } from './core/shareSheetData';
 import type { ProjectMetaValue } from './components/ProjectMeta';
+/* 站长池管理页（?admin=pool 才进）按需加载：不进首屏包 —— 普通网页版点 admin 入口才去取那一小块（PoolAdmin-*.js，gzip 6 KB）；
+   单文件版按需块留在 dist-single/assets/ 里（见 vite.config.ts 的 inlineSinglePlugin），进 ?admin=pool 时再取 */
+const PoolAdmin = lazy(() => import('./components/PoolAdmin').then((m) => ({ default: m.PoolAdmin })));
 import { mergeValues } from './core/compare';
 import type { CalcOption, CalcValues } from './core/types';
 import type { ReportItem } from './core/report';
@@ -377,7 +379,9 @@ export default function App() {
             <SharePage ctx={shareCtx} />
           )}
           {route === '__pool-admin__' && (
-            <PoolAdmin />
+            <Suspense fallback={<div style={{ padding: '28px 14px', textAlign: 'center', color: 'var(--text-3)' }}>正在打开站长管理页…</div>}>
+              <PoolAdmin />
+            </Suspense>
           )}
           {route === '__report__' && (
             <ReportBuilder items={reportItems} onChange={setReportItems} onBack={() => go('__calc__')} />

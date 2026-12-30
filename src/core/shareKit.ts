@@ -24,7 +24,13 @@ export function specOf(id: FigSpec) {
 
 /* ───────────────────────── 主题取色（直接读 CSS 变量，四主题自动跟动） ───────────────────────── */
 
-export const THEME_NAMES: Record<string, string> = { teal: '墨绿', violet: '紫', crimson: '红', gold: '灰金夜间' };
+/* 2026-12-31（v3.18.0）全站统一成纯名字：弹层、关于页、分享图都只写「绯笺 / 靛青 / 青竹 / 暮橘」 */
+export const THEME_NAMES: Record<string, string> = { teal: '绯笺', violet: '靛青', crimson: '青竹', gold: '暮橘' };
+
+/** 当前是否深色模式（html[data-mode="dark"]，由主题弹层「日（浅色）｜夜（深色）」写） */
+export function curMode(): 'light' | 'dark' {
+  return typeof document !== 'undefined' && document.documentElement.getAttribute('data-mode') === 'dark' ? 'dark' : 'light';
+}
 
 export function curTheme(): string {
   const t = typeof document !== 'undefined' ? document.documentElement.getAttribute('data-theme') || '' : '';
@@ -463,7 +469,7 @@ function saveShareHist(a: ShareHistItem[]) {
 
 export function pushShareHist(label: string, detail: string, url: string): void {
   const a = loadShareHist();
-  a.unshift({ t: Date.now(), label, detail, theme: THEME_NAMES[curTheme()] || '', url });
+  a.unshift({ t: Date.now(), label, detail, theme: (THEME_NAMES[curTheme()] || '') + (curMode() === 'dark' ? '·夜' : ''), url });
   if (a.length > SHARE_HIST_MAX) a.length = SHARE_HIST_MAX;
   saveShareHist(a);
 }

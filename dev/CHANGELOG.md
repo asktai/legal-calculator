@@ -33,6 +33,37 @@
 - 如实说明：平铺根目录版 `legal-calculator-suite-flat.zip` 与豆包插件版 `legal-calculator-suite-doubao.zip` 的安装包**尚未制作上传**（页面已标注「预留地址」），目前只有 .skill / .zip / 通用版 zip 三包。
 - 未发布；`dev/CHANGELOG.md` 与 `skill/references/web-ui.md` 同步。
 
+---
+
+## 网页版 v3.18.0｜ 技能内核 v1.18.4（不动）｜ 2026-12-31｜ 主题按钮照学习截图改版＋深色模式＋站长管理页按需加载
+
+- 用户口令：「主题按钮学习」（附图）；四项选择：名字全站统一纯名字（绯笺/靛青/青竹/暮橘）／做「日（浅色）｜夜（深色）」深色模式／点选后弹层保持打开／去掉「配色主题」标题、选中行淡底不加粗。
+- 主题弹层（`components/ThemeSwitcher.tsx`＋`index.css`）：无标题；实心色点＋纯名字；选中行淡底不加粗不描边；点选不收起（点外面/Esc/再点「主题」才收）；分隔线＋分段开关「日（浅色）｜夜（深色）」，深色写 `html[data-mode="dark"]` 存 `lc-mode`；首屏脚本（index.html / mobile.html）同步还原 `lc-mode` 防闪白。
+- 深色变量：`index.css` 四块（`html[data-mode="dark"]` 红默认、`[data-mode="dark"][data-theme="violet|crimson|gold"]` 蓝/绿/橙）各一整套，只换变量不换类名；主色取白字压得住的饱和值、`--primary-ink` 单独提亮；对比度逐项校验通过（正文≥12.7、次级≥8.4、弱字≥5.6、主字≥8.5、白字压主色≥4.8）。分享页/分享弹层（暖纸金复刻）不随深色翻转。
+- 全站纯名字：`shareKit THEME_NAMES` 改 { teal:'绯笺', violet:'靛青', crimson:'青竹', gold:'暮橘' }；分享历史主题记 `名字`（深色加「·夜」）；`curMode()` 读 `data-mode`。
+- 体积：深色四套变量让单文件 gzip 涨到 213.1 KB（超 210 门禁 3.1 KB）。按用户选「A 按需加载站长管理页」：`App.tsx` 的 `PoolAdmin` 改 `lazy()`＋`Suspense`；普通站拆出 `PoolAdmin-*.js`（16 KB / gzip 6.2 KB，首屏不请求）；单文件版不再用 vite-plugin-singlefile，改 `vite.config.ts` 的 `inlineSinglePlugin()` 自拼——入口 JS/CSS 内联、按需 chunk 留 `dist-single/assets/`（入口导出壳＋importmap；`__VITE_PRELOAD__` 换 `void 0`）。**dist-single 要整目录部署（不能只搬 index.html）**。单文件 gzip 205.9 KB（≤210）。
+- 升版：网页版 3.17.0→3.18.0（次位）；技能内核 1.18.4 不动，未重出技能包，未发布。
+- 验证：typecheck、build、build:single 通过；check.ts 仅剩 1 条旧 FAIL（skill 包 references/web-ui.md 未随内核重出包，未发布不重出）；Edge 无头：主站四主题×日夜数据正确、点选不收起、点外面收起、刷新保持、?admin=pool 才请求 PoolAdmin；单文件版首屏无 assets 请求、主题切换正常、?admin=pool 管理页可开。
+
+## 网页版 v3.17.0｜ 技能内核 v1.18.4（不动）｜ 2026-12-30｜ 四主题换色（红/蓝/绿/橙）＋下载页完全复刻最新知薇下载页
+
+- 用户口令：「改主题按钮选项 从色卡编辑器中选四个区别大的颜色，要有红系 绿系 蓝系 橙系」＋「下载页完全复刻最新版知薇技能精灵的下载页」。
+- 主题（`src/index.css`、`ThemeSwitcher.tsx`、`shareKit.ts`）：
+  - 默认 teal → 红系「绯笺 · 红」（#C0392B，暖白底 #FBF6F4）
+  - violet → 蓝系「靛青 · 蓝」（#1F5FA8，冷白底 #F3F7FB）
+  - crimson → 绿系「青竹 · 绿」（#2F7A4D，淡青底 #F2F7F2）
+  - gold → 橙系「暮橘 · 橙」（#C25A1B，米杏底 #FDF7EF）
+  - 键名不变（teal/violet/crimson/gold），用户已存 lc-theme 继续有效；旧「纸金/青花/竹影/夜金」与旧设计值三块已删；`index.html`/`mobile.html` 首屏还原脚本的键名表无需改。
+- 下载页（`landing-skill/index.html`，并同步 `_gh_FAJSQDQ/dl.html`）完全复刻最新知薇下载页（V16.7.0 / 网页版 V2.12.100）：
+  - 下载卡改「中文正式包名 href ＋ data-en 英文原名兜底 ＋ download 中文名」——点击先 fetch 取件再以中文名另存（内嵌预览忽略 download 属性），失败退回浏览器直链下载；`data-busy`＋`.dl.busy` 防连点。
+  - `网页在线版` 卡加 `data-self-open`：优先当前页打开，600ms 未导航降级新开页并弹提示。
+  - 新增下载包（downloads/ 实文件）：平铺版 `…_平铺版.zip`（ZIP 根目录直接见 SKILL.md）、豆包插件版 `…_豆包插件版.zip`（plugin.json ＋ skills/legal-calculator-suite/）；三张中文名副本与原英文名原件同字节。
+  - 说明块补「每份都带版别后缀」「安卓版出包后按同一规则命名」；安卓卡标题改「安卓版 V1.0.0」。
+  - 与知薇原版的差异（有意的）：本站无知薇的统计上报（stats_events/云应用）与简繁 EN 语言脚本（既无语言入口亦不收集信息）；色阶为本站配色。
+- 升版：网页版 3.16.0→3.17.0（次位）；技能内核 1.18.4 不动。
+- 验证：typecheck、build、build:single 通过；单文件 gzip 209.46 KB（≤210）；Edge 无头实开四主题：主色分别 #C0392B/#1F5FA8/#2F7A4D/#C25A1B、底色对应、V3.17.0、无溢出；下载页 390/1100 实开 7 卡、五张包卡中文名 URL 均 200（697944/696727/694751/695552/698100 B）、fetch 另存 200、data-en 兜底 200。
+- 未发布（待口令）；`dev/CHANGELOG.md` 与 `skill/references/web-ui.md` 同步。
+
 ## 网页版 v3.16.0｜ 技能内核 v1.18.4（不动）｜ 2026-12-29｜ 分享图二维码卡（「扫码打开这份测算单」）整体缩小约四成
 
 - 用户口令（附分享图截图红框）：「红框的内容尺寸占比太大了，要缩小很多，不能在页面上喧宾夺主了」。
