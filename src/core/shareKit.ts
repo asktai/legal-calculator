@@ -132,32 +132,34 @@ interface Lay {
 }
 
 const LAY: Record<FigSpec, Lay> = {
+  /* 3.16.0：二维码卡整体缩到约原来四成（用户：占位太大、喧宾夺主）——
+     qrBox 300→150、qrSize 236→104，并按新尺寸缩字号与内距；四规格同比例缩。 */
   sq: {
     W: 1080, H: 1080, pad: 60, band: 14, brand: 70, bt: 36, bs: 21, gap: 24,
     banner: 24, title: 52, tlh: 62, sub: 23, slh: 30,
     totalH: 86, totalL: 21, totalV: 38, row: 38, rf: 25, note: 21,
-    qrBox: 240, qrSize: 184, qrPad: 20, qrTitle: 30, qrSub: 23,
+    qrBox: 120, qrSize: 84, qrPad: 14, qrTitle: 22, qrSub: 17,
     link: 20, foot: 20, maxRows: 3, showLinks: false,
   },
   card: {
     W: 1080, H: 1440, pad: 72, band: 16, brand: 86, bt: 42, bs: 24, gap: 32,
     banner: 26, title: 64, tlh: 76, sub: 26, slh: 34,
     totalH: 100, totalL: 24, totalV: 46, row: 46, rf: 29, note: 23,
-    qrBox: 300, qrSize: 236, qrPad: 22, qrTitle: 34, qrSub: 25,
+    qrBox: 150, qrSize: 104, qrPad: 18, qrTitle: 24, qrSub: 18,
     link: 21, foot: 22, maxRows: 7, showLinks: true,
   },
   tall: {
     W: 1080, H: 1920, pad: 84, band: 18, brand: 104, bt: 50, bs: 28, gap: 42,
     banner: 32, title: 82, tlh: 102, sub: 32, slh: 42,
     totalH: 128, totalL: 28, totalV: 60, row: 58, rf: 35, note: 28,
-    qrBox: 380, qrSize: 314, qrPad: 28, qrTitle: 42, qrSub: 30,
+    qrBox: 190, qrSize: 132, qrPad: 22, qrTitle: 28, qrSub: 21,
     link: 26, foot: 25, maxRows: 11, showLinks: true,
   },
   a4: {
     W: 1080, H: 1528, pad: 72, band: 16, brand: 90, bt: 44, bs: 25, gap: 34,
     banner: 28, title: 68, tlh: 82, sub: 27, slh: 36,
     totalH: 108, totalL: 25, totalV: 48, row: 48, rf: 30, note: 24,
-    qrBox: 320, qrSize: 252, qrPad: 24, qrTitle: 36, qrSub: 26,
+    qrBox: 160, qrSize: 110, qrPad: 20, qrTitle: 25, qrSub: 19,
     link: 22, foot: 22, maxRows: 8, showLinks: true,
   },
 };

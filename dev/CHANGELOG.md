@@ -20,6 +20,26 @@
 
 ---
 
+---
+
+---
+
+## 网页版 v3.16.0｜ 技能内核 v1.18.4（不动）｜ 2026-12-29｜ 分享图二维码卡（「扫码打开这份测算单」）整体缩小约四成
+
+- 用户口令（附分享图截图红框）：「红框的内容尺寸占比太大了，要缩小很多，不能在页面上喧宾夺主了」。
+- 改动：`src/core/shareKit.ts` 四规格分享图的二维码卡尺寸参数整体缩小——竖图 qrBox 300→150、qrSize 236→104（qrTitle 34→24、qrSub 25→18、内距 22→18），方图 240→120 / 184→84，长图 380→190 / 314→132，A4 320→160 / 252→110；同一套 drawFigure 绘制，卡片仍在明细下方、仍可扫码。
+- 升版：网页版 3.15.0→3.16.0（次位）；技能内核 1.18.4 不动。
+- 验证：typecheck、build、build:single 通过；单文件 gzip 209.98 KB（≤210）；Edge 无头实开分享图弹层，竖图/长图出图正常；截图 `fig-qr-316-card.png`、`fig-qr-316-tall.png`；0 报错。
+- 未发布；`dev/CHANGELOG.md` 与 `skill/references/web-ui.md` 同步。
+
+## 网页版 v3.15.0｜ 技能内核 v1.18.4（不动）｜ 2026-12-29｜ 报告中心改为独立卡片，位置移到一键测算下方
+
+- 用户口令（附截图）：「报告中心独立卡片，位置放到一键测算下面位置」。
+- 改动：`HomePage.tsx` 的 `HomeTopCards` 在 `<QuickCalcCard />` 之后渲染报告中心按钮卡片（`.hub-report`，带 `reportCount` 徽标）；`HomeHub.tsx` 删除原报告中心卡片；`App.tsx` 给 `HomeTopCards` 传 `reportCount={reportItems.length}`；`index.css` 把 `.hub-report` 的缩进/宽度改为 `width:100%; margin:12px 0 0`（已不在 `.hub` 内使用）。
+- 升版：网页版 3.14.1→3.15.0（次位）；技能内核 1.18.4 不动。
+- 验证：typecheck、build、build:single 通过；单文件 gzip 209.98 KB（≤210）；Edge 无头实开 1100/390 两档：`.home-top` 子项顺序为 `hub-amount-wrap → quick-card → hub-report`（卡片 y=738 紧跟一键测算 y=294 之后、HomeHub 之前），`.hub` 内已无报告中心；版本胶囊 V3.15.0；0 报错、无溢出。截图 `reportcard-315-d.png`、`reportcard-315-m.png`。
+- 未发布；`dev/CHANGELOG.md` 与 `skill/references/web-ui.md` 同步。
+
 ## 网页版 v3.14.1｜ 技能内核 v1.18.4（不动）｜ 2026-12-29｜ 首页「45 个专业计算工具」改「45 个计算项目」
 
 - 用户口令（附截图红框）：「计算项目」。
